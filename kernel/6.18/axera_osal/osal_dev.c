@@ -928,7 +928,13 @@ EXPORT_SYMBOL(AX_OSAL_DBG_printk);
  * built without it, because the stock start scripts write to registers of blocks whose
  * clocks are off here. This one appears only with the vendor drivers. Like the real
  * one it gives root access to all memory.
+ *
+ * The libraries also reach the CMM memory through it, which Linux does not manage. It is
+ * RAM and must not be mapped like registers: memcpy of newer C libraries makes accesses
+ * that end in SIGBUS there.
  */
+#define AX_RAM_START 0x40000000UL
+
 static int ax_mem_open(struct inode *inode, struct file *file)
 {
 	return capable(CAP_SYS_RAWIO) ? 0 : -EPERM;
@@ -938,9 +944,9 @@ static int ax_mem_mmap(struct file *file, struct vm_area_struct *vma)
 {
 	unsigned long size = vma->vm_end - vma->vm_start;
 
-	if (!pfn_is_map_memory(vma->vm_pgoff))
+	if (vma->vm_pgoff < PHYS_PFN(AX_RAM_START))
 		vma->vm_page_prot = pgprot_noncached(vma->vm_page_prot);
-	else if (file->f_flags & O_DSYNC)
+	else if (!pfn_is_map_memory(vma->vm_pgoff) || file->f_flags & O_DSYNC)
 		vma->vm_page_prot = pgprot_writecombine(vma->vm_page_prot);
 	return remap_pfn_range(vma, vma->vm_start, vma->vm_pgoff, size, vma->vm_page_prot);
 }
