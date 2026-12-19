@@ -12,16 +12,10 @@ namespace {
 
 constexpr int kLayers = 24;
 // The programs in each layer's file: one token with a cache of all earlier
-// ones, and a block of tokens at the start. Tensor names of the second end in
-// "_1".
+// ones, and a block of tokens at the start.
 constexpr int kDecode = 0;
 constexpr int kPrefill = 1;
 constexpr uint16_t kMasked = 0xc780;  // -65536 as bfloat16
-
-void RunOrDie(NpuModel* model, int program) {
-  const int error = model->Run(program);
-  if (error) Die(std::string("the NPU failed: ") + strerror(-error));
-}
 
 void Write(NpuModel* model, const Tensor& t, size_t offset, const void* data,
            size_t size) {
@@ -34,17 +28,17 @@ int32_t Key(uint16_t v) { return v & 0x8000 ? -(v & 0x7fff) : v; }
 
 }  // namespace
 
-Llm::Llm(NpuRuntime* runtime, const std::string& directory) {
+Llm::Llm(const std::string& directory) {
   for (int i = 0; i < kLayers; ++i) {
-    layers_.push_back(runtime->Load(directory + "/qwen2_p128_l" +
-                                    std::to_string(i) + "_together.axmodel"));
+    layers_.push_back(std::make_unique<NpuModel>(
+        directory + "/qwen2_p128_l" + std::to_string(i) + "_together.axmodel"));
     if (layers_.back()->num_programs() != 2)
       Die("a layer does not have two programs");
   }
-  post_ = runtime->Load(directory + "/qwen2_post.axmodel");
+  post_ = std::make_unique<NpuModel>(directory + "/qwen2_post.axmodel");
   hidden_size_ = layers_[0]->Find(kDecode, "input").size;
   cache_row_ = layers_[0]->Find(kDecode, "K_cache_out").size;
-  prefill_size_ = layers_[0]->Find(kPrefill, "indices_1").size / 4;
+  prefill_size_ = layers_[0]->Find(kPrefill, "indices").size / 4;
   max_tokens_ = layers_[0]->Find(kDecode, "K_cache").size / cache_row_;
   vocabulary_size_ = post_->Find(0, "output").size / 2;
 
@@ -70,9 +64,9 @@ Llm::Llm(NpuRuntime* runtime, const std::string& directory) {
     std::fill_n(mask.begin() + i * prefill_size_, i + 1, 0);
   }
   for (auto& layer : layers_) {
-    Write(layer.get(), layer->Find(kPrefill, "indices_1"), 0, indices.data(),
+    Write(layer.get(), layer->Find(kPrefill, "indices"), 0, indices.data(),
           indices.size() * 4);
-    Write(layer.get(), layer->Find(kPrefill, "mask_1"), 0, mask.data(),
+    Write(layer.get(), layer->Find(kPrefill, "mask"), 0, mask.data(),
           mask.size() * 2);
   }
   Reset();
@@ -124,15 +118,15 @@ void Llm::Prefill(const int* tokens, int count) {
   std::vector<uint16_t> visible(count, 0);
   for (auto& layer : layers_) {
     NpuModel* m = layer.get();
-    Write(m, m->Find(kPrefill, "input_1"), 0, hidden.data(), hidden.size());
-    RunOrDie(m, kPrefill);
+    Write(m, m->Find(kPrefill, "input"), 0, hidden.data(), hidden.size());
+    m->Run(kPrefill);
     for (const char* name : {"K_cache", "V_cache"}) {
-      const Tensor& out = m->Find(kPrefill, std::string(name) + "_out_1");
+      const Tensor& out = m->Find(kPrefill, std::string(name) + "_out");
       m->Invalidate(out, count * cache_row_);
       Write(m, m->Find(kDecode, name), 0, out.data, count * cache_row_);
     }
     Write(m, m->Find(kDecode, "mask"), 0, visible.data(), count * 2);
-    const Tensor& out = m->Find(kPrefill, "output_1");
+    const Tensor& out = m->Find(kPrefill, "output");
     m->Invalidate(out, out.size);
     memcpy(hidden.data(), out.data, out.size);
   }
@@ -148,7 +142,7 @@ void Llm::Decode(int token) {
     NpuModel* m = layer.get();
     Write(m, m->Find(kDecode, "input"), 0, hidden, hidden_size_);
     Write(m, m->Find(kDecode, "indices"), 0, &index, sizeof(index));
-    RunOrDie(m, kDecode);
+    m->Run(kDecode);
     for (const char* name : {"K_cache", "V_cache"}) {
       const Tensor& out = m->Find(kDecode, std::string(name) + "_out");
       m->Invalidate(out, out.size);
@@ -167,7 +161,7 @@ void Llm::Decode(int token) {
 
 void Llm::ComputeScores(const uint8_t* hidden) {
   Write(post_.get(), post_->Find(0, "input"), 0, hidden, hidden_size_);
-  RunOrDie(post_.get(), 0);
+  post_->Run(0);
   const Tensor& out = post_->Find(0, "output");
   post_->Invalidate(out, out.size);
 }

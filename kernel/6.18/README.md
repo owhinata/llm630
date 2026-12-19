@@ -18,7 +18,6 @@ here. Their drivers for the camera, the ISP, the NPU and the video and JPEG enco
 | `llm630.config` | Options on top of `ax630c_nanokvm_pro_defconfig` |
 | `esp_hosted_ng/`, `patches/` | The ESP32-C6 Wi-Fi/Bluetooth driver, built in |
 | `axera_osal/` | Our OSAL (the layer between Axera's drivers and the kernel) and the script that adapts their objects |
-| `onekvm_osdrv/` | No longer used with the current device tree. Open NPU and camera input drivers from [onekvm/osdrv-ax620e](https://github.com/onekvm/osdrv-ax620e), patches for RAW10 sensors, and an SC850SL driver; all modules |
 
 ## Differences from the stock kernel that matter in tests
 
@@ -45,11 +44,6 @@ objects of the drivers from it. They may not be redistributed, and neither may t
 The modules are not loaded at boot. Load them in this order:
 
 ```bash
-# Kernels built before CONFIG_AXERA_VPU was turned off: take the encoders from its driver.
-for d in 4010000.venc 4000000.jenc; do
-    echo $d > /sys/bus/platform/drivers/axera-vpu/unbind
-    echo ax_${d#*.} > /sys/bus/platform/devices/$d/driver_override
-done
 insmod ax_osal.ko
 insmod ax_sys.ko
 insmod ax_cmm.ko args="cmmpool=anonymous,0,0xA0000000,2560M"
@@ -64,40 +58,9 @@ done
 - As on the stock kernel, Linux has 1.5 GiB of memory and the drivers have the other 2.5 GiB.
 - `ax_osal`'s parameter `log_level` (3 to 7) sets how much the drivers write to the log.
 - The modules cannot be unloaded.
+- Use modules and kernel of the same build. The kernel does not notice a difference.
 
-## The open drivers
+## Older versions
 
-These were used before, with an older device tree (commit `e76f79e`). [npu_llm](../../apps/npu_llm/README.md)
-still needs them and does not run with the current one.
-
-### NPU
-
-**Works (tested 2026-12-19):** YOLO11n and MobileNetV2 give the same output, byte for byte, as the
-stock kernel, at the same speed. Qwen2.5 0.5B runs with [npu_llm](../../apps/npu_llm/README.md).
-The module `onekvm_ax630c_npu` is not loaded at boot. It creates `/dev/onekvm-ax-npu`, which is not
-compatible with Axera's libraries; other models need the runtime of [onekvm/onekvm-npu](https://github.com/onekvm/onekvm-npu).
-
-Linux had 3 GiB of memory, of which 1 GiB (0xc0000000) was the pool for NPU buffers.
-
-### Camera
-
-**Works (tested 2026-12-19):** M5Stack's CamModule SC850SL gives 3840x2160 raw frames at 30 fps; 900
-frames came without a loss. Exposure, gain and the test pattern work. There is no open ISP driver, so the
-frames are raw Bayer data: no colour conversion, no automatic exposure or white balance.
-An older version of camera_detect (commit `e76f79e`) did these on the CPU.
-
-Load the modules in this order; they are not loaded at boot:
-
-```bash
-for m in mc videodev v4l2-async v4l2-fwnode regmap-i2c v4l2-cci videobuf2-common \
-         videobuf2-memops videobuf2-v4l2 sc850sl open_vin_csi2 open_vin_capture; do
-    insmod $m.ko
-done
-dd if=/dev/video0 of=frame.raw bs=10368000 count=1 iflag=fullblock
-```
-
-- A frame is 10,368,000 bytes: BGGR, 10 bits per pixel, packed without gaps from the lowest bit
-  (four pixels in five bytes). V4L2 has no name for this; the driver calls it `BGAL`.
-- `read()` copies slowly (about 9 fps). Use `mmap` for 30 fps.
-- The controls are on the sensor's `/dev/v4l-subdev*`.
-- "link not locked after start" in the log has no effect on the frames.
+Up to commit `594c740` this directory also had open NPU and camera drivers from
+[onekvm/osdrv-ax620e](https://github.com/onekvm/osdrv-ax620e). They worked with the device tree of commit `e76f79e`.

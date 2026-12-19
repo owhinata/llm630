@@ -92,8 +92,8 @@ int main(int argc, char** argv) {
   const std::vector<std::string> words =
       ReadVocabulary(directory + "/qwen.tiktoken");
   double start = Seconds();
-  const std::unique_ptr<NpuRuntime> runtime = OpenNpu();
-  Llm llm(runtime.get(), directory);
+  const NpuRuntime runtime;
+  Llm llm(directory);
   fprintf(stderr, "loaded in %.1f s\n", Seconds() - start);
 
   std::string line;

@@ -13,7 +13,7 @@ class Llm {
  public:
   // The directory has qwen2_p128_l<n>_together.axmodel, qwen2_post.axmodel and
   // model.embed_tokens.weight.bfloat16.bin.
-  Llm(NpuRuntime* runtime, const std::string& directory);
+  explicit Llm(const std::string& directory);
   ~Llm();
   Llm(const Llm&) = delete;
   Llm& operator=(const Llm&) = delete;

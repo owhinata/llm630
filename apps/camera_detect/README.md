@@ -45,3 +45,5 @@ of the 4K picture: `486  person 0.58 [1537 17 2511 682]`. `--save FILE` writes t
 as JPEG. Run without arguments for all options.
 
 The model sees the picture at 320x180, so small or distant objects are missed.
+
+In a dark room the automatic exposure takes longer pictures, and the rate falls to about 24 per second.
