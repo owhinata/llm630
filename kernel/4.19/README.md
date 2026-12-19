@@ -3,7 +3,7 @@
 Rebuilds the stock Linux 4.19.125 of the LLM630 Compute Kit from source, in Docker.
 
 ```bash
-kernel/4.19/build.sh   # fetch, patch, configure, build; results in kernel/4.19/out
+kernel/4.19/build.sh   # fetch, patch, configure, build; results in build/kernel-4.19
 ```
 
 The inputs are pinned in `versions.env`: kernel.org's 4.19.125, M5Stack's patches
@@ -31,4 +31,4 @@ The rebuilt kernel was booted from `kernel_b` on 2026-12-19: Wi-Fi, all 29 loade
 NPU model worked as with the stock kernel. The `ax_*.ko` drivers have no public source.
 
 Axera's files say that they may not be copied or distributed without its consent, so this
-repository only downloads them. Do not commit the contents of `dl/`, `work/` or `out/`.
+repository only downloads them. Do not commit the contents of `dl/`, `work/` or `build/`.

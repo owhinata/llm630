@@ -6,8 +6,8 @@
 #   prepare  Unpack and patch the source (work/linux); replaces an existing tree
 #   config   Create work/linux/.config as M5Stack's makefile does
 #   kernel   Build Image, modules and the board's DTB
-#   install  Collect the results in out
-#   sign     Compress and sign Image and DTB for the kernel and dtb partitions (out)
+#   install  Collect the results in build/kernel-4.19
+#   sign     Compress and sign Image and DTB for the kernel and dtb partitions
 #   all      Everything above (default)
 #   shell    Open a shell in the build container
 set -euo pipefail
@@ -15,7 +15,7 @@ set -euo pipefail
 DIR="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=versions.env
 . "$DIR/versions.env"
-DL="$DIR/dl" WORK="$DIR/work" OUT="$DIR/out"
+DL="$DIR/dl" WORK="$DIR/work" OUT="$(realpath -m "$DIR/../../build/kernel-4.19")"
 SRC="$WORK/linux" M5="$WORK/module_kit_linux" TC="$WORK/toolchain" TOOLS="$WORK/axera-tools"
 IMG=llm630-kernel-builder
 DTB=m5stack-ax630c-lite
@@ -23,9 +23,10 @@ JOBS="${JOBS:-$(nproc)}"
 
 run() {
     local tty=()
+    mkdir -p "$OUT"   # else Docker makes it, owned by root
     if [ -t 0 ] && [ -t 1 ]; then tty=(-t); fi
     docker run --rm -i "${tty[@]}" -u "$(id -u):$(id -g)" -e HOME=/tmp \
-        -v "$DIR:$DIR" -w "$SRC" "$IMG" "$@"
+        -v "$DIR:$DIR" -v "$OUT:$OUT" -w "$SRC" "$IMG" "$@"
 }
 
 # -fcommon: 4.19's dtc defines yylloc twice, which GCC 10 and later reject by default.
@@ -93,7 +94,7 @@ case "${1:-all}" in
         kmake "$DTB.dtb"
         ;;
     install)
-        rm -rf "$OUT" && mkdir -p "$OUT"
+        mkdir -p "$OUT" && rm -rf "${OUT:?}"/*
         cp "$SRC/arch/arm64/boot/Image" "$SRC/arch/arm64/boot/dts/$DTB.dtb" \
             "$SRC/System.map" "$SRC/Module.symvers" "$OUT/"
         cp "$SRC/.config" "$OUT/config"

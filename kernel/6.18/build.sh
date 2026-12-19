@@ -10,7 +10,7 @@
 #   sdk      Extract the headers and libraries of Axera's SDK for the apps
 #   axera    Build Axera's drivers for this kernel from the objects in their SDK
 #            (dl/AX620E_SDK_V3.0.0_*.tgz, see README.md)
-#   install  Collect the results in out
+#   install  Collect the results in build/kernel-6.18
 #   sign     Compress and sign Image and DTB for the kernel_b and dtb_b partitions
 #   all      Everything above (default)
 #   shell    Open a shell in the build container
@@ -19,7 +19,7 @@ set -euo pipefail
 DIR="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=versions.env
 . "$DIR/versions.env"
-DL="$DIR/dl" WORK="$DIR/work" OUT="$DIR/out"
+DL="$DIR/dl" WORK="$DIR/work" OUT="$(realpath -m "$DIR/../../build/kernel-6.18")"
 SRC="$WORK/linux-6.18" ESP="$WORK/esp-hosted" TC="$WORK/toolchain" TOOLS="$WORK/axera-tools"
 IMG=llm630-kernel-builder
 DTB=m5stack-llm630-compute-kit
@@ -27,9 +27,10 @@ JOBS="${JOBS:-$(nproc)}"
 
 run() {
     local tty=()
+    mkdir -p "$OUT"   # else Docker makes it, owned by root
     if [ -t 0 ] && [ -t 1 ]; then tty=(-t); fi
     docker run --rm -i "${tty[@]}" -u "$(id -u):$(id -g)" -e HOME=/tmp \
-        -v "$DIR:$DIR" -w "$SRC" "$IMG" "$@"
+        -v "$DIR:$DIR" -v "$OUT:$OUT" -w "$SRC" "$IMG" "$@"
 }
 
 kmake() {
@@ -149,7 +150,7 @@ case "${1:-all}" in
         kmake -j"$JOBS" M="$ax" modules
         ;;
     install)
-        rm -rf "$OUT" && mkdir -p "$OUT"
+        mkdir -p "$OUT" && rm -rf "${OUT:?}"/*
         cp "$SRC/arch/arm64/boot/Image" "$SRC/arch/arm64/boot/dts/axera/$DTB.dtb" \
             "$SRC/System.map" "$SRC/Module.symvers" "$OUT/"
         cp "$SRC/.config" "$OUT/config"

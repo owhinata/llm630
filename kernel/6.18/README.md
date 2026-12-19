@@ -1,7 +1,7 @@
 # Linux 6.18 for the LLM630 Compute Kit
 
 ```bash
-kernel/6.18/build.sh   # builds in Docker; results in kernel/6.18/out
+kernel/6.18/build.sh   # builds in Docker; results in build/kernel-6.18
 ```
 
 The compiler is Arm's GCC 11.3, also for the apps: its glibc is the same version as the board's
