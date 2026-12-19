@@ -7,3 +7,27 @@ config ONEKVM_AX630C_NPU
 	  From github.com/onekvm/osdrv-ax620e; kernel/6.18/build.sh adds it to the tree.
 	  The module is onekvm_ax630c_npu and the device /dev/onekvm-ax-npu. It is not
 	  compatible with Axera's /dev/npu or libax_engine.
+
+config ONEKVM_AX630C_CAMERA
+	tristate "Open drivers for the Axera AX630C camera input"
+	depends on ARCH_AXERA && OF && VIDEO_DEV && PM
+	select MEDIA_CONTROLLER
+	select VIDEO_V4L2_SUBDEV_API
+	select V4L2_FWNODE
+	select VIDEOBUF2_CORE
+	select VIDEOBUF2_V4L2
+	select VIDEOBUF2_MEMOPS
+	select DMA_SHARED_BUFFER
+	select MFD_SYSCON
+	help
+	  The MIPI CSI-2 receiver (open_vin_csi2) and the capture device
+	  (open_vin_capture) from github.com/onekvm/osdrv-ax620e, with patches for
+	  image sensors with RAW10 output. There is no image processing.
+
+config VIDEO_SC850SL
+	tristate "SmartSens SC850SL image sensor"
+	depends on I2C && VIDEO_DEV && PM
+	select MEDIA_CONTROLLER
+	select VIDEO_V4L2_SUBDEV_API
+	select V4L2_FWNODE
+	select V4L2_CCI_I2C

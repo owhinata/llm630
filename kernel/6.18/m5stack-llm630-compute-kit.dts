@@ -161,6 +161,35 @@
 
 &i2c0 {
 	status = "okay";
+
+	/* On the camera connector. It needs MCLK0 to answer, and no reset or power GPIO. */
+	camera@30 {
+		compatible = "smartsens,sc850sl";
+		reg = <0x30>;
+		clocks = <&clk_common AX620X_MCLK0_EB>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&mclk0_pins>;
+
+		port {
+			camera_out: endpoint {
+				remote-endpoint = <&csi2_in>;
+				data-lanes = <1 2 3 4>;
+			};
+		};
+	};
+};
+
+&csi2_in {
+	remote-endpoint = <&camera_out>;
+};
+
+&mipi_rx {
+	status = "okay";
+};
+
+&vin {
+	memory-region = <&npu_pool>;
+	status = "okay";
 };
 
 &emmc {
@@ -334,6 +363,12 @@
 		function = "I2C1_SDA";
 		drive-strength = <3>;
 		bias-pull-up;
+	};
+
+	mclk0_pins: mclk0-pins {
+		pins = "BOND2";
+		function = "MCLK0";
+		drive-strength = <3>;
 	};
 
 	emmc_pwr_en_pins: emmc-pwr-en-pins {

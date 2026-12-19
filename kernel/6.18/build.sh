@@ -75,9 +75,13 @@ case "${1:-all}" in
         echo 'obj-$(CONFIG_ESP_HOSTED_NG_SDIO) += esp_hosted_ng/' >> "$wl/Makefile"
         misc="$SRC/drivers/misc" npu="$SRC/drivers/misc/onekvm_osdrv"
         rm -rf "$npu" && mkdir -p "$npu"
-        git -C "$OSDRV" archive "$OSDRV_COMMIT" include kernel/npu kernel/lazy_cma_client.h |
+        git -C "$OSDRV" archive "$OSDRV_COMMIT" include kernel |
             tar -x -C "$npu"
-        cp "$DIR/onekvm_osdrv/Kconfig" "$DIR/onekvm_osdrv/Makefile" "$npu/"
+        for p in "$DIR"/onekvm_osdrv/patches/*.patch; do
+            echo "Applying $(basename "$p")"
+            patch -p1 -s -d "$npu" < "$p"
+        done
+        cp "$DIR"/onekvm_osdrv/{Kconfig,Makefile,sc850sl.c} "$npu/"
         echo 'source "drivers/misc/onekvm_osdrv/Kconfig"' >> "$misc/Kconfig"
         echo 'obj-y += onekvm_osdrv/' >> "$misc/Makefile"
         cp "$DIR/$DTB.dts" "$SRC/arch/arm64/boot/dts/axera/"

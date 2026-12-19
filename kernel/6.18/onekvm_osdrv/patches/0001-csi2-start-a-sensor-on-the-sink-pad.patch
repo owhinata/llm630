@@ -1,0 +1,192 @@
+open_vin_csi2: bind the image sensor that the device tree connects to the sink
+pad, take its format, and start and stop it together with the receiver.
+
+--- a/kernel/open_vin_csi2.c
++++ b/kernel/open_vin_csi2.c
+@@ -62,6 +62,7 @@
+ #include <linux/spinlock.h>
+ 
+ #include <media/media-entity.h>
++#include <media/v4l2-async.h>
+ #include <media/v4l2-ctrls.h>
+ #include <media/v4l2-device.h>
+ #include <media/v4l2-fwnode.h>
+@@ -321,6 +322,10 @@
+ 
+ 	struct v4l2_subdev sd;
+ 	struct media_pad pads[OPENVIN_NUM_PADS];
++
++	/* An image sensor on the sink pad, if the device tree has one. */
++	struct v4l2_async_notifier notifier;
++	struct v4l2_subdev *sensor;
+ 	struct v4l2_ctrl_handler ctrls;
+ 
+ 	/* Standalone-mode owner of the subdev (M1 bring-up without M2). */
+@@ -526,6 +531,8 @@
+  * Hard ordering constraints (spec section 6a tail): resets deasserted ->
+  * clocks enabled -> D-PHY powered -> D-PHY enabled -> controller init/stream.
+  */
++static void openvin_rx_stop(struct openvin_csi2 *priv);
++
+ static int openvin_rx_start(struct openvin_csi2 *priv)
+ {
+ 	u32 val;
+@@ -617,6 +624,16 @@
+ 	/* Step 25: CSI-2 protocol controller init, ends with stream start. */
+ 	openvin_csi_ctrl_init(priv);
+ 
++	/* A sensor starts when the receiver is ready for it. */
++	if (priv->sensor) {
++		ret = v4l2_subdev_call(priv->sensor, video, s_stream, 1);
++		if (ret) {
++			dev_err(priv->dev, "sensor start failed: %d\n", ret);
++			openvin_rx_stop(priv);
++			return ret;
++		}
++	}
++
+ 	/*
+ 	 * Deskew/lock status is valid only after step 25 (spec section 6a).
+ 	 * Poll it. Lock needs a live source on the bridge, so a timeout is a
+@@ -733,6 +750,8 @@
+ 		else
+ 			priv->streaming = true;
+ 	} else if (!enable && priv->streaming) {
++		if (priv->sensor)
++			v4l2_subdev_call(priv->sensor, video, s_stream, 0);
+ 		disable_irq(priv->irq);
+ 		openvin_rx_stop(priv);
+ 		priv->streaming = false;
+@@ -811,7 +830,10 @@
+ {
+ 	if (code->index > 0)
+ 		return -EINVAL;
+-	code->code = MEDIA_BUS_FMT_UYVY8_1X16;
++	if (sd_to_openvin(sd)->sensor)
++		code->code = v4l2_subdev_state_get_format(state, code->pad)->code;
++	else
++		code->code = MEDIA_BUS_FMT_UYVY8_1X16;
+ 	return 0;
+ }
+ 
+@@ -822,6 +844,10 @@
+ 	struct v4l2_mbus_framefmt *format;
+ 	unsigned int pad;
+ 
++	/* A sensor decides the format. */
++	if (sd_to_openvin(sd)->sensor)
++		return v4l2_subdev_get_fmt(sd, state, fmt);
++
+ 	/*
+ 	 * The receiver is format-transparent: it forwards whatever the fixed
+ 	 * HDMI->MIPI bridge emits (digital YUV422-8) and programs no geometry
+@@ -1024,6 +1050,75 @@
+ 		 priv->lane_swap[3], priv->lane_swap[4], priv->lane_swap[5]);
+ }
+ 
++static int openvin_sensor_bound(struct v4l2_async_notifier *notifier,
++				struct v4l2_subdev *sensor,
++				struct v4l2_async_connection *asc)
++{
++	struct openvin_csi2 *priv =
++		container_of(notifier, struct openvin_csi2, notifier);
++	struct v4l2_subdev_format fmt = {
++		.which = V4L2_SUBDEV_FORMAT_ACTIVE,
++	};
++	struct v4l2_subdev_state *state;
++	unsigned int pad;
++	int ret;
++
++	ret = v4l2_subdev_call_state_active(sensor, pad, get_fmt, &fmt);
++	if (ret)
++		return ret;
++	ret = media_create_pad_link(&sensor->entity, 0, &priv->sd.entity,
++				    OPENVIN_PAD_SINK,
++				    MEDIA_LNK_FL_ENABLED | MEDIA_LNK_FL_IMMUTABLE);
++	if (ret)
++		return ret;
++
++	state = v4l2_subdev_lock_and_get_active_state(&priv->sd);
++	for (pad = 0; pad < OPENVIN_NUM_PADS; pad++)
++		*v4l2_subdev_state_get_format(state, pad) = fmt.format;
++	v4l2_subdev_unlock_state(state);
++	priv->sensor = sensor;
++	dev_info(priv->dev, "bound sensor %s\n", sensor->name);
++	return 0;
++}
++
++static void openvin_sensor_unbind(struct v4l2_async_notifier *notifier,
++				  struct v4l2_subdev *sensor,
++				  struct v4l2_async_connection *asc)
++{
++	container_of(notifier, struct openvin_csi2, notifier)->sensor = NULL;
++}
++
++static const struct v4l2_async_notifier_operations openvin_notifier_ops = {
++	.bound = openvin_sensor_bound,
++	.unbind = openvin_sensor_unbind,
++};
++
++/* Without a remote endpoint the source is a bridge that needs no control. */
++static int openvin_sensor_init(struct openvin_csi2 *priv)
++{
++	struct v4l2_async_connection *asc;
++	struct fwnode_handle *ep, *remote;
++	int ret = 0;
++
++	v4l2_async_subdev_nf_init(&priv->notifier, &priv->sd);
++	ep = fwnode_graph_get_endpoint_by_id(dev_fwnode(priv->dev),
++					     OPENVIN_PAD_SINK, 0,
++					     FWNODE_GRAPH_ENDPOINT_NEXT);
++	remote = fwnode_graph_get_remote_endpoint(ep);
++	if (remote && !priv->standalone) {
++		priv->notifier.ops = &openvin_notifier_ops;
++		asc = v4l2_async_nf_add_fwnode_remote(&priv->notifier, ep,
++						      struct v4l2_async_connection);
++		ret = IS_ERR(asc) ? PTR_ERR(asc) :
++				    v4l2_async_nf_register(&priv->notifier);
++		if (ret)
++			v4l2_async_nf_cleanup(&priv->notifier);
++	}
++	fwnode_handle_put(remote);
++	fwnode_handle_put(ep);
++	return ret;
++}
++
+ static int openvin_csi2_probe(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+@@ -1136,9 +1231,12 @@
+ 		if (ret)
+ 			goto err_v4l2_dev;
+ 	} else {
+-		ret = v4l2_async_register_subdev(&priv->sd);
++		ret = openvin_sensor_init(priv);
+ 		if (ret)
+ 			goto err_subdev;
++		ret = v4l2_async_register_subdev(&priv->sd);
++		if (ret)
++			goto err_notifier;
+ 	}
+ 
+ 	platform_set_drvdata(pdev, priv);
+@@ -1156,6 +1254,10 @@
+ 
+ 	return 0;
+ 
++err_notifier:
++	v4l2_async_nf_unregister(&priv->notifier);
++	v4l2_async_nf_cleanup(&priv->notifier);
++	goto err_subdev;
+ err_v4l2_dev:
+ 	v4l2_device_unregister(&priv->v4l2_dev);
+ err_subdev:
+@@ -1177,6 +1279,8 @@
+ 		v4l2_device_unregister_subdev(&priv->sd);
+ 		v4l2_device_unregister(&priv->v4l2_dev);
+ 	} else {
++		v4l2_async_nf_unregister(&priv->notifier);
++		v4l2_async_nf_cleanup(&priv->notifier);
+ 		v4l2_async_unregister_subdev(&priv->sd);
+ 	}
+ 	v4l2_subdev_cleanup(&priv->sd);
