@@ -31,7 +31,8 @@ built for 4.19 and do not load here.
 
 ## NPU
 
-**The driver loads and initializes the NPU (tested 2026-12-19); no model has run yet.** The module `onekvm_ax630c_npu` is not loaded at boot.
+**Works (tested 2026-12-19):** YOLO11n and MobileNetV2 give the same output, byte for byte, as the
+stock kernel, at the same speed. LLMs do not run yet. The module `onekvm_ax630c_npu` is not loaded at boot.
 It creates `/dev/onekvm-ax-npu`, which is not compatible with Axera's libraries; models need the
 runtime of [onekvm/onekvm-npu](https://github.com/onekvm/onekvm-npu).
 
