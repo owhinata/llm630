@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <fstream>
+#include <iterator>
+#include <stdexcept>
 
 namespace {
 
@@ -12,13 +15,12 @@ constexpr int kValues = 4 * kBins + kClasses;
 constexpr float kOverlap = 0.45f;
 constexpr uint8_t kPadding = 114;
 
-struct Head {
+constexpr struct {
   const char* name;
   int stride;
-};
-constexpr Head kHeads[] = {{"/model.23/Concat_output_0", 8},
-                           {"/model.23/Concat_1_output_0", 16},
-                           {"/model.23/Concat_2_output_0", 32}};
+} kHeads[] = {{"/model.23/Concat_output_0", 8},
+              {"/model.23/Concat_1_output_0", 16},
+              {"/model.23/Concat_2_output_0", 32}};
 
 const char* const kLabels[kClasses] = {
     "person",        "bicycle",      "car",
@@ -74,53 +76,98 @@ float Overlap(const Detection& a, const Detection& b) {
 
 const char* LabelName(int label) { return kLabels[label]; }
 
-Yolo::Yolo(NpuRuntime* runtime, const std::string& path)
-    : model_(runtime->Load(path)) {
-  size_ = std::lround(std::sqrt(model_->Find(0, "images").size / 3));
-  for (const Head& h : kHeads) {
-    const size_t cells = size_ / h.stride;
-    if (model_->Find(0, h.name).size != cells * cells * kValues * sizeof(float))
-      Die(path + " is not a YOLO11 detection model for COCO");
+Yolo::Yolo(const std::string& path, int width, int height) {
+  try {
+    Open(path, width, height);
+  } catch (...) {
+    if (handle_) AX_ENGINE_DestroyHandle(handle_);
+    throw;
   }
 }
 
-std::vector<Detection> Yolo::Detect(const Image& image, float threshold) {
-  if (image.width > size_ || image.height > size_)
-    Die("the image is too large for the model");
-  const Tensor& input = model_->Find(0, "images");
-  const int left = (size_ - image.width) / 2;
-  const int top = (size_ - image.height) / 2;
-  memset(input.data, kPadding, input.size);
-  for (int y = 0; y < image.height; ++y)
-    memcpy(input.data + 3 * ((top + y) * size_ + left),
-           &image.rgb[3 * y * image.width], 3 * image.width);
-  model_->Flush(input, 0, input.size);
-  const int error = model_->Run(0);
-  if (error) Die(std::string("the NPU failed: ") + strerror(-error));
+Yolo::~Yolo() { AX_ENGINE_DestroyHandle(handle_); }
+
+void Yolo::Open(const std::string& path, int width, int height) {
+  std::ifstream file(path, std::ios::binary);
+  const std::vector<char> model((std::istreambuf_iterator<char>(file)),
+                                std::istreambuf_iterator<char>());
+  if (model.empty()) throw std::runtime_error("cannot read " + path);
+  CHECK_AX(AX_ENGINE_CreateHandle(&handle_, model.data(), model.size()));
+  CHECK_AX(AX_ENGINE_CreateContext(handle_));
+  AX_ENGINE_IO_INFO_T* info = nullptr;
+  CHECK_AX(AX_ENGINE_GetIOInfo(handle_, &info));
+
+  const std::runtime_error wrong(path +
+                                 " is not a YOLO11 detection model for COCO");
+  if (info->nInputSize != 1) throw wrong;
+  size_ = std::lround(std::sqrt(info->pInputs[0].nSize / 3));
+  if (size_ % 32 ||
+      info->pInputs[0].nSize != static_cast<AX_U32>(3 * size_ * size_))
+    throw wrong;
+  input_ = std::make_unique<Buffer>(info->pInputs[0].nSize, false);
+  memset(input_->data(), kPadding, input_->size());
+  for (AX_U32 i = 0; i < info->nOutputSize; ++i) {
+    const AX_ENGINE_IOMETA_T& out = info->pOutputs[i];
+    outputs_.push_back(std::make_unique<Buffer>(out.nSize, true));
+    AX_ENGINE_IO_BUFFER_T io = {};
+    io.phyAddr = outputs_[i]->address();
+    io.pVirAddr = outputs_[i]->data();
+    io.nSize = out.nSize;
+    output_io_.push_back(io);
+    for (const auto& h : kHeads) {
+      const size_t cells = size_ / h.stride;
+      if (strcmp(h.name, out.pName) == 0 &&
+          out.nSize == cells * cells * kValues * sizeof(float))
+        heads_.push_back({h.stride, outputs_[i].get()});
+    }
+  }
+  if (heads_.size() != std::size(kHeads)) throw wrong;
+  input_io_.phyAddr = input_->address();
+  input_io_.pVirAddr = input_->data();
+  input_io_.nSize = input_->size();
+  io_.pInputs = &input_io_;
+  io_.nInputSize = 1;
+  io_.pOutputs = output_io_.data();
+  io_.nOutputSize = output_io_.size();
+
+  // The hardware needs even numbers.
+  const int longest = std::max(width, height);
+  frame_.u32Width = width * size_ / longest / 2 * 2;
+  frame_.u32Height = height * size_ / longest / 2 * 2;
+  left_ = (size_ - frame_.u32Width) / 2;
+  top_ = (size_ - frame_.u32Height) / 2;
+  // Red has the lowest address: the SDK names the order from the highest one.
+  frame_.enImgFormat = AX_FORMAT_BGR888;
+  frame_.u32PicStride[0] = size_;
+  frame_.u64PhyAddr[0] = input_->address() + 3 * (top_ * size_ + left_);
+  frame_.u32FrameSize = 3 * size_ * frame_.u32Height;
+}
+
+std::vector<Detection> Yolo::Detect(float threshold) {
+  CHECK_AX(AX_ENGINE_RunSync(handle_, &io_));
 
   // Compare before the sigmoid, so that only candidates need it.
   const float limit = std::log(threshold / (1 - threshold));
   std::vector<Detection> found;
-  for (const Head& h : kHeads) {
-    const Tensor& out = model_->Find(0, h.name);
-    model_->Invalidate(out, out.size);
-    const float* v = reinterpret_cast<const float*>(out.data);
+  for (const Head& h : heads_) {
+    h.output->Invalidate(h.output->size());
+    const float* v = reinterpret_cast<const float*>(h.output->data());
     const int cells = size_ / h.stride;
     for (int i = 0; i < cells * cells; ++i, v += kValues) {
       const float* scores = v + 4 * kBins;
       const float* best = std::max_element(scores, scores + kClasses);
       if (*best < limit) continue;
       const float x = i % cells + 0.5f, y = i / cells + 0.5f;
-      const auto place = [&](float value, int offset, int length) {
+      const auto place = [&h](float value, int offset, int length) {
         return std::clamp((value * h.stride - offset) / length, 0.0f, 1.0f);
       };
       Detection d;
       d.label = best - scores;
       d.score = 1 / (1 + std::exp(-*best));
-      d.left = place(x - Distance(v), left, image.width);
-      d.top = place(y - Distance(v + kBins), top, image.height);
-      d.right = place(x + Distance(v + 2 * kBins), left, image.width);
-      d.bottom = place(y + Distance(v + 3 * kBins), top, image.height);
+      d.left = place(x - Distance(v), left_, frame_.u32Width);
+      d.top = place(y - Distance(v + kBins), top_, frame_.u32Height);
+      d.right = place(x + Distance(v + 2 * kBins), left_, frame_.u32Width);
+      d.bottom = place(y + Distance(v + 3 * kBins), top_, frame_.u32Height);
       found.push_back(d);
     }
   }
