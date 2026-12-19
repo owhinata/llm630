@@ -8,8 +8,9 @@ kernel/6.18/build.sh   # results in kernel/out/6.18
 **Boots from slot B (tested 2026-12-19).** eMMC, USB (adb), Wi-Fi, I2C, the temperature sensor and
 both CPUs work, and the watchdog returns the board to slot A. Bluetooth is detected but was not
 used. Ethernet was not tested with a cable. The vendor's `.ko` files are for 4.19 and do not load
-here. Their drivers for the camera, the ISP and the NPU run when they are
-[linked again](#axeras-drivers); the video codecs and the display are not done yet.
+here. Their drivers for the camera, the ISP, the NPU and the JPEG encoder run when they are
+[linked again](#axeras-drivers). The one for H.264/H.265 encoding loads but was not used; the video
+decoder and the display are not done yet.
 
 | File | Contents |
 |---|---|
@@ -35,18 +36,25 @@ here. Their drivers for the camera, the ISP and the NPU run when they are
 ## Axera's drivers
 
 **Work (tested 2026-12-19):** the SC850SL gives 3840x2160 NV12 pictures from the hardware ISP at
-30 fps, with automatic exposure and white balance; 900 frames came without a loss. YOLO11n runs on
-the NPU with Axera's driver.
+30 fps, with automatic exposure and white balance. YOLO11n on the NPU gives the same output, byte for
+byte, as the stock kernel. Scaling, colour conversion and JPEG run in hardware, too:
+[camera_detect](../../apps/camera_detect/README.md) uses all of them.
 
 Put `AX620E_SDK_V3.0.0_C3_20260731124903_NO37.tgz` in `kernel/dl/`; `build.sh axera` takes the
 objects of the drivers from it. They may not be redistributed, and neither may the modules.
 The modules are not loaded at boot. Load them in this order:
 
 ```bash
+# Kernels built before CONFIG_AXERA_VPU was turned off: take the encoders from its driver.
+for d in 4010000.venc 4000000.jenc; do
+    echo $d > /sys/bus/platform/drivers/axera-vpu/unbind
+    echo ax_${d#*.} > /sys/bus/platform/devices/$d/driver_override
+done
 insmod ax_osal.ko
 insmod ax_sys.ko
 insmod ax_cmm.ko args="cmmpool=anonymous,0,0xA0000000,2560M"
-for m in ax_pool ax_base ax_npu ax_ivps ax_vpp ax_gdc ax_tdp ax_mipi_rx ax_proton; do
+for m in ax_pool ax_base ax_npu ax_ivps ax_vpp ax_gdc ax_tdp ax_mipi_rx ax_proton \
+         ax_venc ax_jenc; do
     insmod $m.ko
 done
 ```
@@ -60,8 +68,7 @@ done
 ## The open drivers
 
 These were used before, with an older device tree (commit `e76f79e`). [npu_llm](../../apps/npu_llm/README.md)
-and [camera_detect](../../apps/camera_detect/README.md) still need them and do not run with the
-current one.
+still needs them and does not run with the current one.
 
 ### NPU
 
@@ -77,7 +84,7 @@ Linux had 3 GiB of memory, of which 1 GiB (0xc0000000) was the pool for NPU buff
 **Works (tested 2026-12-19):** M5Stack's CamModule SC850SL gives 3840x2160 raw frames at 30 fps; 900
 frames came without a loss. Exposure, gain and the test pattern work. There is no open ISP driver, so the
 frames are raw Bayer data: no colour conversion, no automatic exposure or white balance.
-[camera_detect](../../apps/camera_detect/README.md) does these on the CPU and finds objects at 30 fps.
+An older version of camera_detect (commit `e76f79e`) did these on the CPU.
 
 Load the modules in this order; they are not loaded at boot:
 

@@ -4,7 +4,9 @@
 #include <linux/capability.h>
 #include <linux/cdev.h>
 #include <linux/clk.h>
+#include <linux/clk-provider.h>
 #include <linux/device.h>
+#include <linux/hrtimer.h>
 #include <linux/i2c.h>
 #include <linux/idr.h>
 #include <linux/interrupt.h>
@@ -295,35 +297,41 @@ unsigned long AX_OSAL_DEV_kernel_virt_to_phys(void *virt)
 EXPORT_SYMBOL(AX_OSAL_DEV_kernel_virt_to_phys);
 
 /* The kernel does not offer its own functions for this to modules. */
-#define ax_cache_op(op, addr, size) do {				\
-	unsigned long line = 4UL << ((read_cpuid_cachetype() >> 16) & 15);	\
-	unsigned long end = (unsigned long)(addr) + (size);		\
-	unsigned long a = (unsigned long)(addr) & ~(line - 1);		\
-									\
-	for (; a < end; a += line)					\
-		asm volatile("dc " op ", %0" : : "r" (a) : "memory");	\
-	dsb(sy);							\
-} while (0)
+static unsigned long ax_cache_line(void)
+{
+	return 4UL << ((read_cpuid_cachetype() >> 16) & 15);
+}
+
+static void ax_clean_and_invalidate(unsigned long start, unsigned long end)
+{
+	unsigned long line = ax_cache_line();
+
+	for (start &= ~(line - 1); start < end; start += line)
+		asm volatile("dc civac, %0" : : "r" (start) : "memory");
+	dsb(sy);
+}
 
 void AX_OSAL_DEV_flush_dcache_area(void *addr, unsigned long size)
 {
-	ax_cache_op("civac", addr, size);
+	ax_clean_and_invalidate((unsigned long)addr, (unsigned long)addr + size);
 }
 EXPORT_SYMBOL(AX_OSAL_DEV_flush_dcache_area);
 
 void AX_OSAL_DEV_invalidate_dcache_area(void *addr, int size)
 {
-	unsigned long line = 4UL << ((read_cpuid_cachetype() >> 16) & 15);
+	unsigned long line = ax_cache_line();
 	unsigned long start = (unsigned long)addr, end = start + size;
 
 	if (size <= 0)
 		return;
 	/* Write back the lines that are only partly in the area: others use the rest. */
 	if (start & (line - 1))
-		ax_cache_op("civac", start, 1);
+		ax_clean_and_invalidate(start, start + 1);
 	if (end & (line - 1))
-		ax_cache_op("civac", end, 1);
-	ax_cache_op("ivac", start, size);
+		ax_clean_and_invalidate(end, end + 1);
+	for (start &= ~(line - 1); start < end; start += line)
+		asm volatile("dc ivac, %0" : : "r" (start) : "memory");
+	dsb(sy);
 }
 EXPORT_SYMBOL(AX_OSAL_DEV_invalidate_dcache_area);
 
@@ -525,6 +533,12 @@ int AX_OSAL_DEV_platform_get_irq(void *pdev, u32 num)
 }
 EXPORT_SYMBOL(AX_OSAL_DEV_platform_get_irq);
 
+int AX_OSAL_DEV_platform_irq_count(void *pdev)
+{
+	return platform_irq_count(pdev);
+}
+EXPORT_SYMBOL(AX_OSAL_DEV_platform_irq_count);
+
 void *AX_OSAL_DEV_platform_get_drvdata(void *pdev)
 {
 	return platform_get_drvdata(pdev);
@@ -573,6 +587,12 @@ int AX_OSAL_DEV_clk_enable(void *clk)
 	return clk_enable(clk);
 }
 EXPORT_SYMBOL(AX_OSAL_DEV_clk_enable);
+
+bool AX_OSAL_DEV_clk_is_enabled(void *clk)
+{
+	return __clk_is_enabled(clk);
+}
+EXPORT_SYMBOL(AX_OSAL_DEV_clk_is_enabled);
 
 int AX_OSAL_DEV_clk_prepare_enable(void *clk)
 {
@@ -977,6 +997,39 @@ static struct miscdevice ax_os_mem = {
 	.fops = &ax_os_mem_fops,
 };
 
+/*
+ * /dev/ax_hrtimer: short sleeps for libax_sys. Without it the library does not wait at all.
+ * A signal ends the sleep early, as on the stock kernel.
+ */
+#define AX_HRTIMER_USLEEP	_IOWR('u', 1, unsigned long *)
+
+static long ax_hrtimer_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
+{
+	unsigned long us;
+	ktime_t time;
+
+	if (cmd != AX_HRTIMER_USLEEP)
+		return -EINVAL;
+	if (copy_from_user(&us, (void __user *)arg, sizeof(us)))
+		return -EFAULT;
+	time = us_to_ktime(min(us, (unsigned long)U32_MAX));
+	set_current_state(TASK_INTERRUPTIBLE);
+	schedule_hrtimeout(&time, HRTIMER_MODE_REL);
+	return 0;
+}
+
+static const struct file_operations ax_hrtimer_fops = {
+	.owner = THIS_MODULE,
+	.unlocked_ioctl = ax_hrtimer_ioctl,
+};
+
+static struct miscdevice ax_hrtimer = {
+	.minor = MISC_DYNAMIC_MINOR,
+	.name = "ax_hrtimer",
+	.mode = 0600,
+	.fops = &ax_hrtimer_fops,
+};
+
 int ax_osal_dev_init(void)
 {
 	dev_t first = MKDEV(AX_MAJOR, 0);
@@ -1007,8 +1060,13 @@ int ax_osal_dev_init(void)
 	ret = misc_register(&ax_os_mem);
 	if (ret)
 		goto no_os_mem;
+	ret = misc_register(&ax_hrtimer);
+	if (ret)
+		goto no_hrtimer;
 	return 0;
 
+no_hrtimer:
+	misc_deregister(&ax_os_mem);
 no_os_mem:
 	misc_deregister(&ax_mem);
 no_mem:

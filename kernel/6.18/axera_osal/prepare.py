@@ -16,21 +16,25 @@ import sys
 DRIVERS = ["sys/ax_sys", "mem/ax_cmm", "pool/ax_pool", "base/ax_base", "npu/ax_npu",
            "ivps/ax_ivps", "vpp/ax_vpp", "gdc/ax_gdc", "tdp/ax_tdp",
            "mipi_rx/ax_mipi_rx", "isp/ax_proton", "ive/ax_ive", "avs/ax_avs",
-           "audio/ax_audio"]
+           "audio/ax_audio", "vcodec/video_encoder/ax_venc",
+           "vcodec/jpeg_encoder/ax_jenc"]
 
 # What Axera declares in the .ko files on the board (modinfo -F license). The objects
 # for a kernel image have no such entry.
 LICENSES = {"ax_proton": "Dual BSD/GPL", "ax_mipi_rx": "Dual BSD/GPL",
             "ax_audio": "GPL v2"}
 
-# Functions that osal_lib.c provides as ax_compat_<name>
+# Functions that osal_lib.c and osal_file.c provide as ax_compat_<name>
 RENAME = ["printk", "ax_printk", "ax_os_mem_kmalloc", "ax_os_mem_kzalloc",
           "ax_os_mem_kfree", "ax_os_mem_vmalloc", "ax_os_mem_vfree", "ax_usleep",
           "try_module_get", "of_node_put", "cpumask_next", "irq_set_affinity_hint",
           "__arch_copy_to_user", "__ll_sc_atomic64_or", "module_put",
           "__modver_version_show",
+          "__ll_sc_atomic64_andnot", "__ll_sc_atomic64_fetch_or", "__register_chrdev",
+          "remap_pfn_range", "__class_create", "__iounmap", "find_next_bit",
+          "find_next_zero_bit",
           "ax_sys_sleeptimestamp", "ax_free_isp_image_mem",
-           "ax_riscv_entry_sleep", "ax_riscv_release_mem"]
+          "ax_riscv_entry_sleep", "ax_riscv_release_mem"]
 
 # Tables in formats of the 4.19 kernel. The glue replaces those that matter.
 DROP = [".altinstructions", ".altinstr_replacement", ".initcall6.init", ".exitcall.exit",
@@ -151,7 +155,7 @@ def glue(name, exports, params):
 
 
 os.makedirs(out, exist_ok=True)
-kbuild = ["obj-m += ax_osal.o", "ax_osal-y := osal_lib.o osal_sync.o osal_dev.o",
+kbuild = ["obj-m += ax_osal.o", "ax_osal-y := osal_lib.o osal_sync.o osal_dev.o osal_file.o",
           "# Only Axera's objects call these functions, without a header.",
           "ccflags-y += -Wno-missing-prototypes -Wno-missing-declarations"]
 for path in DRIVERS:

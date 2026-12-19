@@ -2,11 +2,12 @@
 # build.sh — Build Linux 6.18 for the LLM630 Compute Kit. Run ../build.sh first: this uses
 # its compiler, container image and signing tools.
 #
-# Usage: kernel/6.18/build.sh [fetch|prepare|config|kernel|install|sign|all|shell]
+# Usage: kernel/6.18/build.sh [fetch|prepare|config|kernel|sdk|axera|install|sign|all|shell]
 #   fetch    Download the kernel and the Wi-Fi and NPU drivers at the pinned commits
 #   prepare  Put this board's files into the source (kernel/work/linux-6.18); drops local changes
 #   config   Create .config and check that every option in llm630.config took effect
 #   kernel   Build Image, modules and the board's DTB
+#   sdk      Extract the headers and libraries of Axera's SDK for the apps
 #   axera    Build Axera's drivers for this kernel from the objects in their SDK
 #            (kernel/dl/AX620E_SDK_V3.0.0_*.tgz, see README.md)
 #   install  Collect the results in kernel/out/6.18
@@ -114,6 +115,15 @@ case "${1:-all}" in
         kmake -j"$JOBS" Image modules
         kmake "axera/$DTB.dtb"
         ;;
+    sdk)
+        sdk="$(ls "$KDIR"/dl/AX620E_SDK_V3.0.0_*.tgz)"
+        echo "$AX_SDK_SHA256  $sdk" | sha256sum -c --quiet
+        rm -rf "$WORK/axera-sdk" "$WORK/axera-sdk.tmp" && mkdir -p "$WORK/axera-sdk.tmp"
+        tar -xzOf "$sdk" --wildcards '*/package/msp.tar.gz' |
+            tar -xz -C "$WORK/axera-sdk.tmp" --wildcards --strip-components=3 --exclude='*.a' \
+                'msp/out/arm64_glibc/include/*' 'msp/out/arm64_glibc/lib/*'
+        mv "$WORK/axera-sdk.tmp" "$WORK/axera-sdk"
+        ;;
     axera)
         sdk="$(ls "$KDIR"/dl/AX620E_SDK_V3.0.0_*.tgz)"
         echo "$AX_SDK_SHA256  $sdk" | sha256sum -c --quiet
@@ -149,6 +159,6 @@ case "${1:-all}" in
         sign "$OUT/$DTB.dtb" "$OUT/dtb_signed.img"
         ;;
     shell) run bash ;;
-    all) for s in fetch prepare config kernel axera install sign; do "$0" "$s"; done ;;
+    all) for s in fetch prepare config kernel sdk axera install sign; do "$0" "$s"; done ;;
     *) sed -n '2,/^set/p' "$0" | grep '^#' >&2; exit 1 ;;
 esac

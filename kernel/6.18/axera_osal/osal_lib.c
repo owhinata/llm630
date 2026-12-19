@@ -282,23 +282,42 @@ unsigned long ax_compat___arch_copy_to_user(void __user *to, const void *from, u
 EXPORT_SYMBOL(ax_compat___arch_copy_to_user);
 
 /*
- * 4.19 calls this with the value in x0 and the address in x1 and expects that only x16,
- * x17 and x30 change.
+ * 4.19 calls these with the value in x0 and the address in x1 and expects that only x0 (if
+ * it returns a value), x16, x17 and x30 change.
  */
-void ax_compat___ll_sc_atomic64_or(void);
-asm(".pushsection .text\n"
-    ".balign 4\n"
-    ".globl ax_compat___ll_sc_atomic64_or\n"
-    ".type ax_compat___ll_sc_atomic64_or, %function\n"
-    "ax_compat___ll_sc_atomic64_or:\n"
-    "1:	ldxr	x16, [x1]\n"
-    "	orr	x16, x16, x0\n"
-    "	stxr	w17, x16, [x1]\n"
-    "	cbnz	w17, 1b\n"
-    "	ret\n"
-    ".size ax_compat___ll_sc_atomic64_or, . - ax_compat___ll_sc_atomic64_or\n"
-    ".popsection\n");
-EXPORT_SYMBOL(ax_compat___ll_sc_atomic64_or);
+#define AX_ATOMIC64(name, body)						\
+	void ax_compat___ll_sc_atomic64_##name(void);			\
+	asm(".pushsection .text\n"					\
+	    ".balign 4\n"						\
+	    ".globl ax_compat___ll_sc_atomic64_" #name "\n"		\
+	    ".type ax_compat___ll_sc_atomic64_" #name ", %function\n"	\
+	    "ax_compat___ll_sc_atomic64_" #name ":\n"			\
+	    body							\
+	    "	ret\n"							\
+	    ".size ax_compat___ll_sc_atomic64_" #name ", . - ax_compat___ll_sc_atomic64_" #name "\n" \
+	    ".popsection\n");						\
+	EXPORT_SYMBOL(ax_compat___ll_sc_atomic64_##name)
+
+AX_ATOMIC64(or,
+	    "1:	ldxr	x16, [x1]\n"
+	    "	orr	x16, x16, x0\n"
+	    "	stxr	w17, x16, [x1]\n"
+	    "	cbnz	w17, 1b\n");
+AX_ATOMIC64(andnot,
+	    "1:	ldxr	x16, [x1]\n"
+	    "	bic	x16, x16, x0\n"
+	    "	stxr	w17, x16, [x1]\n"
+	    "	cbnz	w17, 1b\n");
+/* Saves x2, because it needs a third register. */
+AX_ATOMIC64(fetch_or,
+	    "	str	x2, [sp, #-16]!\n"
+	    "1:	ldxr	x16, [x1]\n"
+	    "	orr	x2, x16, x0\n"
+	    "	stlxr	w17, x2, [x1]\n"
+	    "	cbnz	w17, 1b\n"
+	    "	dmb	ish\n"
+	    "	mov	x0, x16\n"
+	    "	ldr	x2, [sp], #16\n");
 
 static int __init ax_osal_init(void)
 {

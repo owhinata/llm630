@@ -350,6 +350,12 @@
 			#reset-cells = <3>;
 		};
 
+		vpu_reset_async: vpu-reset-async@4030000 {
+			compatible = "axera,axera_reset_match", "syscon";
+			reg = <0x0 0x04030000 0x0 0x10000>;
+			#reset-cells = <10>;
+		};
+
 		flash_reset: flash-reset@10030000 {
 			compatible = "axera,axera_reset_match", "syscon";
 			reg = <0x0 0x10030000 0x0 0x10000>;
@@ -544,6 +550,24 @@
 		 <&mm_reset_async 5 0xc4 5 0xc8 0x8 3 0xb4 3 0xb8 3>;
 	reset-names = "tdp_rst0", "tdp_rst1", "tdp_rst2", "tdp_rst3";
 	operating-points-v2 = <&tdp_opp_table>;
+	status = "okay";
+};
+
+&venc {
+	compatible = "axera, venc-encoder";
+	resets = <&vpu_reset_async 7 0x11c 7 0x120 0x8 7 0x114 7 0x118 7>;
+	status = "okay";
+};
+
+&jenc {
+	compatible = "axera,jpeg-encoder";
+	resets = <&vpu_reset_async 4 0x11c 4 0x120 0x8 4 0x114 4 0x118 4>;
+	status = "okay";
+};
+
+&vdec {
+	compatible = "axera, video-decoder";
+	resets = <&vpu_reset_async 6 0x11c 6 0x120 0x8 6 0x114 6 0x118 6>;
 	status = "okay";
 };
 
