@@ -1,0 +1,48 @@
+ESP-Hosted-NG 1.0.3.0.2: build with Linux 6.18
+
+cfg80211 passes a radio index since 6.17 and a link ID since 6.14; del_timer() was
+renamed in 6.15. Upstream has the same changes in later versions.
+
+diff -ruN a/drivers/net/wireless/esp_hosted_ng/esp_cfg80211.c b/drivers/net/wireless/esp_hosted_ng/esp_cfg80211.c
+--- a/drivers/net/wireless/esp_hosted_ng/esp_cfg80211.c	2026-12-19 15:10:00.799325822 +0900
++++ b/drivers/net/wireless/esp_hosted_ng/esp_cfg80211.c	2026-12-19 15:10:00.836326599 +0900
+@@ -668,7 +668,7 @@
+ }
+ 
+ static int esp_cfg80211_set_tx_power(struct wiphy *wiphy,
+-				     struct wireless_dev *wdev,
++				     struct wireless_dev *wdev, int radio_idx,
+ 				     enum nl80211_tx_power_setting type, int mbm)
+ {
+ 	struct esp_adapter *adapter = esp_get_adapter();
+@@ -745,7 +745,8 @@
+ }
+ 
+ static int esp_cfg80211_get_tx_power(struct wiphy *wiphy,
+-				     struct wireless_dev *wdev,
++				     struct wireless_dev *wdev, int radio_idx,
++				     unsigned int link_id,
+ 				     int *dbm)
+ {
+ 	struct esp_wifi_device *priv = NULL;
+@@ -770,7 +771,7 @@
+ 	return 0;
+ }
+ 
+-static int esp_cfg80211_set_wiphy_params(struct wiphy *wiphy, u32 changed)
++static int esp_cfg80211_set_wiphy_params(struct wiphy *wiphy, int radio_idx, u32 changed)
+ {
+ 	esp_dbg("\n");
+ 	return 0;
+diff -ruN a/drivers/net/wireless/esp_hosted_ng/esp_stats.c b/drivers/net/wireless/esp_hosted_ng/esp_stats.c
+--- a/drivers/net/wireless/esp_hosted_ng/esp_stats.c	2026-12-19 15:10:00.799606703 +0900
++++ b/drivers/net/wireless/esp_hosted_ng/esp_stats.c	2026-12-19 15:10:00.836604424 +0900
+@@ -148,7 +148,7 @@
+ 	int ret = 0;
+ 
+ 	if (log_raw_tp_stats_timer_running) {
+-		ret = del_timer(&log_raw_tp_stats_timer);
++		ret = timer_delete(&log_raw_tp_stats_timer);
+ 		if (!ret) {
+ 			log_raw_tp_stats_timer_running = 0;
+ 		}
