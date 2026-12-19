@@ -7,6 +7,8 @@
 #   prepare  Put this board's files into the source (kernel/work/linux-6.18); drops local changes
 #   config   Create .config and check that every option in llm630.config took effect
 #   kernel   Build Image, modules and the board's DTB
+#   axera    Build Axera's drivers for this kernel from the objects in their SDK
+#            (kernel/dl/AX620E_SDK_V3.0.0_*.tgz, see README.md)
 #   install  Collect the results in kernel/out/6.18
 #   sign     Compress and sign Image and DTB for the kernel_b and dtb_b partitions
 #   all      Everything above (default)
@@ -112,18 +114,41 @@ case "${1:-all}" in
         kmake -j"$JOBS" Image modules
         kmake "axera/$DTB.dtb"
         ;;
+    axera)
+        sdk="$(ls "$KDIR"/dl/AX620E_SDK_V3.0.0_*.tgz)"
+        echo "$AX_SDK_SHA256  $sdk" | sha256sum -c --quiet
+        objs="$WORK/axera-sdk-objects" ax="$WORK/axera_osal"
+        if [ ! -d "$objs" ]; then
+            rm -rf "$objs.tmp" && mkdir -p "$objs.tmp"
+            tar -xzOf "$sdk" --wildcards '*/package/kernel.tar.gz' |
+                tar -xz -C "$objs.tmp" --wildcards --strip-components=5 \
+                    'kernel/osdrv/out/arm64_glibc_linux-4.19.125/prvdrv/*.o'
+            mv "$objs.tmp" "$objs"
+        fi
+        rm -rf "$ax" && mkdir -p "$ax/offsets"
+        cp "$DIR/axera_osal/offsets.c" "$ax/offsets/"
+        echo 'obj-m += offsets.o' > "$ax/offsets/Kbuild"
+        kmake -s M="$ax/offsets" offsets.o
+        run "$TC/bin/aarch64-none-linux-gnu-objcopy" -O binary -j .ax_offsets \
+            "$ax/offsets/offsets.o" "$ax/offsets/offsets.bin"
+        python3 -I "$DIR/axera_osal/prepare.py" "$objs" "$ax" "$TC/bin/aarch64-none-linux-gnu-" \
+            "$(od -An -tu4 "$ax/offsets/offsets.bin" | tr -d ' ')"
+        cp "$DIR"/axera_osal/{ax_osal.h,osal_*.c} "$ax/"
+        kmake -j"$JOBS" M="$ax" modules
+        ;;
     install)
         rm -rf "$OUT" && mkdir -p "$OUT"
         cp "$SRC/arch/arm64/boot/Image" "$SRC/arch/arm64/boot/dts/axera/$DTB.dtb" \
             "$SRC/System.map" "$SRC/Module.symvers" "$OUT/"
         cp "$SRC/.config" "$OUT/config"
         kmake -s INSTALL_MOD_PATH="$OUT/modules" modules_install
+        kmake -s INSTALL_MOD_PATH="$OUT/modules" M="$WORK/axera_osal" modules_install
         ;;
     sign)
         sign "$OUT/Image" "$OUT/kernel_signed.img"
         sign "$OUT/$DTB.dtb" "$OUT/dtb_signed.img"
         ;;
     shell) run bash ;;
-    all) for s in fetch prepare config kernel install sign; do "$0" "$s"; done ;;
+    all) for s in fetch prepare config kernel axera install sign; do "$0" "$s"; done ;;
     *) sed -n '2,/^set/p' "$0" | grep '^#' >&2; exit 1 ;;
 esac

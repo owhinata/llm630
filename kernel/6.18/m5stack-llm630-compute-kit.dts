@@ -36,17 +36,16 @@
 	};
 
 	/*
-	 * The stock kernel gets 0x40000000-0x9fffffff (mem=1536M) and gives the rest, up
-	 * to 0x13fffffff, to the vendor drivers' CMM pool. Those drivers do not exist
-	 * here, so Linux gets all memory below 4 GiB. The last 1 GiB is left out to keep
-	 * every address within 32 bits. U-Boot puts the DTB at 0x40001000 and the kernel
-	 * at 0x40200000. ATF and OP-TEE are left out.
+	 * As on the stock kernel (mem=1536M), Linux gets the memory below 0xa0000000 and
+	 * Axera's CMM driver manages the rest, up to 0x13fffffff, for the pictures and
+	 * models (cmmpool=anonymous,0,0xA0000000,2560M). U-Boot puts the DTB at
+	 * 0x40001000 and the kernel at 0x40200000. ATF and OP-TEE are left out.
 	 */
 	memory@40001000 {
 		device_type = "memory";
 		reg = <0x0 0x40001000 0x0 0x0003f000>,
 		      <0x0 0x40080000 0x0 0x04180000>,
-		      <0x0 0x46200000 0x0 0xb9e00000>;
+		      <0x0 0x46200000 0x0 0x59e00000>;
 	};
 
 	reserved-memory {
@@ -66,17 +65,225 @@
 			ftrace-size = <0x20000>;
 		};
 
-		/* The NPU has no IOMMU. Linux uses this for movable pages until it is needed. */
-		npu_pool: npu-pool@c0000000 {
-			compatible = "shared-dma-pool";
-			reusable;
-			linux,cma-default;
-			reg = <0x0 0xc0000000 0x0 0x40000000>;
-		};
-
 		memory-dump@480f0000 {
 			reg = <0x0 0x480f0000 0x0 0x3000>;
 			no-map;
+		};
+	};
+
+	/*
+	 * For Axera's own drivers (axera_osal/). Every driver changes its table, so it
+	 * needs one of its own. The values are those of the stock device tree.
+	 */
+	npu_opp_table: npu-opp-table {
+		compatible = "operating-points-v2";
+
+		opp-24000000 {
+			opp-hz = /bits/ 64 <24000000>;
+		};
+
+		opp-416000000 {
+			opp-hz = /bits/ 64 <416000000>;
+		};
+
+		opp-500000000 {
+			opp-hz = /bits/ 64 <500000000>;
+		};
+
+		opp-594000000 {
+			opp-hz = /bits/ 64 <594000000>;
+		};
+
+		opp-800000000 {
+			opp-hz = /bits/ 64 <800000000>;
+		};
+	};
+
+	isp_top_opp_table: isp-top-opp-table {
+		compatible = "operating-points-v2";
+
+		opp-24000000 {
+			opp-hz = /bits/ 64 <24000000>;
+		};
+
+		opp-156000000 {
+			opp-hz = /bits/ 64 <156000000>;
+		};
+
+		opp-208000000 {
+			opp-hz = /bits/ 64 <208000000>;
+		};
+
+		opp-250000000 {
+			opp-hz = /bits/ 64 <250000000>;
+		};
+
+		opp-312000000 {
+			opp-hz = /bits/ 64 <312000000>;
+		};
+
+		opp-416000000 {
+			opp-hz = /bits/ 64 <416000000>;
+		};
+	};
+
+	isp_axi_opp_table: isp-axi-opp-table {
+		compatible = "operating-points-v2";
+
+		opp-24000000 {
+			opp-hz = /bits/ 64 <24000000>;
+		};
+
+		opp-208000000 {
+			opp-hz = /bits/ 64 <208000000>;
+		};
+
+		opp-312000000 {
+			opp-hz = /bits/ 64 <312000000>;
+		};
+
+		opp-416000000 {
+			opp-hz = /bits/ 64 <416000000>;
+		};
+
+		opp-500000000 {
+			opp-hz = /bits/ 64 <500000000>;
+		};
+
+		opp-533333333 {
+			opp-hz = /bits/ 64 <533333333>;
+		};
+	};
+
+	isp_ir_opp_table: isp-ir-opp-table {
+		compatible = "operating-points-v2";
+
+		opp-100000000 {
+			opp-hz = /bits/ 64 <100000000>;
+		};
+
+		opp-208000000 {
+			opp-hz = /bits/ 64 <208000000>;
+		};
+
+		opp-250000000 {
+			opp-hz = /bits/ 64 <250000000>;
+		};
+
+		opp-297000000 {
+			opp-hz = /bits/ 64 <297000000>;
+		};
+	};
+
+	vpp_opp_table: vpp-opp-table {
+		compatible = "operating-points-v2";
+
+		opp-24000000 {
+			opp-hz = /bits/ 64 <24000000>;
+		};
+
+		opp-208000000 {
+			opp-hz = /bits/ 64 <208000000>;
+		};
+
+		opp-312000000 {
+			opp-hz = /bits/ 64 <312000000>;
+		};
+
+		opp-416000000 {
+			opp-hz = /bits/ 64 <416000000>;
+		};
+
+		opp-500000000 {
+			opp-hz = /bits/ 64 <500000000>;
+		};
+
+		opp-533333333 {
+			opp-hz = /bits/ 64 <533333333>;
+		};
+	};
+
+	gdc_opp_table: gdc-opp-table {
+		compatible = "operating-points-v2";
+
+		opp-24000000 {
+			opp-hz = /bits/ 64 <24000000>;
+		};
+
+		opp-208000000 {
+			opp-hz = /bits/ 64 <208000000>;
+		};
+
+		opp-312000000 {
+			opp-hz = /bits/ 64 <312000000>;
+		};
+
+		opp-416000000 {
+			opp-hz = /bits/ 64 <416000000>;
+		};
+
+		opp-500000000 {
+			opp-hz = /bits/ 64 <500000000>;
+		};
+
+		opp-533333333 {
+			opp-hz = /bits/ 64 <533333333>;
+		};
+	};
+
+	tdp_opp_table: tdp-opp-table {
+		compatible = "operating-points-v2";
+
+		opp-24000000 {
+			opp-hz = /bits/ 64 <24000000>;
+		};
+
+		opp-208000000 {
+			opp-hz = /bits/ 64 <208000000>;
+		};
+
+		opp-312000000 {
+			opp-hz = /bits/ 64 <312000000>;
+		};
+
+		opp-416000000 {
+			opp-hz = /bits/ 64 <416000000>;
+		};
+
+		opp-500000000 {
+			opp-hz = /bits/ 64 <500000000>;
+		};
+
+		opp-533333333 {
+			opp-hz = /bits/ 64 <533333333>;
+		};
+	};
+
+	ive_opp_table: ive-opp-table {
+		compatible = "operating-points-v2";
+
+		opp-24000000 {
+			opp-hz = /bits/ 64 <24000000>;
+		};
+
+		opp-208000000 {
+			opp-hz = /bits/ 64 <208000000>;
+		};
+
+		opp-312000000 {
+			opp-hz = /bits/ 64 <312000000>;
+		};
+
+		opp-416000000 {
+			opp-hz = /bits/ 64 <416000000>;
+		};
+
+		opp-500000000 {
+			opp-hz = /bits/ 64 <500000000>;
+		};
+
+		opp-533333333 {
+			opp-hz = /bits/ 64 <533333333>;
 		};
 	};
 
@@ -137,16 +344,174 @@
 			#size-cells = <0>;
 		};
 
+		mm_reset: mm-reset@4430000 {
+			compatible = "axera,axera_reset_match", "syscon";
+			reg = <0x0 0x04430000 0x0 0x10000>;
+			#reset-cells = <3>;
+		};
+
+		flash_reset: flash-reset@10030000 {
+			compatible = "axera,axera_reset_match", "syscon";
+			reg = <0x0 0x10030000 0x0 0x10000>;
+			#reset-cells = <3>;
+		};
+
+		/*
+		 * The nodes for Axera's drivers. The compatible strings with a space are
+		 * theirs.
+		 */
+		sys {
+			compatible = "axera,sys";
+		};
+
+		cmm {
+			compatible = "axera,cmm";
+		};
+
+		avs {
+			compatible = "axera,avs";
+		};
+
+		dma@10460000 {
+			compatible = "axera,dma";
+			reg = <0x0 0x10460000 0x0 0x200>;
+			interrupts = <GIC_SPI 70 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&clk_flash AX620X_ACLK_AX_DMA_EB>,
+				 <&clk_flash AX620X_PCLK_AX_DMA_EB>;
+			clock-names = "dma-aclk", "dma-pclk";
+			resets = <&flash_reset 2 0x14 1>, <&flash_reset 3 0x14 1>;
+			reset-names = "dma-arst", "dma-prst";
+		};
+
 		npu@3800000 {
-			compatible = "onekvm,ax630c-npu";
+			compatible = "axera,npu";
 			reg = <0x0 0x03800000 0x0 0xb0000>,
-			      <0x0 0x03000000 0x0 0x280000>,
-			      <0x0 0x02100000 0x0 0x1000>;
-			reg-names = "regs", "ocm", "pmu";
+			      <0x0 0x03000000 0x0 0x280000>;
 			interrupts = <GIC_SPI 38 IRQ_TYPE_EDGE_RISING>,
-				     <GIC_SPI 42 IRQ_TYPE_EDGE_RISING>;
-			interrupt-names = "done", "error";
-			memory-region = <&npu_pool>;
+				     <GIC_SPI 39 IRQ_TYPE_EDGE_RISING>,
+				     <GIC_SPI 42 IRQ_TYPE_EDGE_RISING>,
+				     <GIC_SPI 43 IRQ_TYPE_EDGE_RISING>,
+				     <GIC_SPI 40 IRQ_TYPE_EDGE_RISING>,
+				     <GIC_SPI 41 IRQ_TYPE_EDGE_RISING>,
+				     <GIC_SPI 44 IRQ_TYPE_EDGE_RISING>,
+				     <GIC_SPI 45 IRQ_TYPE_EDGE_RISING>;
+			clocks = <&clk_common 0x13>, <&clk_common 0x42>,
+				 <&clk_common 0x12>, <&clk_common 0x10>,
+				 <&clk_common 0x0d>, <&clk_common 0x3e>,
+				 <&clk_common 0x2b>, <&clk_common 0x22>;
+			clock-names = "cpll_24", "epll_100", "cpll_156", "cpll_208",
+				      "cpll_416", "epll_500", "vpll0_594", "npll_800";
+			operating-points-v2 = <&npu_opp_table>;
+		};
+
+		isp@2400000 {
+			compatible = "axera,proton";
+			reg = <0x0 0x02400000 0x0 0x100000>;
+			interrupts = <GIC_SPI 27 IRQ_TYPE_LEVEL_HIGH>,
+				     <GIC_SPI 28 IRQ_TYPE_LEVEL_HIGH>;
+			interrupt-names = "isp0-0", "isp0-1";
+			clocks = <&clk_common AX620X_MCLK0_EB>,
+				 <&clk_common AX620X_MCLK1_EB>,
+				 <&clk_common AX620X_MCLK2_EB>,
+				 <&clk_common AX620X_MCLK3_EB>,
+				 <&clk_common AX620X_MCLK4_EB>,
+				 <&clk_common AX620X_MCLK5_EB>;
+			clock-names = "sns_mclk0", "sns_mclk1", "sns_mclk2",
+				      "sns_mclk3", "sns_mclk4", "sns_mclk5";
+			/* The camera connector. It has no reset or power GPIO. */
+			pinctrl-names = "default";
+			pinctrl-0 = <&mclk0_pins>;
+		};
+
+		isp-top {
+			compatible = "axera,proton_top";
+			operating-points-v2 = <&isp_top_opp_table>;
+		};
+
+		isp-axi {
+			compatible = "axera,proton_axi";
+			operating-points-v2 = <&isp_axi_opp_table>;
+		};
+
+		isp-ir {
+			compatible = "axera,proton_ir";
+			operating-points-v2 = <&isp_ir_opp_table>;
+		};
+
+		mipi-rx@2600000 {
+			compatible = "axera,mipi";
+			reg = <0x0 0x02600000 0x0 0x4000>;
+			interrupts = <GIC_SPI 31 IRQ_TYPE_LEVEL_HIGH>,
+				     <GIC_SPI 33 IRQ_TYPE_LEVEL_HIGH>;
+			interrupt-names = "csictrl0", "csictrl1";
+		};
+
+		vpp@4403000 {
+			compatible = "axera, vpp-dev";
+			reg = <0x0 0x04403000 0x0 0x1000>;
+			reg-names = "vpp";
+			interrupts = <GIC_SPI 103 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&clk_mm AX620X_CLK_VPP_EB>,
+				 <&clk_mm AX620X_PCLK_VPP_EB>,
+				 <&clk_mm AX620X_CLK_CMD_EB>,
+				 <&clk_mm AX620X_PCLK_CMD_EB>,
+				 <&clk_mm AX620X_CLK_VPP_SCL0_EB>,
+				 <&clk_mm AX620X_CLK_VPP_SCL1_EB>,
+				 <&clk_mm AX620X_CLK_VPP_SCL2_EB>,
+				 <&clk_mm AX620X_CLK_VPP_SCL3_EB>,
+				 <&clk_mm AX620X_CLK_VPP_SCL4_EB>;
+			clock-names = "vpp_clk", "vpp_pclk", "cmd_clk", "cmd_pclk",
+				      "scl0_clk", "scl1_clk", "scl2_clk", "scl3_clk",
+				      "scl4_clk";
+			resets = <&mm_reset 21 0x10 1>,
+				 <&mm_reset_async 22 0xc4 22 0xc8 0x8 13 0xb4 13 0xb8 13>,
+				 <&mm_reset_async 23 0xc4 23 0xc8 0x8 14 0xb4 14 0xb8 14>,
+				 <&mm_reset_async 24 0xc4 24 0xc8 0x8 15 0xb4 15 0xb8 15>,
+				 <&mm_reset_async 25 0xc4 25 0xc8 0x8 16 0xb4 16 0xb8 16>,
+				 <&mm_reset_async 26 0xc4 26 0xc8 0x8 17 0xb4 17 0xb8 17>,
+				 <&mm_reset_async 27 0xc4 27 0xc8 0x8 25 0xb4 25 0xb8 25>,
+				 <&mm_reset 28 0x10 1>,
+				 <&mm_reset_async 4 0xc4 4 0xc8 0x8 19 0xb4 19 0xb8 19>,
+				 <&mm_reset_async 5 0xc4 5 0xc8 0x8 3 0xb4 3 0xb8 3>;
+			reset-names = "vpp_rst0", "vpp_rst1", "vpp_rst2", "vpp_rst3",
+				      "vpp_rst4", "vpp_rst5", "vpp_rst6", "vpp_rst7",
+				      "vpp_rst8", "vpp_rst9";
+			operating-points-v2 = <&vpp_opp_table>;
+		};
+
+		gdc@4404000 {
+			compatible = "axera, gdc-dev";
+			reg = <0x0 0x04404000 0x0 0x1000>;
+			reg-names = "gdc";
+			interrupts = <GIC_SPI 104 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&clk_mm AX620X_CLK_GDC_EB>,
+				 <&clk_mm AX620X_PCLK_GDC_EB>,
+				 <&clk_mm AX620X_CLK_CMD_EB>,
+				 <&clk_mm AX620X_PCLK_CMD_EB>;
+			clock-names = "gdc_clk", "gdc_pclk", "cmd_clk", "cmd_pclk";
+			resets = <&mm_reset 13 0x10 1>,
+				 <&mm_reset_async 14 0xc4 14 0xc8 0x8 22 0xb4 22 0xb8 22>,
+				 <&mm_reset 15 0x10 1>,
+				 <&mm_reset_async 4 0xc4 4 0xc8 0x8 19 0xb4 19 0xb8 19>,
+				 <&mm_reset_async 5 0xc4 5 0xc8 0x8 3 0xb4 3 0xb8 3>;
+			reset-names = "gdc_rst0", "gdc_rst1", "gdc_rst2", "gdc_rst3",
+				      "gdc_rst4";
+			operating-points-v2 = <&gdc_opp_table>;
+		};
+
+		ive@4406000 {
+			compatible = "axera,ax-ive";
+			reg = <0x0 0x04406000 0x0 0x1000>;
+			reg-names = "ive";
+			interrupts = <GIC_SPI 101 IRQ_TYPE_LEVEL_HIGH>;
+			interrupt-names = "ive";
+			clocks = <&clk_mm AX620X_CLK_IVE_EB>,
+				 <&clk_mm AX620X_PCLK_IVE_EB>,
+				 <&clk_mm AX620X_CLK_IVE_SRC_SEL>;
+			clock-names = "ive_clk", "ive_pclk", "ive_clk_rate";
+			resets = <&mm_reset 17 0x10 1>, <&mm_reset 16 0x10 1>;
+			reset-names = "ive_rst", "ive_prst";
+			operating-points-v2 = <&ive_opp_table>;
 		};
 	};
 };
@@ -161,34 +526,24 @@
 
 &i2c0 {
 	status = "okay";
-
-	/* On the camera connector. It needs MCLK0 to answer, and no reset or power GPIO. */
-	camera@30 {
-		compatible = "smartsens,sc850sl";
-		reg = <0x30>;
-		clocks = <&clk_common AX620X_MCLK0_EB>;
-		pinctrl-names = "default";
-		pinctrl-0 = <&mclk0_pins>;
-
-		port {
-			camera_out: endpoint {
-				remote-endpoint = <&csi2_in>;
-				data-lanes = <1 2 3 4>;
-			};
-		};
-	};
 };
 
-&csi2_in {
-	remote-endpoint = <&camera_out>;
-};
-
-&mipi_rx {
-	status = "okay";
-};
-
-&vin {
-	memory-region = <&npu_pool>;
+&tdp {
+	compatible = "axera, tdp-dev";
+	reg-names = "tdp0";
+	clocks = <&clk_mm AX620X_CLK_TDP_EB>,
+		 <&clk_mm AX620X_PCLK_TDP_EB>,
+		 <&clk_mm AX620X_CLK_CMD_EB>,
+		 <&clk_mm AX620X_PCLK_CMD_EB>;
+	clock-names = "tdp_clk", "tdp_pclk", "cmd_clk", "cmd_pclk";
+	/delete-property/ assigned-clocks;
+	/delete-property/ assigned-clock-rates;
+	resets = <&mm_reset_async 19 0xc4 19 0xc8 0x8 24 0xb4 24 0xb8 24>,
+		 <&mm_reset_async 20 0xc4 20 0xc8 0x8 11 0xb4 11 0xb8 11>,
+		 <&mm_reset_async 4 0xc4 4 0xc8 0x8 19 0xb4 19 0xb8 19>,
+		 <&mm_reset_async 5 0xc4 5 0xc8 0x8 3 0xb4 3 0xb8 3>;
+	reset-names = "tdp_rst0", "tdp_rst1", "tdp_rst2", "tdp_rst3";
+	operating-points-v2 = <&tdp_opp_table>;
 	status = "okay";
 };
 
