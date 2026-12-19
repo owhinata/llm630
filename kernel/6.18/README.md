@@ -8,9 +8,8 @@ kernel/6.18/build.sh   # results in kernel/out/6.18
 **Boots from slot B (tested 2026-12-19).** eMMC, USB (adb), Wi-Fi, I2C, the temperature sensor and
 both CPUs work, and the watchdog returns the board to slot A. Bluetooth is detected but was not
 used. Ethernet was not tested with a cable. The vendor's `.ko` files are for 4.19 and do not load
-here. Their drivers for the camera, the ISP, the NPU and the JPEG encoder run when they are
-[linked again](#axeras-drivers). The one for H.264/H.265 encoding loads but was not used; the video
-decoder and the display are not done yet.
+here. Their drivers for the camera, the ISP, the NPU and the video and JPEG encoders run when they are
+[linked again](#axeras-drivers). The video decoder and the display are not done yet.
 
 | File | Contents |
 |---|---|
@@ -38,7 +37,8 @@ decoder and the display are not done yet.
 **Work (tested 2026-12-19):** the SC850SL gives 3840x2160 NV12 pictures from the hardware ISP at
 30 fps, with automatic exposure and white balance. YOLO11n on the NPU gives the same output, byte for
 byte, as the stock kernel. Scaling, colour conversion and JPEG run in hardware, too:
-[camera_detect](../../apps/camera_detect/README.md) uses all of them.
+[camera_detect](../../apps/camera_detect/README.md) uses all of them. The camera's 4K picture was also
+encoded as H.264 and H.265 at 30 fps.
 
 Put `AX620E_SDK_V3.0.0_C3_20260731124903_NO37.tgz` in `kernel/dl/`; `build.sh axera` takes the
 objects of the drivers from it. They may not be redistributed, and neither may the modules.
