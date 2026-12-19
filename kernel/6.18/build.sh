@@ -3,7 +3,7 @@
 # its compiler, container image and signing tools.
 #
 # Usage: kernel/6.18/build.sh [fetch|prepare|config|kernel|install|sign|all|shell]
-#   fetch    Download the kernel and the Wi-Fi driver at the pinned commits
+#   fetch    Download the kernel and the Wi-Fi and NPU drivers at the pinned commits
 #   prepare  Put this board's files into the source (kernel/work/linux-6.18); drops local changes
 #   config   Create .config and check that every option in llm630.config took effect
 #   kernel   Build Image, modules and the board's DTB
@@ -18,7 +18,7 @@ KDIR="$(dirname "$DIR")"
 # shellcheck source=versions.env
 . "$DIR/versions.env"
 WORK="$KDIR/work" OUT="$KDIR/out/6.18"
-SRC="$WORK/linux-6.18" ESP="$WORK/esp-hosted" TC="$WORK/toolchain" TOOLS="$WORK/axera-tools"
+SRC="$WORK/linux-6.18" ESP="$WORK/esp-hosted" OSDRV="$WORK/osdrv-ax620e" TC="$WORK/toolchain" TOOLS="$WORK/axera-tools"
 IMG=llm630-kernel-builder
 DTB=m5stack-llm630-compute-kit
 JOBS="${JOBS:-$(nproc)}"
@@ -58,6 +58,7 @@ case "${1:-all}" in
     fetch)
         checkout "$LINUX_618_REPO" "$LINUX_618_COMMIT" "$SRC"
         checkout "$ESP_HOSTED_REPO" "$ESP_HOSTED_COMMIT" "$ESP"
+        checkout "$OSDRV_REPO" "$OSDRV_COMMIT" "$OSDRV"
         ;;
     prepare)
         git -C "$SRC" checkout -q -f "$LINUX_618_COMMIT"
@@ -72,6 +73,13 @@ case "${1:-all}" in
         cp "$DIR/esp_hosted_ng/Kconfig" "$DIR/esp_hosted_ng/Makefile" "$esp/"
         sed -i '/^endif # WLAN/i source "drivers/net/wireless/esp_hosted_ng/Kconfig"' "$wl/Kconfig"
         echo 'obj-$(CONFIG_ESP_HOSTED_NG_SDIO) += esp_hosted_ng/' >> "$wl/Makefile"
+        misc="$SRC/drivers/misc" npu="$SRC/drivers/misc/onekvm_osdrv"
+        rm -rf "$npu" && mkdir -p "$npu"
+        git -C "$OSDRV" archive "$OSDRV_COMMIT" include kernel/npu kernel/lazy_cma_client.h |
+            tar -x -C "$npu"
+        cp "$DIR/onekvm_osdrv/Kconfig" "$DIR/onekvm_osdrv/Makefile" "$npu/"
+        echo 'source "drivers/misc/onekvm_osdrv/Kconfig"' >> "$misc/Kconfig"
+        echo 'obj-y += onekvm_osdrv/' >> "$misc/Makefile"
         cp "$DIR/$DTB.dts" "$SRC/arch/arm64/boot/dts/axera/"
         echo "dtb-\$(CONFIG_ARCH_AXERA) += $DTB.dtb" >> "$SRC/arch/arm64/boot/dts/axera/Makefile"
         ;;

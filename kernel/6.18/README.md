@@ -16,6 +16,7 @@ built for 4.19 and do not load here.
 | `m5stack-llm630-compute-kit.dts` | This board: memory layout, eMMC and SDIO timing, Ethernet, I2C, LEDs |
 | `llm630.config` | Options on top of `ax630c_nanokvm_pro_defconfig` |
 | `esp_hosted_ng/`, `patches/` | The ESP32-C6 Wi-Fi/Bluetooth driver, built in |
+| `onekvm_osdrv/` | Build files for the open NPU driver from [onekvm/osdrv-ax620e](https://github.com/onekvm/osdrv-ax620e), a module |
 
 ## Differences from the stock kernel that matter in tests
 
@@ -27,3 +28,11 @@ built for 4.19 and do not load here.
 - The console log is kept in the same memory as the stock kernel's (`ramoops`), so it can be
   read in `/sys/fs/pstore` or `/var/lib/systemd/pstore` after returning to slot A.
 - The Wi-Fi driver must have the version of the ESP32-C6's firmware (NG-1.0.3.0.2).
+
+## NPU
+
+**The driver loads and initializes the NPU (tested 2026-12-19); no model has run yet.** The module `onekvm_ax630c_npu` is not loaded at boot.
+It creates `/dev/onekvm-ax-npu`, which is not compatible with Axera's libraries; models need the
+runtime of [onekvm/onekvm-npu](https://github.com/onekvm/onekvm-npu).
+
+Linux now uses 3 GiB of memory, of which 1 GiB (0xc0000000) is the pool for NPU buffers.

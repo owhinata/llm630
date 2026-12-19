@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config ONEKVM_AX630C_NPU
+	tristate "Open driver for the Axera AX630C NPU"
+	depends on ARCH_AXERA && OF
+	select DMA_SHARED_BUFFER
+	help
+	  From github.com/onekvm/osdrv-ax620e; kernel/6.18/build.sh adds it to the tree.
+	  The module is onekvm_ax630c_npu and the device /dev/onekvm-ax-npu. It is not
+	  compatible with Axera's /dev/npu or libax_engine.
