@@ -44,6 +44,7 @@ Linux now uses 3 GiB of memory, of which 1 GiB (0xc0000000) is the pool for NPU 
 **Works (tested 2026-12-19):** M5Stack's CamModule SC850SL gives 3840x2160 raw frames at 30 fps; 900
 frames came without a loss. Exposure, gain and the test pattern work. There is no ISP driver, so the
 frames are raw Bayer data: no colour conversion, no automatic exposure or white balance.
+[camera_detect](../../apps/camera_detect/README.md) does these on the CPU and finds objects at 30 fps.
 
 Load the modules in this order; they are not loaded at boot:
 
