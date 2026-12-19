@@ -15,10 +15,10 @@ skip. An older version with JPEG ran for 195 s. Without the view it takes about 
 
 ## Build
 
-Put Axera's SDK in `kernel/dl/` as the kernel's README says. Then:
+Put Axera's SDK in `kernel/6.18/dl/` as the kernel's README says. Then:
 
 ```bash
-kernel/build.sh             # once: the compiler
+kernel/6.18/build.sh fetch  # once: the compiler
 kernel/6.18/build.sh sdk    # once: headers and libraries of the SDK
 cmake -S apps/camera_detect -B build/camera_detect -DCMAKE_TOOLCHAIN_FILE=$PWD/cmake/aarch64-toolchain.cmake
 cmake --build build/camera_detect

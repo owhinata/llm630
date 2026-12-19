@@ -1,7 +1,7 @@
 /build/
-/kernel/dl/
-/kernel/work/
-/kernel/out/
+/kernel/*/dl/
+/kernel/*/work/
+/kernel/*/out/
 /backups/
 /.llmwiki/
 /AGENTS.md

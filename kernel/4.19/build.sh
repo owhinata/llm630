@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # build.sh — Rebuild the LLM630 Compute Kit's stock 4.19.125 kernel from source.
 #
-# Usage: kernel/build.sh [fetch|prepare|config|kernel|install|sign|all|shell]
-#   fetch    Download and verify Linux, M5Stack's patches and the compiler (kernel/dl)
-#   prepare  Unpack and patch the source (kernel/work/linux); replaces an existing tree
-#   config   Create kernel/work/linux/.config as M5Stack's makefile does
+# Usage: kernel/4.19/build.sh [fetch|prepare|config|kernel|install|sign|all|shell]
+#   fetch    Download and verify Linux, M5Stack's patches and the compiler (dl)
+#   prepare  Unpack and patch the source (work/linux); replaces an existing tree
+#   config   Create work/linux/.config as M5Stack's makefile does
 #   kernel   Build Image, modules and the board's DTB
-#   install  Collect the results in kernel/out
-#   sign     Compress and sign Image and DTB for the kernel and dtb partitions (kernel/out)
+#   install  Collect the results in out
+#   sign     Compress and sign Image and DTB for the kernel and dtb partitions (out)
 #   all      Everything above (default)
 #   shell    Open a shell in the build container
 set -euo pipefail
@@ -80,7 +80,7 @@ case "${1:-all}" in
         fi
         ;;
     config)
-        docker build -q -t "$IMG" "$DIR/docker"
+        docker build -q -t "$IMG" "$DIR/../docker"
         # Same order as M5Stack's makefile: later files override earlier ones.
         cfg="$SRC/arch/arm64/configs"
         cat "$cfg/axera_AX630C_emmc_arm64_k419_defconfig" "$M5/fragment-03-systemd.config" \
@@ -93,7 +93,7 @@ case "${1:-all}" in
         kmake "$DTB.dtb"
         ;;
     install)
-        rm -rf "$OUT/modules" && mkdir -p "$OUT"   # out/6.18 is the other kernel
+        rm -rf "$OUT" && mkdir -p "$OUT"
         cp "$SRC/arch/arm64/boot/Image" "$SRC/arch/arm64/boot/dts/$DTB.dtb" \
             "$SRC/System.map" "$SRC/Module.symvers" "$OUT/"
         cp "$SRC/.config" "$OUT/config"

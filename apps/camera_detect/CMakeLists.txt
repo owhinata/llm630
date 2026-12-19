@@ -8,7 +8,7 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 # kernel/6.18/build.sh sdk puts it there.
-set(AX_SDK_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../kernel/work/axera-sdk
+set(AX_SDK_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../kernel/6.18/work/axera-sdk
     CACHE PATH "Directory with include and lib of Axera's SDK")
 if(NOT EXISTS ${AX_SDK_DIR}/include/ax_sys_api.h)
   message(FATAL_ERROR "No SDK in ${AX_SDK_DIR}: run kernel/6.18/build.sh sdk")

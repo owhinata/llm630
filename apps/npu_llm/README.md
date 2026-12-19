@@ -15,10 +15,10 @@ Loading the model takes 12 s. M5Stack's own LLM service was not measured.
 
 ## Build
 
-Put Axera's SDK in `kernel/dl/` as the kernel's README says. Then:
+Put Axera's SDK in `kernel/6.18/dl/` as the kernel's README says. Then:
 
 ```bash
-kernel/build.sh             # once: the compiler
+kernel/6.18/build.sh fetch  # once: the compiler
 kernel/6.18/build.sh sdk    # once: headers and libraries of the SDK
 cmake -S apps/npu_llm -B build/npu_llm -DCMAKE_TOOLCHAIN_FILE=$PWD/cmake/aarch64-toolchain.cmake
 cmake --build build/npu_llm

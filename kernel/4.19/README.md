@@ -3,7 +3,7 @@
 Rebuilds the stock Linux 4.19.125 of the LLM630 Compute Kit from source, in Docker.
 
 ```bash
-kernel/build.sh        # fetch, patch, configure, build; results in kernel/out
+kernel/4.19/build.sh   # fetch, patch, configure, build; results in kernel/4.19/out
 ```
 
 The inputs are pinned in `versions.env`: kernel.org's 4.19.125, M5Stack's patches

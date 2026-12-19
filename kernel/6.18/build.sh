@@ -1,26 +1,25 @@
 #!/usr/bin/env bash
-# build.sh — Build Linux 6.18 for the LLM630 Compute Kit. Run ../build.sh first: this uses
-# its compiler, container image and signing tools.
+# build.sh — Build Linux 6.18 for the LLM630 Compute Kit, and prepare the compiler and the SDK
+# for the apps.
 #
 # Usage: kernel/6.18/build.sh [fetch|prepare|config|kernel|sdk|axera|install|sign|all|shell]
-#   fetch    Download the kernel and the Wi-Fi driver at the pinned commits
-#   prepare  Put this board's files into the source (kernel/work/linux-6.18); drops local changes
+#   fetch    Download the compiler, the kernel, the Wi-Fi driver and the signing tools
+#   prepare  Put this board's files into the source (work/linux-6.18); drops local changes
 #   config   Create .config and check that every option in llm630.config took effect
 #   kernel   Build Image, modules and the board's DTB
 #   sdk      Extract the headers and libraries of Axera's SDK for the apps
 #   axera    Build Axera's drivers for this kernel from the objects in their SDK
-#            (kernel/dl/AX620E_SDK_V3.0.0_*.tgz, see README.md)
-#   install  Collect the results in kernel/out/6.18
+#            (dl/AX620E_SDK_V3.0.0_*.tgz, see README.md)
+#   install  Collect the results in out
 #   sign     Compress and sign Image and DTB for the kernel_b and dtb_b partitions
 #   all      Everything above (default)
 #   shell    Open a shell in the build container
 set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
-KDIR="$(dirname "$DIR")"
 # shellcheck source=versions.env
 . "$DIR/versions.env"
-WORK="$KDIR/work" OUT="$KDIR/out/6.18"
+DL="$DIR/dl" WORK="$DIR/work" OUT="$DIR/out"
 SRC="$WORK/linux-6.18" ESP="$WORK/esp-hosted" TC="$WORK/toolchain" TOOLS="$WORK/axera-tools"
 IMG=llm630-kernel-builder
 DTB=m5stack-llm630-compute-kit
@@ -30,7 +29,7 @@ run() {
     local tty=()
     if [ -t 0 ] && [ -t 1 ]; then tty=(-t); fi
     docker run --rm -i "${tty[@]}" -u "$(id -u):$(id -g)" -e HOME=/tmp \
-        -v "$KDIR:$KDIR" -w "$SRC" "$IMG" "$@"
+        -v "$DIR:$DIR" -w "$SRC" "$IMG" "$@"
 }
 
 kmake() {
@@ -46,7 +45,7 @@ checkout() {  # repo commit dir
         git -C "$3" fetch -q --depth 1 origin "$2"
 }
 
-# The same format as the 4.19 images; see sign() in ../build.sh.
+# The same format as the 4.19 images; see sign() in ../4.19/build.sh.
 sign() {  # input output
     local t="$TOOLS/tmp"
     mkdir -p "$t" && cp "$1" "$t/img"
@@ -59,6 +58,20 @@ sign() {  # input output
 
 case "${1:-all}" in
     fetch)
+        mkdir -p "$DL" "$WORK"
+        if [ ! -x "$TC/bin/aarch64-none-linux-gnu-gcc" ]; then
+            tar="$DL/$(basename "$TOOLCHAIN_URL")"
+            [ -f "$tar" ] || { curl -fL --retry 5 -C - -o "$tar.part" "$TOOLCHAIN_URL"; mv "$tar.part" "$tar"; }
+            echo "$TOOLCHAIN_SHA256  $tar" | sha256sum -c --quiet
+            rm -rf "$TC" "$TC.tmp" && mkdir "$TC.tmp"
+            tar -xJf "$tar" -C "$TC.tmp" --strip-components=1
+            mv "$TC.tmp" "$TC"
+        fi
+        [ -d "$DL/module_kit_linux.git" ] ||
+            git clone -q --bare "$M5_LINUX_REPO" "$DL/module_kit_linux.git"
+        rm -rf "$TOOLS" && mkdir -p "$TOOLS"
+        git -C "$DL/module_kit_linux.git" archive "$M5_TOOLS_COMMIT" axera/bin |
+            tar -x -C "$TOOLS" --strip-components=2
         checkout "$LINUX_618_REPO" "$LINUX_618_COMMIT" "$SRC"
         checkout "$ESP_HOSTED_REPO" "$ESP_HOSTED_COMMIT" "$ESP"
         ;;
@@ -79,6 +92,7 @@ case "${1:-all}" in
         echo "dtb-\$(CONFIG_ARCH_AXERA) += $DTB.dtb" >> "$SRC/arch/arm64/boot/dts/axera/Makefile"
         ;;
     config)
+        docker build -q -t "$IMG" "$DIR/../docker"
         cat "$SRC/arch/arm64/configs/ax630c_nanokvm_pro_defconfig" "$DIR/llm630.config" \
             > "$SRC/arch/arm64/configs/llm630_defconfig"
         kmake -s llm630_defconfig
@@ -104,7 +118,7 @@ case "${1:-all}" in
         kmake "axera/$DTB.dtb"
         ;;
     sdk)
-        sdk="$(ls "$KDIR"/dl/AX620E_SDK_V3.0.0_*.tgz)"
+        sdk="$(ls "$DL"/AX620E_SDK_V3.0.0_*.tgz)"
         echo "$AX_SDK_SHA256  $sdk" | sha256sum -c --quiet
         rm -rf "$WORK/axera-sdk" "$WORK/axera-sdk.tmp" && mkdir -p "$WORK/axera-sdk.tmp"
         tar -xzOf "$sdk" --wildcards '*/package/msp.tar.gz' |
@@ -113,7 +127,7 @@ case "${1:-all}" in
         mv "$WORK/axera-sdk.tmp" "$WORK/axera-sdk"
         ;;
     axera)
-        sdk="$(ls "$KDIR"/dl/AX620E_SDK_V3.0.0_*.tgz)"
+        sdk="$(ls "$DL"/AX620E_SDK_V3.0.0_*.tgz)"
         echo "$AX_SDK_SHA256  $sdk" | sha256sum -c --quiet
         objs="$WORK/axera-sdk-objects" ax="$WORK/axera_osal"
         if [ ! -d "$objs" ]; then

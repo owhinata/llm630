@@ -1,9 +1,12 @@
 # Linux 6.18 for the LLM630 Compute Kit
 
 ```bash
-kernel/build.sh        # once: compiler, build container and signing tools
-kernel/6.18/build.sh   # results in kernel/out/6.18
+kernel/6.18/build.sh   # builds in Docker; results in kernel/6.18/out
 ```
+
+The compiler is Arm's GCC 11.3, also for the apps: its glibc is the same version as the board's
+(2.35). With it, Wi-Fi, camera_detect with its H.264 view and npu_llm were tested on 2026-12-20; the
+other results below are from a kernel built by GCC 10.3.
 
 **Boots from slot B (tested 2026-12-19).** eMMC, USB (adb), Wi-Fi, I2C, the temperature sensor and
 both CPUs work, and the watchdog returns the board to slot A. Bluetooth is detected but was not
@@ -39,7 +42,7 @@ byte, as the stock kernel. Scaling, colour conversion and JPEG run in hardware, 
 [camera_detect](../../apps/camera_detect/README.md) uses all of them. The camera's 4K picture was also
 encoded as H.264 and H.265 at 30 fps.
 
-Put `AX620E_SDK_V3.0.0_C3_20260731124903_NO37.tgz` in `kernel/dl/`; `build.sh axera` takes the
+Put `AX620E_SDK_V3.0.0_C3_20260731124903_NO37.tgz` in `kernel/6.18/dl/`; `build.sh axera` takes the
 objects of the drivers from it. They may not be redistributed, and neither may the modules.
 The modules are not loaded at boot. Load them in this order:
 
