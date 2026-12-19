@@ -93,7 +93,7 @@ case "${1:-all}" in
         kmake "$DTB.dtb"
         ;;
     install)
-        rm -rf "$OUT" && mkdir -p "$OUT"
+        rm -rf "$OUT/modules" && mkdir -p "$OUT"   # out/6.18 is the other kernel
         cp "$SRC/arch/arm64/boot/Image" "$SRC/arch/arm64/boot/dts/$DTB.dtb" \
             "$SRC/System.map" "$SRC/Module.symvers" "$OUT/"
         cp "$SRC/.config" "$OUT/config"

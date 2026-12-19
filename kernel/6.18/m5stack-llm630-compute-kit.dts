@@ -1,0 +1,322 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+/*
+ * M5Stack LLM630 Compute Kit (AX630C, 4 GiB LPDDR4)
+ *
+ * Addresses and tuning values are those the stock 4.19 kernel uses on this board.
+ */
+
+/dts-v1/;
+
+#include "ax620e.dtsi"
+
+/ {
+	model = "M5Stack LLM630 Compute Kit";
+	compatible = "m5stack,llm630-compute-kit", "axera,ax630c", "axera,ax620e";
+
+	aliases {
+		/* The stock kernel's numbering; ax620e-common.dtsi swaps mmc1 and mmc2. */
+		mmc0 = &emmc;
+		mmc1 = &sd;
+		mmc2 = &sdio;
+		i2c1 = &i2c1;
+	};
+
+	chosen {
+		stdout-path = "serial0:115200n8";
+	};
+
+	/* The vendor ATF does not implement PSCI SYSTEM_RESET. */
+	reboot {
+		compatible = "syscon-reboot";
+		regmap = <&common_reset>;
+		offset = <0xa8>;
+		mask = <0x1>;
+		value = <0x1>;
+		priority = <192>;
+	};
+
+	/*
+	 * Linux gets 0x40000000-0x9fffffff, as with the stock kernel's mem=1536M. The
+	 * rest, from 0xa0000000, is the vendor drivers' CMM pool. U-Boot puts the DTB
+	 * at 0x40001000 and the kernel at 0x40200000. ATF and OP-TEE are left out.
+	 */
+	memory@40001000 {
+		device_type = "memory";
+		reg = <0x0 0x40001000 0x0 0x0003f000>,
+		      <0x0 0x40080000 0x0 0x04180000>,
+		      <0x0 0x46200000 0x0 0x59e00000>;
+	};
+
+	reserved-memory {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		/*
+		 * Same place and layout as in the stock device tree, so that the stock
+		 * kernel can show this kernel's last console log after a reset.
+		 */
+		ramoops@48000000 {
+			compatible = "ramoops";
+			reg = <0x0 0x48000000 0x0 0xf0000>;
+			record-size = <0x40000>;
+			console-size = <0x80000>;
+			ftrace-size = <0x20000>;
+		};
+
+		memory-dump@480f0000 {
+			reg = <0x0 0x480f0000 0x0 0x3000>;
+			no-map;
+		};
+	};
+
+	leds {
+		compatible = "gpio-leds";
+		pinctrl-names = "default";
+		pinctrl-0 = <&led_boot_pins>, <&led_running_pins>;
+
+		led-0 {
+			label = "boot";
+			gpios = <&gpio0 3 GPIO_ACTIVE_HIGH>;
+			default-state = "on";
+		};
+
+		led-1 {
+			label = "running";
+			gpios = <&gpio0 5 GPIO_ACTIVE_HIGH>;
+			linux,default-trigger = "heartbeat";
+		};
+	};
+
+	/* GPIO1_A2 is the ESP32-C6's enable line. The C6 answers on SDIO about 1 s later. */
+	sdio_pwrseq: sdio-pwrseq {
+		compatible = "mmc-pwrseq-simple";
+		pinctrl-names = "default";
+		pinctrl-0 = <&esp_enable_pins>, <&esp_boot_pins>;
+		reset-gpios = <&gpio1 2 GPIO_ACTIVE_LOW>;
+		post-power-on-delay-ms = <1500>;
+	};
+
+	/*
+	 * U-Boot damages the last 25 or so bytes of the property names when it adds its
+	 * bootargs. These names are the last ones, so nothing that matters is lost.
+	 * Keep this node at the end and do not use the names elsewhere.
+	 */
+	zz-uboot-padding {
+		padding-for-uboot-aaaaaaaaaaaa;
+		padding-for-uboot-bbbbbbbbbbbb;
+		padding-for-uboot-cccccccccccc;
+	};
+
+	soc {
+		i2c1: i2c@4851000 {
+			compatible = "snps,designware-i2c";
+			reg = <0x0 0x04851000 0x0 0x400>;
+			interrupts = <GIC_SPI 136 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&clk_periph AX620X_CLK_I2C_MST1_EB>,
+				 <&clk_periph AX620X_PCLK_I2C_MST1_EB>;
+			clock-names = "ref", "pclk";
+			resets = <&periph_reset_ext 20 0xd8 20 0xdc>,
+				 <&periph_reset_ext 21 0xd8 21 0xdc>;
+			reset-names = "prst", "rst";
+			pinctrl-names = "default";
+			pinctrl-0 = <&i2c1_scl_pins>, <&i2c1_sda_pins>;
+			clock-frequency = <400000>;
+			i2c-sda-hold-time-ns = <500>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+		};
+	};
+};
+
+&uart0 {
+	status = "okay";
+};
+
+&wdt0 {
+	status = "okay";
+};
+
+&i2c0 {
+	status = "okay";
+};
+
+&emmc {
+	max-frequency = <200000000>;
+	bus-width = <8>;
+	no-sdio;
+	no-sd;
+	non-removable;
+	disable-wp;
+	cap-mmc-highspeed;
+	mmc-hs200-1_8v;
+	sdhci-caps-mask = <0x2 0x03200000>;
+	cdns,phy-input-delay-sd-highspeed = <2>;
+	cdns,phy-input-delay-legacy = <4>;
+	cdns,phy-input-delay-sd-uhs-sdr12 = <1>;
+	cdns,phy-input-delay-sd-uhs-sdr25 = <2>;
+	cdns,phy-input-delay-sd-uhs-sdr50 = <1>;
+	cdns,phy-input-delay-sd-uhs-ddr50 = <2>;
+	cdns,phy-input-delay-mmc-highspeed = <2>;
+	cdns,phy-input-delay-mmc-ddr = <2>;
+	cdns,phy-dll-delay-sdclk = <45>;
+	cdns,phy-dll-delay-sdclk-hsmmc = <23>;
+	cdns,phy-dll-delay-strobe = <18>;
+	fixed-emmc-driver-type = <4>;
+	status = "okay";
+};
+
+/* The ESP32-C6's boot mode strap: high starts its firmware. */
+&gpio1 {
+	esp-boot-hog {
+		gpio-hog;
+		gpios = <3 GPIO_ACTIVE_HIGH>;
+		output-high;
+		line-name = "esp32-c6-boot";
+	};
+};
+
+/* ESP32-C6 (Wi-Fi and Bluetooth) */
+&sdio {
+	mmc-pwrseq = <&sdio_pwrseq>;
+	bus-width = <4>;
+	max-frequency = <40000000>;
+	sdhci-caps-mask = <0x7 0x00200000>;
+	cap-sd-highspeed;
+	no-1-8-v;
+	no-sd;
+	no-mmc;
+	disable-wp;
+	broken-cd;
+	cdns,phy-input-delay-sd-highspeed = <2>;
+	cdns,phy-input-delay-legacy = <3>;
+	cdns,phy-input-delay-sd-uhs-sdr12 = <3>;
+	cdns,phy-input-delay-sd-uhs-sdr25 = <2>;
+	cdns,phy-input-delay-sd-uhs-sdr50 = <0>;
+	cdns,phy-input-delay-sd-uhs-ddr50 = <0>;
+	cdns,phy-dll-delay-sdclk = <0>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&sdio_clk_pins &sdio_cmd_pins &sdio_dat0_pins
+		     &sdio_dat1_pins &sdio_dat2_pins &sdio_dat3_pins
+		     &emmc_pwr_en_pins>;
+	status = "okay";
+};
+
+&eth0 {
+	status = "okay";
+	phy-mode = "rgmii";
+	phy-handle = <&rgmii_phy>;
+	phy-reset-gpios = <&gpio1 27 GPIO_ACTIVE_LOW>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&ephy_rstn_gpio_pins>;
+
+	mdio {
+		compatible = "snps,dwmac-mdio";
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		/* JL2xxx; the explicit ID keeps another PHY driver from claiming it. */
+		rgmii_phy: ethernet-phy@1 {
+			compatible = "ethernet-phy-id937c.4030";
+			reg = <1>;
+		};
+	};
+};
+
+&usb {
+	status = "okay";
+};
+
+&usb2 {
+	dr_mode = "otg";
+	usb-role-switch;
+	role-switch-default-mode = "peripheral";
+};
+
+/* The stock pad settings: drive strength 3, no pull, Schmitt trigger off. */
+&sdio_clk_pins {
+	drive-strength = <3>;
+	bias-disable;
+	input-schmitt-disable;
+};
+
+&sdio_cmd_pins {
+	/delete-property/ bias-pull-up;
+	drive-strength = <3>;
+	bias-disable;
+	input-schmitt-disable;
+};
+
+&sdio_dat0_pins {
+	/delete-property/ bias-pull-up;
+	drive-strength = <3>;
+	bias-disable;
+	input-schmitt-disable;
+};
+
+&sdio_dat1_pins {
+	/delete-property/ bias-pull-up;
+	drive-strength = <3>;
+	bias-disable;
+	input-schmitt-disable;
+};
+
+&sdio_dat2_pins {
+	/delete-property/ bias-pull-up;
+	drive-strength = <3>;
+	bias-disable;
+	input-schmitt-disable;
+};
+
+&sdio_dat3_pins {
+	/delete-property/ bias-pull-up;
+	drive-strength = <3>;
+	bias-disable;
+	input-schmitt-disable;
+};
+
+&pinctrl {
+	led_boot_pins: led-boot-pins {
+		pins = "VI_D3";
+		function = "GPIO0_A3";
+		drive-strength = <3>;
+	};
+
+	led_running_pins: led-running-pins {
+		pins = "VI_D5";
+		function = "GPIO0_A5";
+		drive-strength = <3>;
+	};
+
+	esp_enable_pins: esp-enable-pins {
+		pins = "UART3_TXD";
+		function = "GPIO1_A2";
+		drive-strength = <3>;
+	};
+
+	esp_boot_pins: esp-boot-pins {
+		pins = "UART3_RXD";
+		function = "GPIO1_A3";
+		drive-strength = <3>;
+	};
+
+	i2c1_scl_pins: i2c1-scl-pins {
+		pins = "I2C1_SCL";
+		function = "I2C1_SCL";
+		drive-strength = <3>;
+		bias-pull-up;
+	};
+
+	i2c1_sda_pins: i2c1-sda-pins {
+		pins = "I2C1_SDA";
+		function = "I2C1_SDA";
+		drive-strength = <3>;
+		bias-pull-up;
+	};
+
+	emmc_pwr_en_pins: emmc-pwr-en-pins {
+		pins = "EMMC_PWR_EN";
+		function = "GPIO0_A17";
+		drive-strength = <3>;
+	};
+};

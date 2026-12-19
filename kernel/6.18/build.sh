@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# build.sh — Build Linux 6.18 for the LLM630 Compute Kit. Run ../build.sh first: this uses
+# its compiler, container image and signing tools.
+#
+# Usage: kernel/6.18/build.sh [fetch|prepare|config|kernel|install|sign|all|shell]
+#   fetch    Download the kernel and the Wi-Fi driver at the pinned commits
+#   prepare  Put this board's files into the source (kernel/work/linux-6.18); drops local changes
+#   config   Create .config and check that every option in llm630.config took effect
+#   kernel   Build Image, modules and the board's DTB
+#   install  Collect the results in kernel/out/6.18
+#   sign     Compress and sign Image and DTB for the kernel_b and dtb_b partitions
+#   all      Everything above (default)
+#   shell    Open a shell in the build container
+set -euo pipefail
+
+DIR="$(cd "$(dirname "$0")" && pwd)"
+KDIR="$(dirname "$DIR")"
+# shellcheck source=versions.env
+. "$DIR/versions.env"
+WORK="$KDIR/work" OUT="$KDIR/out/6.18"
+SRC="$WORK/linux-6.18" ESP="$WORK/esp-hosted" TC="$WORK/toolchain" TOOLS="$WORK/axera-tools"
+IMG=llm630-kernel-builder
+DTB=m5stack-llm630-compute-kit
+JOBS="${JOBS:-$(nproc)}"
+
+run() {
+    local tty=()
+    if [ -t 0 ] && [ -t 1 ]; then tty=(-t); fi
+    docker run --rm -i "${tty[@]}" -u "$(id -u):$(id -g)" -e HOME=/tmp \
+        -v "$KDIR:$KDIR" -w "$SRC" "$IMG" "$@"
+}
+
+kmake() {
+    run make ARCH=arm64 CROSS_COMPILE="$TC/bin/aarch64-none-linux-gnu-" "$@"
+}
+
+checkout() {  # repo commit dir
+    if [ ! -d "$3/.git" ]; then
+        git init -q "$3"
+        git -C "$3" remote add origin "$1"
+    fi
+    git -C "$3" cat-file -e "$2^{commit}" 2>/dev/null ||
+        git -C "$3" fetch -q --depth 1 origin "$2"
+}
+
+# The same format as the 4.19 images; see sign() in ../build.sh.
+sign() {  # input output
+    local t="$TOOLS/tmp"
+    mkdir -p "$t" && cp "$1" "$t/img"
+    run "$TOOLS/ax_gzip" -9 "$t/img" > /dev/null
+    run python3 "$TOOLS/imgsign/sec_boot_AX620E_sign.py" -i "$t/img.axgzip" -o "$2" \
+        -pub "$TOOLS/imgsign/public.pem" -prv "$TOOLS/imgsign/private.pem" \
+        -cap 0x54FAFE -key_bit 2048
+    rm -rf "$t"
+}
+
+case "${1:-all}" in
+    fetch)
+        checkout "$LINUX_618_REPO" "$LINUX_618_COMMIT" "$SRC"
+        checkout "$ESP_HOSTED_REPO" "$ESP_HOSTED_COMMIT" "$ESP"
+        ;;
+    prepare)
+        git -C "$SRC" checkout -q -f "$LINUX_618_COMMIT"
+        wl="$SRC/drivers/net/wireless" esp="$SRC/drivers/net/wireless/esp_hosted_ng"
+        rm -rf "$esp" && mkdir -p "$esp"
+        git -C "$ESP" archive "$ESP_HOSTED_COMMIT:esp_hosted_ng/host" | tar -x -C "$esp"
+        for p in "$DIR"/patches/*.patch; do
+            [ -e "$p" ] || continue
+            echo "Applying $(basename "$p")"
+            patch -p1 -s -d "$SRC" < "$p"
+        done
+        cp "$DIR/esp_hosted_ng/Kconfig" "$DIR/esp_hosted_ng/Makefile" "$esp/"
+        sed -i '/^endif # WLAN/i source "drivers/net/wireless/esp_hosted_ng/Kconfig"' "$wl/Kconfig"
+        echo 'obj-$(CONFIG_ESP_HOSTED_NG_SDIO) += esp_hosted_ng/' >> "$wl/Makefile"
+        cp "$DIR/$DTB.dts" "$SRC/arch/arm64/boot/dts/axera/"
+        echo "dtb-\$(CONFIG_ARCH_AXERA) += $DTB.dtb" >> "$SRC/arch/arm64/boot/dts/axera/Makefile"
+        ;;
+    config)
+        cat "$SRC/arch/arm64/configs/ax630c_nanokvm_pro_defconfig" "$DIR/llm630.config" \
+            > "$SRC/arch/arm64/configs/llm630_defconfig"
+        kmake -s llm630_defconfig
+        bad=0
+        while IFS= read -r line; do
+            case "$line" in
+                CONFIG_*=n) opt="${line%%=*}"; want="# $opt is not set" ;;
+                CONFIG_*=*) opt="${line%%=*}"; want="$line" ;;
+                '# CONFIG_'*' is not set') opt="${line#\# }"; opt="${opt%% *}"; want="$line" ;;
+                *) continue ;;
+            esac
+            got="$(grep -E "^(# )?$opt[= ]" "$SRC/.config" || true)"
+            # An option that is absent because of its dependencies is also off.
+            if [ "$got" != "$want" ] && ! { [ -z "$got" ] && [[ "$want" = '#'* ]]; }; then
+                echo "not applied: $want (got: ${got:-nothing})" >&2
+                bad=1
+            fi
+        done < "$DIR/llm630.config"
+        exit "$bad"
+        ;;
+    kernel)
+        kmake -j"$JOBS" Image modules
+        kmake "axera/$DTB.dtb"
+        ;;
+    install)
+        rm -rf "$OUT" && mkdir -p "$OUT"
+        cp "$SRC/arch/arm64/boot/Image" "$SRC/arch/arm64/boot/dts/axera/$DTB.dtb" \
+            "$SRC/System.map" "$SRC/Module.symvers" "$OUT/"
+        cp "$SRC/.config" "$OUT/config"
+        kmake -s INSTALL_MOD_PATH="$OUT/modules" modules_install
+        ;;
+    sign)
+        sign "$OUT/Image" "$OUT/kernel_signed.img"
+        sign "$OUT/$DTB.dtb" "$OUT/dtb_signed.img"
+        ;;
+    shell) run bash ;;
+    all) for s in fetch prepare config kernel install sign; do "$0" "$s"; done ;;
+    *) sed -n '2,/^set/p' "$0" | grep '^#' >&2; exit 1 ;;
+esac
