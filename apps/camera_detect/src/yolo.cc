@@ -15,12 +15,8 @@ constexpr int kValues = 4 * kBins + kClasses;
 constexpr float kOverlap = 0.45f;
 constexpr uint8_t kPadding = 114;
 
-constexpr struct {
-  const char* name;
-  int stride;
-} kHeads[] = {{"/model.23/Concat_output_0", 8},
-              {"/model.23/Concat_1_output_0", 16},
-              {"/model.23/Concat_2_output_0", 32}};
+// A cell of an output stands for this many pixels of the input.
+constexpr int kStrides[] = {8, 16, 32};
 
 const char* const kLabels[kClasses] = {
     "person",        "bicycle",      "car",
@@ -114,14 +110,14 @@ void Yolo::Open(const std::string& path, int width, int height) {
     io.pVirAddr = outputs_[i]->data();
     io.nSize = out.nSize;
     output_io_.push_back(io);
-    for (const auto& h : kHeads) {
-      const size_t cells = size_ / h.stride;
-      if (strcmp(h.name, out.pName) == 0 &&
-          out.nSize == cells * cells * kValues * sizeof(float))
-        heads_.push_back({h.stride, outputs_[i].get()});
+    // The names depend on how the model was made, so look at the size.
+    for (const int stride : kStrides) {
+      const size_t cells = size_ / stride;
+      if (out.nSize == cells * cells * kValues * sizeof(float))
+        heads_.push_back({stride, outputs_[i].get()});
     }
   }
-  if (heads_.size() != std::size(kHeads)) throw wrong;
+  if (heads_.size() != std::size(kStrides)) throw wrong;
   input_io_.phyAddr = input_->address();
   input_io_.pVirAddr = input_->data();
   input_io_.nSize = input_->size();

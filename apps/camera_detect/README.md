@@ -45,7 +45,8 @@ Each line of the output has the frame's number and the objects, with `[left top 
 of the 4K picture: `486  person 0.58 [1537 17 2511 682]`. `--save FILE` writes the last frame with its boxes
 as JPEG. Run without arguments for all options.
 
-The model sees the picture at 320x180, so small or distant objects are missed.
+The model sees the picture at 320x180, so small or distant objects are missed. A
+[640x640 model](../../models/README.md) finds more of them, but is slightly too slow for 30 pictures per second.
 
 In a dark room the automatic exposure takes longer pictures, and the rate falls: 11 to 25 per second
 were seen at night.

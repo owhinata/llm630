@@ -1,0 +1,25 @@
+{
+  "model_type": "ONNX",
+  "target_hardware": "AX620E",
+  "quant": {
+    "input_configs": [
+      {
+        "tensor_name": "images",
+        "calibration_dataset": "calibration.tar",
+        "calibration_size": -1,
+        "calibration_mean": [0, 0, 0],
+        "calibration_std": [255, 255, 255]
+      }
+    ],
+    "calibration_method": "MinMax"
+  },
+  "input_processors": [
+    {
+      "tensor_name": "images",
+      "tensor_format": "RGB",
+      "src_format": "RGB",
+      "src_dtype": "U8",
+      "src_layout": "NHWC"
+    }
+  ]
+}
