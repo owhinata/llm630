@@ -18,6 +18,7 @@
 #include "camera.h"
 #include "jpeg.h"
 #include "sdk.h"
+#include "video.h"
 #include "viewer.h"
 #include "yolo.h"
 
@@ -96,23 +97,33 @@ void Print(uint64_t frame, const std::vector<Detection>& found) {
 
 void Run(const Options& options) {
   const Sdk sdk(Camera::Pools());
-  const Buffer view(kViewWidth * kViewHeight * 3 / 2, false);
-  AX_VIDEO_FRAME_T view_frame = Nv12Frame(view, kViewWidth, kViewHeight);
+  // One for this loop and one that the encoder is giving back.
+  const PicturePool views(kViewWidth, kViewHeight,
+                          VideoEncoder::kMaxWaiting + 2);
   Yolo yolo(options.model, kViewWidth, kViewHeight);
   AX_VIDEO_FRAME_T input = yolo.input();
   std::unique_ptr<JpegEncoder> jpeg;
-  if (options.port || !options.save.empty())
+  if (!options.save.empty())
     jpeg = std::make_unique<JpegEncoder>(kViewWidth, kViewHeight);
   std::unique_ptr<Viewer> viewer;
-  if (options.port)
-    viewer = std::make_unique<Viewer>(options.address, options.port);
+  std::unique_ptr<VideoEncoder> video;
+  if (options.port) {
+    viewer = std::make_unique<Viewer>(options.address, options.port, kViewWidth,
+                                      kViewHeight);
+    video = std::make_unique<VideoEncoder>(
+        kViewWidth, kViewHeight,
+        [&viewer](const uint8_t* data, size_t size, uint64_t time,
+                  const std::vector<Detection>& found) {
+          viewer->Show(data, size, time, found);
+        });
+  }
   Camera camera(options.tuning);
 
   AX_IVPS_CROP_RESIZE_ATTR_T resize = {};
   resize.tAspectRatio.eMode = AX_IVPS_ASPECT_RATIO_STRETCH;
-  double scale_ms = 0, detect_ms = 0, jpeg_ms = 0, start = 0;
+  double scale_ms = 0, detect_ms = 0, start = 0;
   uint64_t first = 0, last = 0;
-  int64_t count = 0, pictures = 0;
+  int64_t count = 0;
   bool stop = false;
   while (!stop && count != options.frames) {
     AX_IMG_INFO_T picture = {};
@@ -120,6 +131,8 @@ void Run(const Options& options) {
       throw std::runtime_error("the camera sends no pictures");
     const double t0 = Milliseconds();
     last = picture.tFrameInfo.stVFrame.u64SeqNum;
+    AX_VIDEO_FRAME_T view_frame = views.Get();
+    view_frame.u64PTS = picture.tFrameInfo.stVFrame.u64PTS;
     const AX_S32 scaled = AX_IVPS_CropResizeVpp(&picture.tFrameInfo.stVFrame,
                                                 &view_frame, &resize);
     camera.Release(picture);
@@ -129,9 +142,8 @@ void Run(const Options& options) {
     const std::vector<Detection> found = yolo.Detect(options.threshold);
     const double t2 = Milliseconds();
     if (viewer && viewer->watched()) {
-      viewer->Show(jpeg->Encode(view_frame), found);
-      jpeg_ms += Milliseconds() - t2;
-      ++pictures;
+      if (viewer->TakeKeyRequest()) video->RequestKey();
+      video->Send(view_frame, found);
     }
     if (!count) {
       first = last;
@@ -143,22 +155,22 @@ void Run(const Options& options) {
     Print(last, found);
     stop = StopRequested();
     if (!options.save.empty() && (stop || count == options.frames)) {
-      for (const Detection& d : found) DrawBox(d, view.data());
+      for (const Detection& d : found) DrawBox(d, views.Data(view_frame));
       const std::vector<uint8_t> data = jpeg->Encode(view_frame);
       std::ofstream file(options.save, std::ios::binary);
       file.write(reinterpret_cast<const char*>(data.data()), data.size());
       if (!file) throw std::runtime_error("cannot write " + options.save);
     }
+    views.Release(view_frame);
   }
   if (count > 1) {
     fprintf(stderr,
             "%lld frames, %.1f per second, %lld skipped; scaling %.1f ms, "
-            "detection %.1f ms, JPEG %.1f ms\n",
+            "detection %.1f ms\n",
             static_cast<long long>(count),  // NOLINT(runtime/int)
             (count - 1) * 1e3 / (Milliseconds() - start),
             static_cast<long long>(last - first + 1 - count),  // NOLINT
-            scale_ms / count, detect_ms / count,
-            pictures ? jpeg_ms / pictures : 0);
+            scale_ms / count, detect_ms / count);
   }
 }
 

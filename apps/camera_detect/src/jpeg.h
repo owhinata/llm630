@@ -12,9 +12,6 @@
 class JpegEncoder {
  public:
   JpegEncoder(int max_width, int max_height);
-  ~JpegEncoder();
-  JpegEncoder(const JpegEncoder&) = delete;
-  JpegEncoder& operator=(const JpegEncoder&) = delete;
 
   std::vector<uint8_t> Encode(const AX_VIDEO_FRAME_T& picture);
 

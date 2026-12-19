@@ -12,8 +12,8 @@
 void Check(AX_S32 result, const char* what);
 #define CHECK_AX(call) Check(call, #call)
 
-// The SDK itself, its memory for pictures and the NPU. Must exist as long as
-// any other object of this program that uses the SDK.
+// The SDK itself, its memory for pictures, the NPU and the encoders. Must exist
+// as long as any other object of this program that uses the SDK.
 class Sdk {
  public:
   explicit Sdk(const AX_POOL_FLOORPLAN_T& pools);
@@ -47,7 +47,24 @@ class Buffer {
   size_t size_;
 };
 
-// Describes an NV12 picture without gaps.
-AX_VIDEO_FRAME_T Nv12Frame(const Buffer& buffer, int width, int height);
+// Memory for NV12 pictures without gaps that several hardware blocks use in
+// turn. The video encoder accepts only such pictures.
+class PicturePool {
+ public:
+  PicturePool(int width, int height, int count);
+  ~PicturePool();
+  PicturePool(const PicturePool&) = delete;
+  PicturePool& operator=(const PicturePool&) = delete;
+
+  // Throws an exception if all are in use.
+  AX_VIDEO_FRAME_T Get() const;
+  // The memory is free again when the hardware has finished with it, too.
+  void Release(const AX_VIDEO_FRAME_T& picture) const;
+  uint8_t* Data(const AX_VIDEO_FRAME_T& picture) const;
+
+ private:
+  const int width_, height_;
+  AX_POOL pool_;
+};
 
 #endif  // APPS_CAMERA_DETECT_SRC_SDK_H_

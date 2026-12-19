@@ -7,14 +7,7 @@ constexpr int kQuality = 80;
 }  // namespace
 
 JpegEncoder::JpegEncoder(int max_width, int max_height)
-    : output_(max_width * max_height * 3 / 2, true) {
-  AX_VENC_MOD_ATTR_T module = {};
-  module.enVencType = AX_VENC_JPEG_ENCODER;
-  module.stModThdAttr.u32TotalThreadNum = 1;
-  CHECK_AX(AX_VENC_Init(&module));
-}
-
-JpegEncoder::~JpegEncoder() { AX_VENC_Deinit(); }
+    : output_(max_width * max_height * 3 / 2, true) {}
 
 std::vector<uint8_t> JpegEncoder::Encode(const AX_VIDEO_FRAME_T& picture) {
   AX_JPEG_ENCODE_ONCE_PARAMS_T job = {};

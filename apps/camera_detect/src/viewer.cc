@@ -9,17 +9,19 @@
 
 #include <algorithm>
 #include <cerrno>
-#include <chrono>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <stdexcept>
 #include <utility>
+
+#include "mp4.h"
 
 namespace {
 
 constexpr size_t kMaxClients = 8;
 constexpr size_t kMaxRequest = 8192;
+// A browser that is further behind continues with the next key picture.
+constexpr size_t kMaxParts = 60;
 
 constexpr char kPage[] = R"(<!DOCTYPE html>
 <html lang="en">
@@ -28,25 +30,28 @@ constexpr char kPage[] = R"(<!DOCTYPE html>
 <title>camera_detect</title>
 <style>
 body { margin: 0; background: #111; color: #ddd; font: 16px sans-serif; }
-canvas { display: block; max-width: 100%; max-height: calc(100vh - 3.5em);
-         margin: auto; }
+div { position: relative; margin: auto; aspect-ratio: 16 / 9;
+      max-width: calc((100vh - 3.5em) * 16 / 9); }
+video, canvas { position: absolute; width: 100%; height: 100%; }
 p { margin: 0; padding: .8em; text-align: center; }
 </style>
-<canvas id="view" width="1280" height="720"></canvas>
+<div>
+<video id="video" muted autoplay playsinline></video>
+<canvas id="boxes" width="1280" height="720"></canvas>
+</div>
 <p id="status">Waiting for the camera</p>
 <script>
-const canvas = document.getElementById('view');
+const video = document.getElementById('video');
+const canvas = document.getElementById('boxes');
 const status = document.getElementById('status');
 const context = canvas.getContext('2d');
 const sleep = ms => new Promise(done => setTimeout(done, ms));
-let after = 0, shown = [];
+let pending = [];  // objects of pictures that are not shown yet
+let shown = [];    // when the last pictures were shown
+let stopPlaying = () => {};
 
-function draw(picture, objects) {
-  if (canvas.width != picture.width || canvas.height != picture.height) {
-    canvas.width = picture.width;
-    canvas.height = picture.height;
-  }
-  context.drawImage(picture, 0, 0);
+function draw(objects) {
+  context.clearRect(0, 0, canvas.width, canvas.height);
   context.font = '18px sans-serif';
   context.textBaseline = 'top';
   context.lineWidth = 2;
@@ -63,45 +68,121 @@ function draw(picture, objects) {
   }
 }
 
-async function run() {
-  for (;;) {
-    if (document.hidden) {
-      await sleep(200);
-      continue;
+// Runs for every picture that the browser shows.
+function onPicture(now, info) {
+  let objects = null;
+  while (pending.length && pending[0].time <= info.mediaTime + .002)
+    objects = pending.shift().objects;
+  if (objects) {
+    draw(objects);
+    shown.push(now);
+    shown = shown.filter(t => now - t <= 2000);
+    const seconds = (now - shown[0]) / 1000;
+    const rate = seconds ? ((shown.length - 1) / seconds).toFixed(0) : '-';
+    status.textContent = `${rate} pictures per second, ` +
+        `${objects.length} object${objects.length == 1 ? '' : 's'}`;
+  }
+  video.requestVideoFrameCallback(onPicture);
+}
+
+// Cuts the endless reply into its parts.
+async function* parts(body) {
+  const reader = body.getReader();
+  let data = new Uint8Array(0);
+  async function take(size) {
+    while (data.length < size) {
+      const {value, done} = await reader.read();
+      if (done) throw new Error('end');
+      const more = new Uint8Array(data.length + value.length);
+      more.set(data);
+      more.set(value, data.length);
+      data = more;
     }
+    const result = data.slice(0, size);
+    data = data.subarray(size);
+    return result;
+  }
+  for (;;) {
+    const sizes = new DataView((await take(8)).buffer);
+    const text = new TextDecoder().decode(await take(sizes.getUint32(0)));
+    yield [JSON.parse(text), await take(sizes.getUint32(4))];
+  }
+}
+
+// Shows the newest pictures: a live picture must not fall behind.
+function follow() {
+  const ranges = video.buffered;
+  if (!ranges.length) return;
+  const start = ranges.start(ranges.length - 1);
+  const end = ranges.end(ranges.length - 1);
+  const behind = end - video.currentTime;
+  if (video.currentTime < start || behind > 1 || behind < -.1)
+    video.currentTime = Math.max(start, end - .1);
+  video.playbackRate = behind > .2 ? 1.1 : 1;
+  if (video.paused) video.play().catch(() => {});
+}
+
+async function play() {
+  const abort = new AbortController();
+  const source = new MediaSource();
+  const url = URL.createObjectURL(source);
+  stopPlaying = () => abort.abort();
+  try {
+    const opened = new Promise(done => source.onsourceopen = done);
+    video.src = url;
+    await opened;
+    const reply = await fetch('/video', {signal: abort.signal});
+    if (!reply.ok) throw new Error(reply.status);
+    let buffer = null;
+    const change = async action => {
+      const done = new Promise((yes, no) => {
+        buffer.onupdateend = yes;
+        buffer.onerror = no;
+      });
+      action();
+      await done;
+    };
+    for await (const [about, data] of parts(reply.body)) {
+      if (about.codec) {
+        const type = `video/mp4; codecs="${about.codec}"`;
+        if (buffer) buffer.changeType(type);
+        else buffer = source.addSourceBuffer(type);
+      } else {
+        pending.push(about);
+      }
+      await change(() => buffer.appendBuffer(data));
+      follow();
+      const old = video.currentTime - 20;
+      if (video.buffered.length && video.buffered.start(0) < old - 10)
+        await change(() => buffer.remove(0, old));
+    }
+  } finally {
+    abort.abort();
+    URL.revokeObjectURL(url);
+    pending = [];
+    shown = [];
+    draw([]);
+  }
+}
+
+async function run() {
+  video.requestVideoFrameCallback(onPicture);
+  for (;;) {
+    while (document.hidden) await sleep(200);
     try {
-      const reply = await fetch(`/frame?after=${after}`, {cache: 'no-store'});
-      if (reply.status == 204) continue;
-      if (!reply.ok) throw new Error(reply.status);
-      after = reply.headers.get('X-Number');
-      const objects = JSON.parse(reply.headers.get('X-Objects'));
-      const picture = await createImageBitmap(await reply.blob());
-      draw(picture, objects);
-      picture.close();
-      const now = performance.now();
-      shown.push(now);
-      shown = shown.filter(t => now - t <= 2000);
-      const seconds = (now - shown[0]) / 1000;
-      const rate = seconds ? ((shown.length - 1) / seconds).toFixed(0) : '-';
-      status.textContent = `${rate} pictures per second, ` +
-          `${objects.length} object${objects.length == 1 ? '' : 's'}`;
+      await play();
     } catch (error) {
-      status.textContent = 'No connection to the board';
-      after = 0;
-      shown = [];
+      if (document.hidden) continue;
+      status.textContent = error.name == 'NotSupportedError' ?
+          'This browser cannot play H.264' : 'No connection to the board';
       await sleep(1000);
     }
   }
 }
+document.onvisibilitychange = () => { if (document.hidden) stopPlaying(); };
 run();
 </script>
 )";
-
-int64_t Now() {
-  return std::chrono::duration_cast<std::chrono::milliseconds>(
-             std::chrono::steady_clock::now().time_since_epoch())
-      .count();
-}
 
 bool SendAll(int socket, const void* data, size_t size) {
   const char* p = static_cast<const char*>(data);
@@ -124,9 +205,18 @@ bool Reply(int socket, const char* status, const std::string& headers,
          SendAll(socket, body, size);
 }
 
+std::string Part(const std::string& description, const std::string& data) {
+  std::string out;
+  for (const size_t size : {description.size(), data.size()})
+    for (int shift = 24; shift >= 0; shift -= 8)
+      out += static_cast<char>(size >> shift & 0xff);
+  return out + description + data;
+}
+
 }  // namespace
 
-Viewer::Viewer(const std::string& address, int port) : last_request_(-100000) {
+Viewer::Viewer(const std::string& address, int port, int width, int height)
+    : width_(width), height_(height) {
   sockaddr_in where = {};
   where.sin_family = AF_INET;
   where.sin_port = htons(port);
@@ -160,26 +250,52 @@ Viewer::~Viewer() {
   close(listener_);
 }
 
-bool Viewer::watched() const { return Now() - last_request_ < 1000; }
-
-void Viewer::Show(std::vector<uint8_t> jpeg,
+void Viewer::Show(const uint8_t* data, size_t size, uint64_t time,
                   const std::vector<Detection>& found) {
-  auto frame = std::make_shared<Frame>();
-  frame->jpeg = std::move(jpeg);
-  frame->objects = "[";
+  const H264Picture picture(data, size);
+  if (picture.slices.empty()) return;
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (!picture.sps.empty() && !picture.pps.empty())
+    header_ = std::make_shared<std::string>(
+        Part("{\"codec\":\"" + CodecName(picture.sps) + "\"}",
+             Mp4Header(picture.sps, picture.pps, width_, height_)));
+  if (!header_) return;
+
+  // How long a picture lasts is known only when the next one comes, so use the
+  // time since the one before. The browser gets a video without gaps.
+  const uint64_t passed = std::clamp<uint64_t>(time - last_time_, 5000, 100000);
+  last_time_ = time;
+  const uint32_t duration = passed * kMp4TicksPerSecond / 1000000;
+  char text[160];
+  snprintf(text, sizeof(text), "{\"time\":%.5f,\"objects\":[",
+           static_cast<double>(next_tick_) / kMp4TicksPerSecond);
+  std::string about = text;
   for (const Detection& d : found) {
-    char text[160];
     snprintf(text, sizeof(text),
              "%s{\"name\":\"%s\",\"score\":%.2f,\"box\":[%.4f,%.4f,%.4f,%.4f]}",
-             frame->objects.size() > 1 ? "," : "", LabelName(d.label), d.score,
-             d.left, d.top, d.right, d.bottom);
-    frame->objects += text;
+             &d == &found[0] ? "" : ",", LabelName(d.label), d.score, d.left,
+             d.top, d.right, d.bottom);
+    about += text;
   }
-  frame->objects += "]";
-  {
-    std::lock_guard<std::mutex> lock(mutex_);
-    frame->number = ++count_;
-    frame_ = std::move(frame);
+  const auto part = std::make_shared<const std::string>(
+      Part(about + "]}", Mp4Fragment(++count_, next_tick_, duration, picture)));
+  next_tick_ += duration;
+
+  for (const auto& c : clients_) {
+    if (!c->watching) continue;
+    if (c->parts.size() >= kMaxParts) {
+      c->parts.clear();
+      c->waits_for_key = true;
+    }
+    if (c->waits_for_key) {
+      if (!picture.key) {
+        need_key_ = true;
+        continue;
+      }
+      c->waits_for_key = false;
+      c->parts.push_back(header_);
+    }
+    c->parts.push_back(part);
   }
   changed_.notify_all();
 }
@@ -188,6 +304,7 @@ void Viewer::Accept() {
   while (!stop_) {
     pollfd p = {listener_, POLLIN, 0};
     const bool ready = poll(&p, 1, 200) > 0;
+    std::lock_guard<std::mutex> lock(mutex_);
     for (auto c = clients_.begin(); c != clients_.end();) {
       if ((*c)->done) {
         (*c)->thread.join();
@@ -214,7 +331,7 @@ void Viewer::Accept() {
     Client* const c = client.get();
     c->socket = s;
     c->thread = std::thread([this, c] {
-      Serve(c->socket);
+      Serve(c);
       shutdown(c->socket, SHUT_RDWR);
       c->done = true;
     });
@@ -222,7 +339,8 @@ void Viewer::Accept() {
   }
 }
 
-void Viewer::Serve(int socket) {
+void Viewer::Serve(Client* client) {
+  const int socket = client->socket;
   std::string input;
   while (!stop_) {
     size_t end;
@@ -235,38 +353,41 @@ void Viewer::Serve(int socket) {
     const std::string line = input.substr(0, input.find("\r\n"));
     input.erase(0, end + 4);
 
-    const std::string frame = "GET /frame?after=";
-    bool sent;
-    if (line.compare(0, frame.size(), frame) == 0) {
-      sent = SendFrame(socket, strtoull(&line[frame.size()], nullptr, 10));
-    } else if (line.compare(0, 6, "GET / ") == 0) {
-      sent = Reply(socket, "200 OK", "Content-Type: text/html\r\n", kPage,
-                   sizeof(kPage) - 1);
+    if (line.compare(0, 11, "GET /video ") == 0) {
+      SendVideo(client);
+      return;
+    }
+    if (line.compare(0, 6, "GET / ") == 0) {
+      if (!Reply(socket, "200 OK", "Content-Type: text/html\r\n", kPage,
+                 sizeof(kPage) - 1))
+        return;
     } else {
       // The request may have a body, which is not read, so close.
       Reply(socket, "404 Not Found", "Connection: close\r\n", "", 0);
       return;
     }
-    if (!sent) return;
   }
 }
 
-bool Viewer::SendFrame(int socket, uint64_t after) {
-  last_request_ = Now();
-  std::shared_ptr<Frame> frame;
-  {
-    std::unique_lock<std::mutex> lock(mutex_);
-    // Without a browser no pictures are made, so the stored one may be old.
-    const uint64_t old = after ? after : count_;
-    changed_.wait_for(lock, std::chrono::milliseconds(900), [&] {
-      return stop_ || (frame_ && frame_->number != old);
-    });
-    if (frame_ && frame_->number != old) frame = frame_;
+void Viewer::SendVideo(Client* client) {
+  const std::string head =
+      "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n"
+      "Cache-Control: no-store\r\nConnection: close\r\n\r\n";
+  if (!SendAll(client->socket, head.data(), head.size())) return;
+  std::unique_lock<std::mutex> lock(mutex_);
+  client->watching = true;
+  need_key_ = true;
+  ++watchers_;
+  while (true) {
+    changed_.wait(lock, [&] { return stop_ || !client->parts.empty(); });
+    if (stop_) break;
+    const auto part = client->parts.front();
+    client->parts.pop_front();
+    lock.unlock();
+    const bool sent = SendAll(client->socket, part->data(), part->size());
+    lock.lock();
+    if (!sent) break;
   }
-  if (!frame) return Reply(socket, "204 No Content", "", "", 0);
-  return Reply(
-      socket, "200 OK",
-      "Content-Type: image/jpeg\r\nX-Number: " + std::to_string(frame->number) +
-          "\r\nX-Objects: " + frame->objects + "\r\n",
-      frame->jpeg.data(), frame->jpeg.size());
+  --watchers_;
+  client->watching = false;
 }

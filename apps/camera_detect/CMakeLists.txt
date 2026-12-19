@@ -15,8 +15,8 @@ if(NOT EXISTS ${AX_SDK_DIR}/include/ax_sys_api.h)
 endif()
 
 find_package(Threads REQUIRED)
-add_executable(camera_detect src/main.cc src/camera.cc src/jpeg.cc src/sdk.cc
-               src/viewer.cc src/yolo.cc)
+add_executable(camera_detect src/main.cc src/camera.cc src/jpeg.cc src/mp4.cc
+               src/sdk.cc src/video.cc src/viewer.cc src/yolo.cc)
 target_include_directories(camera_detect PRIVATE ${AX_SDK_DIR}/include)
 target_compile_options(camera_detect PRIVATE -Wall -Wextra)
 set(AX_LIBS ax_proton ax_mipi ax_ae ax_awb ax_engine ax_ivps ax_venc ax_sys)
