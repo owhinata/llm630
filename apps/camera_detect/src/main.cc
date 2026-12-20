@@ -1,4 +1,4 @@
-// Finds objects in the camera's picture with YOLO11n on the NPU.
+// Finds objects in the camera's picture with YOLO11 or YOLO26 on the NPU.
 #include <ax_ivps_api.h>
 #include <signal.h>
 
@@ -86,7 +86,7 @@ void DrawBox(const Detection& d, uint8_t* picture) {
 void Print(uint64_t frame, const std::vector<Detection>& found) {
   printf("%llu", static_cast<unsigned long long>(frame));  // NOLINT
   for (const Detection& d : found)
-    printf("  %s %.2f [%d %d %d %d]", LabelName(d.label), d.score,
+    printf("  %s %.2f [%d %d %d %d]", d.name, d.score,
            static_cast<int>(d.left * Camera::kWidth),
            static_cast<int>(d.top * Camera::kHeight),
            static_cast<int>(d.right * Camera::kWidth),
@@ -176,7 +176,7 @@ void Run(const Options& options) {
 
 [[noreturn]] void Usage(const char* name) {
   fprintf(stderr,
-          "usage: %s [options] yolo11n.axmodel\n"
+          "usage: %s [options] MODEL.axmodel\n"
           "  --frames N       stop after N frames\n"
           "  --threshold T    lowest score, 0 to 1 (default 0.45)\n"
           "  --save FILE      save the last frame with its boxes (JPEG)\n"

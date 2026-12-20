@@ -1,6 +1,6 @@
 # camera_detect
 
-Finds objects in the picture of the SC850SL camera with YOLO11n on the NPU and shows them in a web
+Finds objects in the picture of the SC850SL camera with YOLO11 or YOLO26 on the NPU and shows them in a web
 browser, under the [6.18 kernel](../../kernel/6.18/README.md#axeras-drivers) with Axera's drivers and SDK.
 
 **Tested 2026-12-20:** 30 frames per second with the H.264 browser view, up to 62 s at a time, without a
@@ -41,7 +41,7 @@ as JPEG. Run without arguments for all options.
 
 The model sees the picture at 320x180, so small or distant objects are missed. A
 [640x640 model](../../models/README.md) finds more of them, but is slightly too slow for 30 pictures per second.
-Configure with `-DMODEL=models/out/yolo11n-640-npu2.axmodel` to use it.
+Configure with `-DMODEL=models/out/yolo11n-640-npu2.axmodel` to use it. YOLO26 models work, too.
 
 In a dark room the automatic exposure takes longer pictures, and the rate falls: 11 to 25 per second
 were seen at night.

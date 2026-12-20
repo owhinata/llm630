@@ -16,7 +16,7 @@ Linux 6.18 と Debian 13 を動かすための開発環境です。カメラ、N
 |---|---|
 | カメラ（SC850SL） | ハードウェア ISP を通した 3840x2160、最大 30 枚/秒 |
 | H.264 | カメラの 4K 映像を GStreamer で 30 枚/秒、画像のコピーなし |
-| 物体検出 | NPU 上の YOLO11n、1枚 3 ms。結果はブラウザーに表示 |
+| 物体検出 | NPU 上の YOLO26n、1枚 6 ms。枠を描いた映像をブラウザーで見られる（WebRTC） |
 | 言語モデル | NPU 上の Qwen2.5 0.5B、11 トークン/秒 |
 | システム | eMMC、microSD、Wi-Fi、USB（adb）、SSH。約20秒で起動 |
 
@@ -29,7 +29,8 @@ Linux 6.18 と Debian 13 を動かすための開発環境です。カメラ、N
 | [`kernel/6.18/`](kernel/6.18/README.md) | カーネル、デバイスツリー、Axera のドライバー |
 | [`rootfs/`](rootfs/README.md) | Debian 13。ログイン、起動スロット、インストール |
 | [`rootfs/gst_axera/`](rootfs/gst_axera/README.md) | カメラと H.264 エンコーダーの GStreamer 要素 |
-| [`apps/camera_detect/`](apps/camera_detect/README.md) | カメラ映像から物体を検出し、ブラウザーに表示する |
+| [`apps/webrtc_detect/`](apps/webrtc_detect/README.md) | カメラ映像から物体を見つけ、映像をブラウザーに配信する（GStreamer と WebRTC） |
+| [`apps/camera_detect/`](apps/camera_detect/README.md) | 同じことを Axera の SDK だけで行う、動作確認用のアプリ |
 | [`apps/npu_llm/`](apps/npu_llm/README.md) | NPU で言語モデルを動かす |
 | [`models/`](models/README.md) | PyTorch のモデルを NPU 用に変換する |
 | [`kernel/4.19/`](kernel/4.19/README.md) | 純正カーネルの再現ビルド。ほかの作業には不要 |

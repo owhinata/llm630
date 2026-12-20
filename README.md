@@ -16,7 +16,7 @@ Tested on the board in December 2026:
 |---|---|
 | Camera (SC850SL) | 3840x2160 through the hardware ISP, up to 30 pictures per second |
 | H.264 | The camera's 4K pictures at 30 per second with GStreamer, without copying them |
-| Object detection | YOLO11n on the NPU, 3 ms per picture, shown in a browser |
+| Object detection | YOLO26n on the NPU, 6 ms per picture; live video with the boxes in a browser (WebRTC) |
 | Language model | Qwen2.5 0.5B on the NPU, 11 tokens per second |
 | System | eMMC, microSD, Wi-Fi, USB (adb), SSH; starts in about 20 seconds |
 
@@ -30,7 +30,8 @@ StackFlow does not run on this system.
 | [`kernel/6.18/`](kernel/6.18/README.md) | The kernel, its device tree and Axera's drivers |
 | [`rootfs/`](rootfs/README.md) | Debian 13: login, boot slots, installation |
 | [`rootfs/gst_axera/`](rootfs/gst_axera/README.md) | GStreamer elements for the camera and the H.264 encoder |
-| [`apps/camera_detect/`](apps/camera_detect/README.md) | Finds objects in the camera's picture and shows them in a browser |
+| [`apps/webrtc_detect/`](apps/webrtc_detect/README.md) | Finds objects in the camera's picture and shows the video in browsers, with GStreamer and WebRTC |
+| [`apps/camera_detect/`](apps/camera_detect/README.md) | The same with only Axera's SDK, to test it |
 | [`apps/npu_llm/`](apps/npu_llm/README.md) | Runs a language model on the NPU |
 | [`models/`](models/README.md) | Makes models for the NPU from PyTorch |
 | [`kernel/4.19/`](kernel/4.19/README.md) | Rebuilds the stock kernel; not needed for the rest |
