@@ -16,8 +16,9 @@ which may not be redistributed.
 | `packages` | Debian packages; recommended packages are not added |
 | `files/` | Files copied into the root file system |
 
-- **Login:** the user `debian`; root cannot log in. SSH takes only the key `~/.ssh/id_ed25519.pub`
-  (`SSH_KEY=FILE` for another when building). There is no password: adb over USB (device `llm630`, the host
+- **Login:** the user `debian`; root cannot log in. SSH takes only the key
+  `~/.ssh/llm630`, which `build.sh` makes when it does not exist (`SSH_KEY=FILE.pub` for another):
+  `ssh -i ~/.ssh/llm630 debian@ADDRESS`. There is no password: adb over USB (device `llm630`, the host
   name) and the serial console give a shell without asking, and `sudo` does not ask either. So whoever has
   the board in hand can become root.
 - **Wi-Fi:** not set up; use `nmcli device wifi connect NAME --ask`.
