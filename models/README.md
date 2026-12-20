@@ -20,7 +20,7 @@ Next to it is a file `.axmodel.names` with the names of the classes, which both 
 
 ## Results
 
-### YOLO26n
+### YOLO26
 
 **Tested 2026-12-20** on the board with the 6.18 kernel, with the first 500 pictures of COCO val2017:
 
@@ -28,10 +28,14 @@ Next to it is a file `.axmodel.names` with the names of the classes, which both 
 |---|---|---|---|
 | `yolo26n-320-npu2` | 3.1 ms | 29.9 | 32.0 |
 | `yolo26n-480-npu2` | 5.7 ms | 37.5 | 39.5 |
-| Our own head detector, 480 | 3.2 ms | 42.3 | 45.6 |
+| `yolo26n-640-npu2` | 10.8 ms | 40.8 | 43.8 |
+| `yolo26s-480-npu2` | 11.0 ms | 45.0 | 47.0 |
+| `yolo26s-640-npu2` | 21.0 ms | 47.1 | 49.7 |
+| Our own head detector (YOLO26n), 480 | 3.2 ms | 42.3 | 45.6 |
 
 Detection includes the decoding of the boxes on the CPU. The head detector has one class and its own 500 pictures;
-`IMAGES` had pictures of heads. 640 also converts, but was not measured.
+`IMAGES` had pictures of heads. `yolo26s.pt` is in the
+[same place](https://github.com/ultralytics/assets/releases/tag/v8.4.0) as `yolo26n.pt`; `fetch` does not download it.
 
 ### YOLO11n
 
