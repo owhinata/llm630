@@ -18,22 +18,19 @@ Loading the model takes 12 s. M5Stack's own LLM service was not measured.
 Put Axera's SDK in `kernel/6.18/dl/` as the kernel's README says. Then:
 
 ```bash
-kernel/6.18/build.sh fetch  # once: the compiler
 kernel/6.18/build.sh sdk    # once: headers and libraries of the SDK
-cmake -S apps/npu_llm -B build/npu_llm -DCMAKE_TOOLCHAIN_FILE=$PWD/cmake/aarch64-toolchain.cmake
-cmake --build build/npu_llm
-cmake --install build/npu_llm --prefix build/npu_llm/board
+apps/build.sh apps/npu_llm
 ```
 
-Copy the directory `board` to the board. It has the program, `encode.py` and the SDK's libraries, which
-may not be redistributed. The models are already on the board.
+It runs in Docker with Debian 13's GCC 14. Copy the directory `build/npu_llm/board` to the board. It has the
+program and `encode.py`; the SDK's libraries are in [our Debian](../../rootfs/README.md).
 
 ## Run
 
-Load Axera's modules as the kernel's README says.
+The model is in the stock root file system, `/opt/m5stack/data`; copy it from there.
 
 ```bash
-M=/opt/m5stack/data/qwen2.5-0.5B-prefill-20e
+M=~/qwen2.5-0.5B-prefill-20e
 python3 encode.py $M/qwen.tiktoken "What is the capital of Japan?" | ./npu_llm $M
 ```
 
