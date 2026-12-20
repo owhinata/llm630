@@ -27,7 +27,7 @@ LICENSES = {"ax_proton": "Dual BSD/GPL", "ax_mipi_rx": "Dual BSD/GPL",
 # Functions that osal_lib.c and osal_file.c provide as ax_compat_<name>
 RENAME = ["printk", "ax_printk", "ax_os_mem_kmalloc", "ax_os_mem_kzalloc",
           "ax_os_mem_kfree", "ax_os_mem_vmalloc", "ax_os_mem_vfree", "ax_usleep",
-          "try_module_get", "of_node_put", "cpumask_next", "irq_set_affinity_hint",
+          "try_module_get", "capable", "of_node_put", "cpumask_next", "irq_set_affinity_hint",
           "__arch_copy_to_user", "__ll_sc_atomic64_or", "module_put",
           "__modver_version_show",
           "__ll_sc_atomic64_andnot", "__ll_sc_atomic64_fetch_or", "__register_chrdev",

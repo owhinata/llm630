@@ -214,10 +214,30 @@ void AX_OSAL_DEV_pgprot_writecombine(struct ax_vm *vm)
 }
 EXPORT_SYMBOL(AX_OSAL_DEV_pgprot_writecombine);
 
+/*
+ * The physical memory that users without CAP_SYS_RAWIO may map: what Axera's libraries need.
+ * This is two pages of registers, the page of ax_os_mem and the CMM memory.
+ */
+static struct ax_os_mem_header *ax_os_mem_page;
+
+static bool ax_mem_allowed(unsigned long pfn, unsigned long size)
+{
+	/* The CMM memory is ax_cmm's argument "cmmpool". */
+	const unsigned long cmm = PHYS_PFN(0xA0000000UL), cmm_end = PHYS_PFN(0x140000000UL);
+
+	if (capable(CAP_SYS_RAWIO))
+		return true;
+	if (pfn >= cmm)
+		return pfn < cmm_end && PFN_UP(size) <= cmm_end - pfn;
+	return size <= PAGE_SIZE &&
+	       (pfn == PHYS_PFN(0x2250000) || pfn == PHYS_PFN(0x2340000) ||
+		pfn == PHYS_PFN(virt_to_phys(ax_os_mem_page)));
+}
+
 int AX_OSAL_DEV_remap_pfn_range(struct ax_vm *vm, unsigned long addr, unsigned long pfn,
 				unsigned long size)
 {
-	if (!size)
+	if (!size || !ax_mem_allowed(pfn, size))
 		return -EPERM;
 	return remap_pfn_range(vm->vma, addr, pfn, size, vm->vma->vm_page_prot);
 }
@@ -927,7 +947,7 @@ EXPORT_SYMBOL(AX_OSAL_DBG_printk);
  * Axera's libraries map some registers and buffers through /dev/mem. The kernel is
  * built without it, because the stock start scripts write to registers of blocks whose
  * clocks are off here. This one appears only with the vendor drivers. Like the real
- * one it gives root access to all memory.
+ * one it gives root access to all memory; see ax_mem_allowed() for other users.
  *
  * The libraries also reach the CMM memory through it, which Linux does not manage. It is
  * RAM and must not be mapped like registers: memcpy of newer C libraries makes accesses
@@ -935,15 +955,12 @@ EXPORT_SYMBOL(AX_OSAL_DBG_printk);
  */
 #define AX_RAM_START 0x40000000UL
 
-static int ax_mem_open(struct inode *inode, struct file *file)
-{
-	return capable(CAP_SYS_RAWIO) ? 0 : -EPERM;
-}
-
 static int ax_mem_mmap(struct file *file, struct vm_area_struct *vma)
 {
 	unsigned long size = vma->vm_end - vma->vm_start;
 
+	if (!ax_mem_allowed(vma->vm_pgoff, size))
+		return -EPERM;
 	if (vma->vm_pgoff < PHYS_PFN(AX_RAM_START))
 		vma->vm_page_prot = pgprot_noncached(vma->vm_page_prot);
 	else if (!pfn_is_map_memory(vma->vm_pgoff) || file->f_flags & O_DSYNC)
@@ -953,7 +970,6 @@ static int ax_mem_mmap(struct file *file, struct vm_area_struct *vma)
 
 static const struct file_operations ax_mem_fops = {
 	.owner = THIS_MODULE,
-	.open = ax_mem_open,
 	.mmap = ax_mem_mmap,
 };
 
@@ -979,8 +995,6 @@ struct ax_os_mem_header {
 	u32 reserved;
 	/* 16 bytes for each module follow. */
 };
-
-static struct ax_os_mem_header *ax_os_mem_page;
 
 static long ax_os_mem_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 {
