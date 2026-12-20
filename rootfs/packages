@@ -33,6 +33,9 @@ gstreamer1.0-plugins-base
 gstreamer1.0-plugins-good
 gstreamer1.0-plugins-bad
 
+gstreamer1.0-nice     # network connections of WebRTC
+libsoup-3.0-0         # web server
+
 # Drawing on pictures
 libopencv-core410
 libopencv-imgproc410

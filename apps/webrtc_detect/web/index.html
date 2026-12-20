@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>webrtc_detect</title>
+<style>
+body { margin: 0; background: #111; color: #ddd; font: 16px sans-serif; }
+video { display: block; margin: auto; width: 100%; aspect-ratio: 16 / 9;
+        max-width: calc((100vh - 3.5em) * 16 / 9); }
+p { margin: 0; padding: .8em; text-align: center; }
+</style>
+<video id="video" muted autoplay playsinline></video>
+<p id="status">Connecting</p>
+<script>
+const video = document.getElementById('video');
+const status = document.getElementById('status');
+const sleep = ms => new Promise(done => setTimeout(done, ms));
+let session = null;  // address of the connection on the board
+
+// Waits for all network addresses of this computer, so that one request is enough.
+function gathered(connection) {
+  return new Promise(done => {
+    const check = () => {
+      if (connection.iceGatheringState == 'complete') done();
+    };
+    connection.onicegatheringstatechange = check;
+    setTimeout(done, 2000);
+    check();
+  });
+}
+
+async function connect(connection) {
+  connection.addTransceiver('video', {direction: 'recvonly'});
+  connection.ontrack = event => {
+    event.receiver.jitterBufferTarget = 0;  // Show pictures as soon as possible.
+    video.srcObject = new MediaStream([event.track]);
+  };
+  await connection.setLocalDescription();
+  await gathered(connection);
+  const reply = await fetch('/whep', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/sdp'},
+    body: connection.localDescription.sdp,
+  });
+  const text = await reply.text();
+  if (!reply.ok) throw new Error(text.trim() || reply.status);
+  session = reply.headers.get('Location');
+  await connection.setRemoteDescription({type: 'answer', sdp: text});
+}
+
+// Shows the video's rate until the connection ends.
+async function watch(connection) {
+  let last = null;
+  for (let silent = 0; silent < 10; await sleep(1000)) {
+    if (['failed', 'closed'].includes(connection.connectionState))
+      throw new Error('No connection to the board\'s network address');
+    for (const s of (await connection.getStats()).values()) {
+      if (s.type != 'inbound-rtp' || s.kind != 'video') continue;
+      if (last) {
+        const seconds = (s.timestamp - last.timestamp) / 1000;
+        const pictures = s.framesDecoded - last.framesDecoded;
+        const bits = 8 * (s.bytesReceived - last.bytesReceived);
+        silent = pictures ? 0 : silent + 1;
+        if (pictures)
+          status.textContent = `${s.frameWidth}x${s.frameHeight}, ` +
+              `${(pictures / seconds).toFixed(0)} pictures per second, ` +
+              `${(bits / seconds / 1e6).toFixed(1)} Mbit/s`;
+      }
+      last = s;
+    }
+    if (!last) ++silent;
+  }
+  throw new Error('No video from the board');
+}
+
+function leave() {
+  if (session) fetch(session, {method: 'DELETE', keepalive: true}).catch(() => {});
+  session = null;
+}
+
+async function run() {
+  for (;;) {
+    const connection = new RTCPeerConnection();
+    try {
+      await connect(connection);
+      await watch(connection);
+    } catch (error) {
+      status.textContent = error.message;
+    }
+    leave();
+    connection.close();
+    await sleep(2000);
+  }
+}
+window.addEventListener('pagehide', leave);
+run();
+</script>
