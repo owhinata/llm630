@@ -15,6 +15,9 @@ Two browsers at once took about 80 % of one CPU.
 | H.264 | H.264 encoder (`axh264enc`) | in parallel |
 | Sending, for each browser | CPU (`rtph264pay`, `webrtcbin`) | |
 
+In 1280x720, detection takes 14 ms with YOLO26s at 480x480 and 25 ms at 640x640, both with 28 to 30 pictures per
+second. [models/](../../models/README.md) compares how well they detect.
+
 The pictures stay in the hardware's memory, without copies. Without a browser, nothing is drawn or encoded.
 
 ## Build and run
@@ -46,7 +49,8 @@ llm630 cmake --build build/webrtc_detect --target run
 ```
 
 A tracker follows the heads, so everybody keeps their face, and a head stays covered for 5 pictures after it was last
-detected. `--boxes` draws boxes instead; `--faces` puts faces over the objects of any model.
+detected. Drawing took 4.4 ms per picture in our test. `--boxes` draws boxes instead; `--faces` puts faces over the
+objects of any model, but many large ones take too long for 30 pictures per second.
 
 **This does not make people anonymous reliably:** a head that the model misses is visible.
 

@@ -3,9 +3,7 @@
 #define APPS_WEBRTC_DETECT_SRC_FACES_H_
 
 #include <cstdint>
-#include <map>
 #include <opencv2/core.hpp>
-#include <utility>
 #include <vector>
 
 #include "tracker.h"
@@ -28,22 +26,19 @@ class Faces {
   void Draw(uint8_t* picture);
 
  private:
-  // A face in one size. The colours are multiplied with the opacity.
-  struct Sprite {
-    cv::Mat bright, bright_rest;  // 16 bits; rest: 256 - opacity
-    cv::Mat colour, colour_rest;  // two values for 2x2 pixels
+  // A face in several sizes, the largest first. Each pixel has 16-bit values:
+  // the colours, multiplied with the opacity, and 256 - opacity.
+  struct Face {
+    std::vector<cv::Mat> bright, colour;  // Y; U and V
   };
   struct Place {
     int face, side, x, y;
   };
-  const Sprite& Get(int face, int side);
 
   const int width_, height_;
   Tracker tracker_;
   int seen_ = 0;
-  std::vector<cv::Mat> drawings_;  // Y, U, V, opacity
-  std::map<std::pair<int, int>, Sprite> sprites_;
-  int pixels_ = 0;  // in sprites_
+  std::vector<Face> faces_;
   std::vector<Place> places_;
 };
 
