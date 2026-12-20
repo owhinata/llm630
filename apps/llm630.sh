@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# llm630-dev — The command "llm630", which runs a program in the container with the compiler and
+# llm630.sh — The command "llm630", which runs a program in the container with the compiler and
 # libraries of the board's Debian 13. In bash and zsh:
 #
-#   source apps/llm630-dev
+#   source apps/llm630.sh
 #   llm630 cmake -G Ninja -S apps/camera_detect -B build/camera_detect
 #   llm630 cmake --build build/camera_detect
 #
 # It works in every directory of the repository. CMake gets the toolchain file by itself. adb in
 # the container uses the adb server of this computer, so the board needs no further setup.
-# Scripts can run this file instead: apps/llm630-dev cmake ...
+# Scripts can run this file instead: apps/llm630.sh cmake ...
 
 LLM630_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." && pwd -P)"
 

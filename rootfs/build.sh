@@ -37,9 +37,9 @@ rm -f "$OUT"/add/usr/lib/modules/*/build   # link to the source on this computer
 cp "$SDK"/*.so "$OUT/add/opt/axera/lib/"
 (
     cd "$TOP"
-    apps/llm630-dev cmake -G Ninja -S rootfs/gst_axera -B build/gst_axera
-    apps/llm630-dev cmake --build build/gst_axera
-    apps/llm630-dev cmake --install build/gst_axera --prefix "$OUT/add"
+    apps/llm630.sh cmake -G Ninja -S rootfs/gst_axera -B build/gst_axera
+    apps/llm630.sh cmake --build build/gst_axera
+    apps/llm630.sh cmake --install build/gst_axera --prefix "$OUT/add"
 )
 cp "$SSH_KEY" "$OUT/add/etc/ssh/authorized_keys.d/debian"
 chmod -R u=rwX,go=rX "$OUT/add"

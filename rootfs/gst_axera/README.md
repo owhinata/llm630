@@ -37,7 +37,7 @@ Only one program can use the camera at a time.
 ## Build alone
 
 ```bash
-source apps/llm630-dev
+source apps/llm630.sh
 llm630 cmake -G Ninja -S rootfs/gst_axera -B build/gst_axera
 llm630 cmake --build build/gst_axera
 ```

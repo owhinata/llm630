@@ -19,7 +19,7 @@ Needs Axera's SDK once: put it in `kernel/6.18/dl/` as the kernel's README says 
 [Build and run an app](../../README.md#build-and-run-an-app) explains the commands.
 
 ```bash
-source apps/llm630-dev
+source apps/llm630.sh
 llm630 cmake -G Ninja -S apps/camera_detect -B build/camera_detect
 llm630 cmake --build build/camera_detect --target run
 ```

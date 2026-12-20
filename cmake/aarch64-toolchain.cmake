@@ -1,4 +1,4 @@
-# Cross compiler for the board's Debian 13, in the container of apps/llm630-dev
+# Cross compiler for the board's Debian 13, in the container of apps/llm630.sh
 set(CMAKE_SYSTEM_NAME Linux)
 set(CMAKE_SYSTEM_PROCESSOR aarch64)
 set(CMAKE_C_COMPILER aarch64-linux-gnu-gcc)

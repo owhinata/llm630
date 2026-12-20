@@ -79,7 +79,7 @@ apart from the directory `/debian13`.
 With the board on USB and Debian running:
 
 ```bash
-source apps/llm630-dev       # once per shell, bash or zsh
+source apps/llm630.sh                                      # once per shell, bash or zsh
 llm630 cmake -G Ninja -S apps/camera_detect -B build/camera_detect
 llm630 cmake --build build/camera_detect                  # build only
 llm630 cmake --build build/camera_detect --target deploy  # copy what changed to /home/debian/work/camera_detect

@@ -78,7 +78,7 @@ rootfs/build.sh        # ドライバーと GStreamer の要素を含む Debian
 Debian が動いているボードを USB でつなぎ、次を実行します。
 
 ```bash
-source apps/llm630-dev       # シェルごとに1回。bash と zsh で使える
+source apps/llm630.sh                                      # シェルごとに1回。bash と zsh で使える
 llm630 cmake -G Ninja -S apps/camera_detect -B build/camera_detect
 llm630 cmake --build build/camera_detect                  # ビルドだけ
 llm630 cmake --build build/camera_detect --target deploy  # 変わったファイルを /home/debian/work/camera_detect へ送る
