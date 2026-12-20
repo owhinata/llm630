@@ -4,9 +4,9 @@
 kernel/6.18/build.sh   # builds in Docker; results in build/kernel-6.18
 ```
 
-The compiler is Arm's GCC 11.3, also for the apps: its glibc is the same version as the board's
-(2.35). With it, Wi-Fi, camera_detect with its H.264 view and npu_llm were tested on 2026-12-20; the
-other results below are from a kernel built by GCC 10.3.
+The compiler is Arm's GCC 14.2. **A kernel built by it has not been started on the board yet:** Debian,
+Wi-Fi, camera_detect with its H.264 view and npu_llm were tested on 2026-12-20 with GCC 11.3, and the
+other results below are from GCC 10.3.
 
 **Runs in slot A with our Debian, and the stock kernel is in slot B (tested 2026-12-20);** see
 [Boot slots](../../rootfs/README.md#boot-slots). eMMC, microSD, USB (adb), Wi-Fi, I2C, the temperature

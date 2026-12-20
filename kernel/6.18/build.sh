@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# build.sh — Build Linux 6.18 for the LLM630 Compute Kit, and prepare the compiler and the SDK
-# for the apps.
+# build.sh — Build Linux 6.18 for the LLM630 Compute Kit, and prepare the SDK for the apps.
 #
 # Usage: kernel/6.18/build.sh [fetch|prepare|config|kernel|sdk|axera|install|sign|all|shell]
 #   fetch    Download the compiler, the kernel, the Wi-Fi driver and the signing tools
@@ -20,7 +19,7 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=versions.env
 . "$DIR/versions.env"
 DL="$DIR/dl" WORK="$DIR/work" OUT="$(realpath -m "$DIR/../../build/kernel-6.18")"
-SRC="$WORK/linux-6.18" ESP="$WORK/esp-hosted" TC="$WORK/toolchain" TOOLS="$WORK/axera-tools"
+SRC="$WORK/linux-6.18" ESP="$WORK/esp-hosted" TC="$WORK/$(basename "$TOOLCHAIN_URL" .tar.xz)" TOOLS="$WORK/axera-tools"
 IMG=llm630-kernel-builder
 DTB=m5stack-llm630-compute-kit
 JOBS="${JOBS:-$(nproc)}"
