@@ -17,15 +17,19 @@ here. Their drivers for the camera, the ISP, the NPU and the video and JPEG enco
 | File | Contents |
 |---|---|
 | `versions.env` | Pinned sources: [onekvm/linux-6.18-ax620e](https://github.com/onekvm/linux-6.18-ax620e) (6.18.57 for the AX630C NanoKVM Pro) and ESP-Hosted-NG |
-| `m5stack-llm630-compute-kit.dts` | This board: memory layout, eMMC and SDIO timing, Ethernet, I2C, LEDs |
+| `m5stack-llm630-compute-kit.dts` | This board: memory layout, eMMC, microSD and SDIO timing, Ethernet, I2C, LEDs |
 | `llm630.config` | Options on top of `ax630c_nanokvm_pro_defconfig` |
-| `esp_hosted_ng/`, `patches/` | The ESP32-C6 Wi-Fi/Bluetooth driver, built in |
+| `initramfs/` | The first program, which starts Debian or the stock system |
+| `esp_hosted_ng/` | Build files of the ESP32-C6 Wi-Fi/Bluetooth driver, built in |
+| `patches/` | Changes to that driver and to the microSD card's driver |
 | `axera_osal/` | Our OSAL (the layer between Axera's drivers and the kernel) and the script that adapts their objects |
 
 ## Differences from the stock kernel that matter in tests
 
 - The command line is built in, because U-Boot's stored one hides the console.
-- The root file system is mounted read-only.
+- A small program in the kernel, `initramfs/init.c`, chooses the root file system: our
+  [Debian](../../rootfs/README.md) in `/debian13` of the rootfs partition, writable, or without that
+  directory the stock system, read-only.
 - The watchdog resets the board about 5 minutes after the start unless something opens
   `/dev/watchdog`. After a reset from slot B, the board starts slot A.
 - There is no `/dev/mem` until `ax_osal` is loaded: the board's start scripts write to registers

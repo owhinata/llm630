@@ -91,6 +91,8 @@ case "${1:-all}" in
         echo 'obj-$(CONFIG_ESP_HOSTED_NG_SDIO) += esp_hosted_ng/' >> "$wl/Makefile"
         cp "$DIR/$DTB.dts" "$SRC/arch/arm64/boot/dts/axera/"
         echo "dtb-\$(CONFIG_ARCH_AXERA) += $DTB.dtb" >> "$SRC/arch/arm64/boot/dts/axera/Makefile"
+        rm -rf "$SRC/llm630-initramfs"
+        cp -r "$DIR/initramfs" "$SRC/llm630-initramfs"
         ;;
     config)
         docker build -q -t "$IMG" "$DIR/../docker"
@@ -115,6 +117,8 @@ case "${1:-all}" in
         exit "$bad"
         ;;
     kernel)
+        run "$TC/bin/aarch64-none-linux-gnu-gcc" -O2 -Wall -Wextra -Werror -static -s \
+            -o llm630-initramfs/init llm630-initramfs/init.c
         kmake -j"$JOBS" Image modules
         kmake "axera/$DTB.dtb"
         ;;
