@@ -19,11 +19,16 @@ which may not be redistributed.
 - **Login:** root, only with the SSH key `~/.ssh/id_ed25519.pub` (`SSH_KEY=FILE` for another). There is no
   password. adb over USB and the serial console give a root shell without asking.
 - **Wi-Fi:** not set up; use `nmcli device wifi connect NAME --ask`.
+- **`/home`** is the microSD card: an ext4 file system with the label `home`. Without it the board starts
+  with an empty `/home` on the eMMC. To prepare a card, **which deletes everything on it**:
+  `mkfs.ext4 -L home /dev/sdX1` on a computer.
 - **Axera's drivers** are loaded at boot (`files/etc/modules-load.d/axera.conf`). The libraries are in
   `/opt/axera/lib`.
 - **Watchdog:** systemd uses it, so the kernel's reset after five minutes does not happen.
 
-**Tested 2026-12-20:** unpacked to a directory beside the stock root file system, and started from the stock
-system under 6.18 with `systemctl switch-root`. Wi-Fi, SSH, adb, the serial console, GStreamer 1.26.2 with a
+**To install it,** unpack `rootfs.tar` as root to `/debian13` of the stock root file system. The 6.18 kernel
+then starts it; the stock kernel still starts the stock system.
+
+**Tested 2026-12-20:** started directly by the kernel, with `/home` on the card. Wi-Fi, SSH, adb, the serial console, GStreamer 1.26.2 with a
 test picture, [camera_detect](../apps/camera_detect/README.md) and [npu_llm](../apps/npu_llm/README.md)
-worked. The kernel cannot start it directly yet. Ethernet was not tested.
+worked. Ethernet was not tested.
