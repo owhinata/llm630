@@ -1,0 +1,18 @@
+#!/bin/sh
+# Chooses what the board starts next. Its first boot loader (SPL) reads this register, which is
+# lost without power; it then starts slot A. A slot that was not marked as good since its last
+# start is not started again: the board changes to the other one.
+REG=0x2390024 SET=0x2390028 CLEAR=0x239002C
+mem() { busybox devmem "$@"; }
+
+value=$(mem $REG) || exit 1
+if [ $((value & 8)) -ne 0 ]; then slot=B; else slot=A; fi
+case "$1" in
+    good) # the running system works: start it again after a reboot
+        case $slot in A) mem $SET 32 0x10 ;; B) mem $SET 32 0x20 ;; esac
+        ;;
+    A) mem $SET 32 0x14 && mem $CLEAR 32 0x08 ;;
+    B) mem $SET 32 0x28 && mem $CLEAR 32 0x04 ;;
+    '') echo "running from $slot, register $value" ;;
+    *) echo "usage: boot-slot [good|A|B]" >&2; exit 2 ;;
+esac

@@ -1,15 +1,16 @@
 # Linux 6.18 for the LLM630 Compute Kit
 
 ```bash
-kernel/6.18/build.sh   # builds in Docker; results in kernel/6.18/out
+kernel/6.18/build.sh   # builds in Docker; results in build/kernel-6.18
 ```
 
 The compiler is Arm's GCC 11.3, also for the apps: its glibc is the same version as the board's
 (2.35). With it, Wi-Fi, camera_detect with its H.264 view and npu_llm were tested on 2026-12-20; the
 other results below are from a kernel built by GCC 10.3.
 
-**Boots from slot B (tested 2026-12-19).** eMMC, USB (adb), Wi-Fi, I2C, the temperature sensor and
-both CPUs work, and the watchdog returns the board to slot A. Bluetooth is detected but was not
+**Runs in slot A with our Debian, and the stock kernel is in slot B (tested 2026-12-20);** see
+[Boot slots](../../rootfs/README.md#boot-slots). eMMC, microSD, USB (adb), Wi-Fi, I2C, the temperature
+sensor and both CPUs work. Bluetooth is detected but was not
 used. Ethernet was not tested with a cable. The vendor's `.ko` files are for 4.19 and do not load
 here. Their drivers for the camera, the ISP, the NPU and the video and JPEG encoders run when they are
 [linked again](#axeras-drivers). The video decoder and the display are not done yet.
@@ -17,21 +18,26 @@ here. Their drivers for the camera, the ISP, the NPU and the video and JPEG enco
 | File | Contents |
 |---|---|
 | `versions.env` | Pinned sources: [onekvm/linux-6.18-ax620e](https://github.com/onekvm/linux-6.18-ax620e) (6.18.57 for the AX630C NanoKVM Pro) and ESP-Hosted-NG |
-| `m5stack-llm630-compute-kit.dts` | This board: memory layout, eMMC and SDIO timing, Ethernet, I2C, LEDs |
+| `m5stack-llm630-compute-kit.dts` | This board: memory layout, eMMC, microSD and SDIO timing, Ethernet, I2C, LEDs |
 | `llm630.config` | Options on top of `ax630c_nanokvm_pro_defconfig` |
-| `esp_hosted_ng/`, `patches/` | The ESP32-C6 Wi-Fi/Bluetooth driver, built in |
+| `initramfs/` | The first program, which starts Debian or the stock system |
+| `esp_hosted_ng/` | Build files of the ESP32-C6 Wi-Fi/Bluetooth driver, built in |
+| `patches/` | Changes to that driver and to the microSD card's driver |
 | `axera_osal/` | Our OSAL (the layer between Axera's drivers and the kernel) and the script that adapts their objects |
 
 ## Differences from the stock kernel that matter in tests
 
 - The command line is built in, because U-Boot's stored one hides the console.
-- The root file system is mounted read-only.
+- A small program in the kernel, `initramfs/init.c`, chooses the root file system: our
+  [Debian](../../rootfs/README.md) in `/debian13` of the rootfs partition, writable, or without that
+  directory the stock system, read-only.
 - The watchdog resets the board about 5 minutes after the start unless something opens
-  `/dev/watchdog`. After a reset from slot B, the board starts slot A.
+  `/dev/watchdog`. Debian does. After a reset, the [boot slots](../../rootfs/README.md#boot-slots) decide
+  which kernel starts.
 - There is no `/dev/mem` until `ax_osal` is loaded: the board's start scripts write to registers
   whose clocks may be off.
 - The console log is kept in the same memory as the stock kernel's (`ramoops`), so it can be
-  read in `/sys/fs/pstore` or `/var/lib/systemd/pstore` after returning to slot A.
+  read in `/sys/fs/pstore` or `/var/lib/systemd/pstore` after starting the other kernel.
 - The Wi-Fi driver must have the version of the ESP32-C6's firmware (NG-1.0.3.0.2).
 
 ## Axera's drivers

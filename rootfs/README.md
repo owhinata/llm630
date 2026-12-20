@@ -1,0 +1,55 @@
+# Root file system: Debian 13
+
+Makes a small Debian 13 (trixie) for the [6.18 kernel](../kernel/6.18/README.md): network, SSH, adb,
+GStreamer, OpenCV's `core` and `imgproc`, Axera's drivers and the libraries of their SDK.
+
+```bash
+kernel/6.18/build.sh   # once: the drivers and the SDK's libraries
+rootfs/build.sh        # about 5 minutes; result: build/rootfs/rootfs.tar
+```
+
+It runs in Docker and needs Linux 6.7 or later on the computer. `rootfs.tar` contains Axera's files,
+which may not be redistributed.
+
+| File | |
+|---|---|
+| `packages` | Debian packages; recommended packages are not added |
+| `files/` | Files copied into the root file system |
+
+- **Login:** the user `debian`; root cannot log in. SSH takes only the key `~/.ssh/id_ed25519.pub`
+  (`SSH_KEY=FILE` for another when building). There is no password: adb over USB (device `llm630`, the host
+  name) and the serial console give a shell without asking, and `sudo` does not ask either. So whoever has
+  the board in hand can become root.
+- **Wi-Fi:** not set up; use `nmcli device wifi connect NAME --ask`.
+- **`/home`** is the microSD card: an ext4 file system with the label `home`. Without it the board starts
+  with the `/home` on the eMMC. To prepare a card, **which deletes everything on it**:
+  `mkfs.ext4 -L home /dev/sdX1` on a computer.
+- **Camera, NPU and encoders** work without root for users in the group `axera`, like `debian`. Through
+  `/dev/mem` and Axera's drivers they can map only what the SDK needs, not the kernel's memory.
+- **Axera's drivers** are loaded at boot (`files/etc/modules-load.d/axera.conf`). The libraries are in
+  `/opt/axera/lib`.
+- **Watchdog:** systemd uses it, so the kernel's reset after five minutes does not happen.
+
+## Boot slots
+
+The board has two slots, each with a kernel and a device tree. On ours, A has 6.18 and B the stock kernel.
+
+| | Starts |
+|---|---|
+| Power on | A |
+| Reset after a good start | The same slot |
+| Reset before that | The other slot |
+
+`boot-good.service` marks a start as good, at the end of Debian's start. So the stock system comes up by itself
+if Debian does not start; a kernel panic took 26 seconds to get there and a frozen kernel 44. After the stock
+system the next reboot starts Debian again. `sudo boot-slot B` and a reboot start the stock system. Both systems are
+in the same partition: if that is damaged, neither starts.
+
+## Installation
+
+**To install it,** unpack `rootfs.tar` as root to `/debian13` of the stock root file system. The 6.18 kernel
+then starts it; the stock kernel still starts the stock system.
+
+**Tested 2026-12-20:** started directly by the kernel, with `/home` on the card. Wi-Fi, SSH, adb, the serial console, GStreamer 1.26.2 with a
+test picture, [camera_detect](../apps/camera_detect/README.md) and [npu_llm](../apps/npu_llm/README.md)
+worked. Ethernet was not tested.

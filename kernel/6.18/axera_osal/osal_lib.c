@@ -257,6 +257,16 @@ bool ax_compat_try_module_get(struct module *module)
 }
 EXPORT_SYMBOL(ax_compat_try_module_get);
 
+/*
+ * ax_cmm asks for CAP_SYS_RAWIO when its file is opened. The file's permissions decide
+ * instead, and ax_mem_allowed() limits what the mappings can reach.
+ */
+bool ax_compat_capable(int cap)
+{
+	return true;
+}
+EXPORT_SYMBOL(ax_compat_capable);
+
 void ax_compat_of_node_put(struct device_node *node)
 {
 	of_node_put(node);

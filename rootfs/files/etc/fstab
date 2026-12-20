@@ -1,0 +1,4 @@
+# The root file system is already mounted when this file is read.
+# Home directories are on the microSD card: a file system with the label "home". The board also
+# starts without the card; /home is then a directory of the root file system.
+LABEL=home  /home  ext4  defaults,noatime,nofail,x-systemd.device-timeout=10s  0  2

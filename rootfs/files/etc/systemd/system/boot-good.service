@@ -1,0 +1,11 @@
+# Without this mark the next reset starts the other slot.
+[Unit]
+Description=Mark the running boot slot as good
+After=systemd-modules-load.service ssh.service adbd.service NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/boot-slot good
+
+[Install]
+WantedBy=multi-user.target
