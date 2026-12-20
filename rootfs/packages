@@ -9,6 +9,8 @@ kmod
 e2fsprogs
 procps
 less
+python3
+python3-regex  # for encode.py of npu_llm
 login
 sudo
 vim-tiny
