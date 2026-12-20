@@ -11,6 +11,7 @@ procps
 less
 login
 vim-tiny
+busybox       # devmem, for boot-slot
 
 # Network and access
 network-manager

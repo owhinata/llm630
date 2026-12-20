@@ -8,8 +8,9 @@ The compiler is Arm's GCC 11.3, also for the apps: its glibc is the same version
 (2.35). With it, Wi-Fi, camera_detect with its H.264 view and npu_llm were tested on 2026-12-20; the
 other results below are from a kernel built by GCC 10.3.
 
-**Boots from slot B (tested 2026-12-19).** eMMC, USB (adb), Wi-Fi, I2C, the temperature sensor and
-both CPUs work, and the watchdog returns the board to slot A. Bluetooth is detected but was not
+**Runs in slot A with our Debian, and the stock kernel is in slot B (tested 2026-12-20);** see
+[Boot slots](../../rootfs/README.md#boot-slots). eMMC, microSD, USB (adb), Wi-Fi, I2C, the temperature
+sensor and both CPUs work. Bluetooth is detected but was not
 used. Ethernet was not tested with a cable. The vendor's `.ko` files are for 4.19 and do not load
 here. Their drivers for the camera, the ISP, the NPU and the video and JPEG encoders run when they are
 [linked again](#axeras-drivers). The video decoder and the display are not done yet.
@@ -31,11 +32,12 @@ here. Their drivers for the camera, the ISP, the NPU and the video and JPEG enco
   [Debian](../../rootfs/README.md) in `/debian13` of the rootfs partition, writable, or without that
   directory the stock system, read-only.
 - The watchdog resets the board about 5 minutes after the start unless something opens
-  `/dev/watchdog`. After a reset from slot B, the board starts slot A.
+  `/dev/watchdog`. Debian does. After a reset, the [boot slots](../../rootfs/README.md#boot-slots) decide
+  which kernel starts.
 - There is no `/dev/mem` until `ax_osal` is loaded: the board's start scripts write to registers
   whose clocks may be off.
 - The console log is kept in the same memory as the stock kernel's (`ramoops`), so it can be
-  read in `/sys/fs/pstore` or `/var/lib/systemd/pstore` after returning to slot A.
+  read in `/sys/fs/pstore` or `/var/lib/systemd/pstore` after starting the other kernel.
 - The Wi-Fi driver must have the version of the ESP32-C6's firmware (NG-1.0.3.0.2).
 
 ## Axera's drivers

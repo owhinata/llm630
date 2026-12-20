@@ -26,6 +26,23 @@ which may not be redistributed.
   `/opt/axera/lib`.
 - **Watchdog:** systemd uses it, so the kernel's reset after five minutes does not happen.
 
+## Boot slots
+
+The board has two slots, each with a kernel and a device tree. On ours, A has 6.18 and B the stock kernel.
+
+| | Starts |
+|---|---|
+| Power on | A |
+| Reset after a good start | The same slot |
+| Reset before that | The other slot |
+
+`boot-good.service` marks a start as good, at the end of Debian's start. So the stock system comes up by itself
+if Debian does not start; a kernel panic took 26 seconds to get there and a frozen kernel 44. After the stock
+system the next reboot starts Debian again. `boot-slot B` and a reboot start the stock system. Both systems are
+in the same partition: if that is damaged, neither starts.
+
+## Installation
+
 **To install it,** unpack `rootfs.tar` as root to `/debian13` of the stock root file system. The 6.18 kernel
 then starts it; the stock kernel still starts the stock system.
 
