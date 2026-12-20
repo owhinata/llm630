@@ -3,6 +3,7 @@
 # System
 systemd-sysv
 systemd-timesyncd
+linux-sysctl-defaults  # ping without root
 dbus
 udev
 kmod

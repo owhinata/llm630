@@ -52,6 +52,7 @@ in the same partition: if that is damaged, neither starts.
 **To install it,** unpack `rootfs.tar` as root to `/debian13` of the stock root file system. The 6.18 kernel
 then starts it; the stock kernel still starts the stock system.
 
-**Tested 2026-12-20:** started directly by the kernel, with `/home` on the card. Wi-Fi, SSH, adb, the serial console, GStreamer 1.26.2 with a
-test picture, [camera_detect](../apps/camera_detect/README.md) and [npu_llm](../apps/npu_llm/README.md)
+**Tested 2026-12-20** with a new `rootfs.tar`: started directly by the kernel, with `/home` on the card.
+Wi-Fi, SSH, adb, the serial console, Python, [4K H.264 with GStreamer](gst_axera/README.md),
+[camera_detect](../apps/camera_detect/README.md) and [npu_llm](../apps/npu_llm/README.md)
 worked. Ethernet was not tested.
