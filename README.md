@@ -54,10 +54,26 @@ The results are in `build/`.
 
 ## Install
 
-**This replaces the kernel on the eMMC. Back up its partitions first,** and keep the stock kernel in the other
-slot: the board goes back to it when the new system does not start. There is no installation script yet. Read
-[Boot slots](rootfs/README.md#boot-slots) and [Installation](rootfs/README.md#installation) before you write
-anything.
+Connect the board's USB-C port for data (OTG) to the computer; `adb devices` must show one device.
+
+```bash
+./install.sh check      # what is on the board; changes nothing
+./install.sh install    # about 3 minutes
+```
+
+**This replaces the kernel on the eMMC. Use it only on the LLM630 Compute Kit, and do not switch the board off
+until it is done.** It asks before it writes, and:
+
+- saves the boot partitions in `backups/` on the computer. Keep the first backup: it has the stock kernel.
+- keeps the stock system. Its kernel goes to the second [boot slot](rootfs/README.md#boot-slots), which starts by
+  itself when the new system does not.
+- puts Debian into its own directory. Run it again to update; `/home`, Wi-Fi networks and SSH host keys are
+  kept, other changes to Debian are not.
+
+After the installation, set up [Wi-Fi and the microSD card](rootfs/README.md).
+
+`./install.sh restore backups/DATE` writes the kernel of a backup back. After a restart, the board is as before,
+apart from the directory `/debian13`.
 
 ## Run an app
 
