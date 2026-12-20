@@ -18,22 +18,19 @@ skip. An older version with JPEG ran for 195 s. Without the view it takes about 
 Put Axera's SDK in `kernel/6.18/dl/` as the kernel's README says. Then:
 
 ```bash
-kernel/6.18/build.sh fetch  # once: the compiler
 kernel/6.18/build.sh sdk    # once: headers and libraries of the SDK
-cmake -S apps/camera_detect -B build/camera_detect -DCMAKE_TOOLCHAIN_FILE=$PWD/cmake/aarch64-toolchain.cmake
-cmake --build build/camera_detect
-cmake --install build/camera_detect --prefix build/camera_detect/board
+apps/build.sh apps/camera_detect
 ```
 
-Copy the directory `board` to the board. It has the program and the SDK's libraries, which may not be
-redistributed. The program does not use the older libraries in the board's `/opt/lib`.
+It runs in Docker with Debian 13's GCC 14. Copy the directory `build/camera_detect/board` to the board. It has the
+program; the SDK's libraries are in [our Debian](../../rootfs/README.md).
 
 ## Run
 
-Load Axera's modules as the kernel's README says. The model is already on the board.
+The model is in the stock root file system, `/opt/m5stack/data`; copy it from there.
 
 ```bash
-./camera_detect --port 8080 /opt/m5stack/data/yolo11n/yolo11n.axmodel
+./camera_detect --port 8080 yolo11n.axmodel
 ```
 
 Only the board itself can open the page. To see it on a computer with USB, run

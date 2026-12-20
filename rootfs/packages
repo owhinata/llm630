@@ -3,12 +3,15 @@
 # System
 systemd-sysv
 systemd-timesyncd
+linux-sysctl-defaults  # ping without root
 dbus
 udev
 kmod
 e2fsprogs
 procps
 less
+python3
+python3-regex  # for encode.py of npu_llm
 login
 sudo
 vim-tiny

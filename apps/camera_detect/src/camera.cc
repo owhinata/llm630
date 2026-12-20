@@ -63,6 +63,9 @@ void Camera::Close() {
 }
 
 void Camera::Open(const std::string& tuning) {
+  // The sensor's library uses libax_sys without naming it. In a plugin, the
+  // functions are not visible to others until the library is opened like this.
+  dlopen("libax_sys.so", RTLD_NOW | RTLD_GLOBAL | RTLD_NOLOAD);
   library_ = dlopen("libsns_sc850sl.so", RTLD_NOW);
   if (library_ == nullptr) throw std::runtime_error(dlerror());
   undo_.push_back([this] { dlclose(library_); });

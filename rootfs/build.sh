@@ -3,7 +3,8 @@
 #
 # Usage: [SSH_KEY=FILE] rootfs/build.sh     # result: build/rootfs/rootfs.tar
 #   Needs the results of kernel/6.18/build.sh: Axera's modules and the SDK's libraries.
-#   SSH_KEY is the public key that may log in as debian (default ~/.ssh/id_ed25519.pub).
+#   SSH_KEY is the public key that may log in as debian (default ~/.ssh/llm630.pub, which
+#   is made when it does not exist).
 set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -11,12 +12,16 @@ TOP="$(dirname "$DIR")"
 OUT="$TOP/build/rootfs"
 MODULES="$TOP/build/kernel-6.18/modules/lib/modules"
 SDK="$TOP/kernel/6.18/work/axera-sdk/lib"
-SSH_KEY="${SSH_KEY:-$HOME/.ssh/id_ed25519.pub}"
 IMG=llm630-rootfs-builder
 
 if [ $# -ne 0 ]; then
     sed -n '2,/^set/p' "$0" | grep '^#' >&2
     exit 1
+fi
+if [ -z "${SSH_KEY:-}" ]; then
+    SSH_KEY="$HOME/.ssh/llm630.pub"
+    # Without a passphrase, like the other ways into the board
+    [ -e "$SSH_KEY" ] || ssh-keygen -q -t ed25519 -N '' -C llm630 -f "${SSH_KEY%.pub}"
 fi
 for f in "$MODULES" "$SDK" "$SSH_KEY"; do
     [ -e "$f" ] || { echo "missing: $f (see the start of $0)" >&2; exit 1; }
@@ -30,6 +35,8 @@ cp -r "$DIR/files/." "$OUT/add/"
 cp -r "$MODULES/." "$OUT/add/usr/lib/modules/"
 rm -f "$OUT"/add/usr/lib/modules/*/build   # link to the source on this computer
 cp "$SDK"/*.so "$OUT/add/opt/axera/lib/"
+"$TOP/apps/build.sh" "$DIR/gst_axera"
+cp -r "$TOP/build/gst_axera/board/." "$OUT/add/"
 cp "$SSH_KEY" "$OUT/add/etc/ssh/authorized_keys.d/debian"
 chmod -R u=rwX,go=rX "$OUT/add"
 tar -cf "$OUT/add.tar" --owner=0 --group=0 --numeric-owner -C "$OUT/add" .
