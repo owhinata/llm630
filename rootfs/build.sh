@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# build.sh — Make the Debian 13 root file system of the LLM630 Compute Kit.
+#
+# Usage: [SSH_KEY=FILE] rootfs/build.sh     # result: build/rootfs/rootfs.tar
+#   Needs the results of kernel/6.18/build.sh: Axera's modules and the SDK's libraries.
+#   SSH_KEY is the public key that may log in as root (default ~/.ssh/id_ed25519.pub).
+set -euo pipefail
+
+DIR="$(cd "$(dirname "$0")" && pwd)"
+TOP="$(dirname "$DIR")"
+OUT="$TOP/build/rootfs"
+MODULES="$TOP/build/kernel-6.18/modules/lib/modules"
+SDK="$TOP/kernel/6.18/work/axera-sdk/lib"
+SSH_KEY="${SSH_KEY:-$HOME/.ssh/id_ed25519.pub}"
+IMG=llm630-rootfs-builder
+
+if [ $# -ne 0 ]; then
+    sed -n '2,/^set/p' "$0" | grep '^#' >&2
+    exit 1
+fi
+for f in "$MODULES" "$SDK" "$SSH_KEY"; do
+    [ -e "$f" ] || { echo "missing: $f (see the start of $0)" >&2; exit 1; }
+done
+# A private key must not get into the image.
+grep -qE '^(ssh|ecdsa|sk)-' "$SSH_KEY" || { echo "not a public key: $SSH_KEY" >&2; exit 1; }
+
+# Everything that does not come from Debian
+rm -rf "$OUT/add" && mkdir -p "$OUT/add"/{usr/lib/modules,opt/axera/lib,root/.ssh}
+cp -r "$DIR/files/." "$OUT/add/"
+cp -r "$MODULES/." "$OUT/add/usr/lib/modules/"
+rm -f "$OUT"/add/usr/lib/modules/*/build   # link to the source on this computer
+cp "$SDK"/*.so "$OUT/add/opt/axera/lib/"
+cp "$SSH_KEY" "$OUT/add/root/.ssh/authorized_keys"
+chmod -R u=rwX,go=rX "$OUT/add" && chmod -R go= "$OUT/add/root"
+tar -cf "$OUT/add.tar" --owner=0 --group=0 --numeric-owner -C "$OUT/add" .
+
+docker build -q -t "$IMG" "$DIR"
+# The packages' arm64 programs run in QEMU. Since Linux 6.7 a user namespace can have its own
+# binfmt_misc, so nothing needs to be registered on this computer; Docker's default limits
+# do not allow making such a namespace.
+docker run --rm --cap-add SYS_ADMIN --security-opt seccomp=unconfined \
+    --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+    -v "$DIR:/in:ro" -v "$OUT:/out" "$IMG" \
+    unshare --user --map-users=0:0:65536 --map-groups=0:0:65536 --mount --pid --fork \
+    bash /in/in-container.sh "$(id -u):$(id -g)"
+rm -rf "$OUT/add" "$OUT/add.tar"
+ls -lh "$OUT"

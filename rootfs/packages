@@ -1,0 +1,33 @@
+# Debian packages of the root file system. Their dependencies are added, recommendations are not.
+
+# System
+systemd-sysv
+systemd-timesyncd
+dbus
+udev
+kmod
+e2fsprogs
+procps
+less
+login
+vim-tiny
+
+# Network and access
+network-manager
+wpasupplicant
+wireless-regdb
+iproute2
+iputils-ping
+ca-certificates
+openssh-server
+adbd
+
+# Video: h264parse and WebRTC are in plugins-bad
+gstreamer1.0-tools
+gstreamer1.0-plugins-base
+gstreamer1.0-plugins-good
+gstreamer1.0-plugins-bad
+
+# Drawing on pictures
+libopencv-core410
+libopencv-imgproc410
