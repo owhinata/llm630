@@ -148,7 +148,7 @@ case "${1:-all}" in
         run "$TC/bin/aarch64-none-linux-gnu-objcopy" -O binary -j .ax_offsets \
             "$ax/offsets/offsets.o" "$ax/offsets/offsets.bin"
         python3 -I "$DIR/axera_osal/prepare.py" "$objs" "$ax" "$TC/bin/aarch64-none-linux-gnu-" \
-            "$(od -An -tu4 "$ax/offsets/offsets.bin" | tr -d ' ')"
+            "$ax/offsets/offsets.bin"
         cp "$DIR"/axera_osal/{ax_osal.h,osal_*.c} "$ax/"
         kmake -j"$JOBS" M="$ax" modules
         ;;

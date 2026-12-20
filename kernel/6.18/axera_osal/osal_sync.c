@@ -718,6 +718,12 @@ long AX_OSAL_TM_msecs_to_jiffies(long ms)
 }
 EXPORT_SYMBOL(AX_OSAL_TM_msecs_to_jiffies);
 
+unsigned int AX_OSAL_TM_jiffies_to_msecs(unsigned long j)
+{
+	return j * 1000 / AX_HZ;
+}
+EXPORT_SYMBOL(AX_OSAL_TM_jiffies_to_msecs);
+
 u64 AX_OSAL_TM_sched_clock(void)
 {
 	return sched_clock();

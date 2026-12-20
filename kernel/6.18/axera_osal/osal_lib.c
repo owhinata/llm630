@@ -12,6 +12,8 @@
 #include <linux/math64.h>
 #include <linux/module.h>
 #include <linux/of.h>
+#include <linux/refcount.h>
+#include <linux/reset.h>
 #include <linux/slab.h>
 #include <linux/string.h>
 #include <linux/uaccess.h>
@@ -290,6 +292,62 @@ unsigned long ax_compat___arch_copy_to_user(void __user *to, const void *from, u
 	return copy_to_user(to, from, n);
 }
 EXPORT_SYMBOL(ax_compat___arch_copy_to_user);
+
+/* In 4.19 the last two arguments were two flags; 6.18 has one with other values. */
+struct reset_control *ax_compat___devm_reset_control_get(struct device *dev, const char *id,
+							 int index, bool shared, bool optional)
+{
+	enum reset_control_flags flags;
+
+	if (shared)
+		flags = optional ? RESET_CONTROL_OPTIONAL_SHARED : RESET_CONTROL_SHARED;
+	else
+		flags = optional ? RESET_CONTROL_OPTIONAL_EXCLUSIVE : RESET_CONTROL_EXCLUSIVE;
+	return __devm_reset_control_get(dev, id, index, flags);
+}
+EXPORT_SYMBOL(ax_compat___devm_reset_control_get);
+
+void ax_compat_refcount_inc_checked(refcount_t *r)
+{
+	refcount_inc(r);
+}
+EXPORT_SYMBOL(ax_compat_refcount_inc_checked);
+
+bool ax_compat_refcount_dec_and_test_checked(refcount_t *r)
+{
+	return refcount_dec_and_test(r);
+}
+EXPORT_SYMBOL(ax_compat_refcount_dec_and_test_checked);
+
+/*
+ * ax_vo and ax_vfb offer their screens to the DRM driver of Axera's 4.19 kernel. There is none
+ * here: no /dev/dri and no /dev/fb. Programs can still use /dev/ax_vo through the SDK.
+ */
+int ax_compat_ax_display_register(int index, void *functions, void *data)
+{
+	pr_info("ax_osal: display %d is not offered to DRM\n", index);
+	return 0;
+}
+EXPORT_SYMBOL(ax_compat_ax_display_register);
+
+int ax_compat_ax_display_unregister(int index)
+{
+	return 0;
+}
+EXPORT_SYMBOL(ax_compat_ax_display_unregister);
+
+int ax_compat_ax_vfb_register(void *device)
+{
+	pr_info("ax_osal: no framebuffer device is made\n");
+	return 0;
+}
+EXPORT_SYMBOL(ax_compat_ax_vfb_register);
+
+int ax_compat_ax_vfb_unregister(void *device)
+{
+	return 0;
+}
+EXPORT_SYMBOL(ax_compat_ax_vfb_unregister);
 
 /*
  * 4.19 calls these with the value in x0 and the address in x1 and expects that only x0 (if
