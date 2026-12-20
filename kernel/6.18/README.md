@@ -13,7 +13,7 @@ from kernels built by GCC 10.3 and 11.3.
 sensor and both CPUs work. Bluetooth is detected but was not
 used. Ethernet was not tested with a cable. The vendor's `.ko` files are for 4.19 and do not load
 here. Their drivers for the camera, the ISP, the NPU and the video and JPEG encoders run when they are
-[linked again](#axeras-drivers). The video decoder and the display are not done yet.
+[linked again](#axeras-drivers). The display is not done yet.
 
 | File | Contents |
 |---|---|
@@ -50,17 +50,16 @@ encoded as H.264 and H.265 at 30 fps.
 
 Put `AX620E_SDK_V3.0.0_C3_20260731124903_NO37.tgz` in `kernel/6.18/dl/`; `build.sh axera` takes the
 objects of the drivers from it. They may not be redistributed, and neither may the modules.
-The modules are not loaded at boot. Load them in this order:
+[Our Debian](../../rootfs/README.md) has all of them:
 
-```bash
-insmod ax_osal.ko
-insmod ax_sys.ko
-insmod ax_cmm.ko args="cmmpool=anonymous,0,0xA0000000,2560M"
-for m in ax_pool ax_base ax_npu ax_ivps ax_vpp ax_gdc ax_tdp ax_mipi_rx ax_proton \
-         ax_venc ax_jenc; do
-    insmod $m.ko
-done
-```
+| Modules | |
+|---|---|
+| `ax_osal`, `ax_sys`, `ax_cmm`, `ax_pool`, `ax_base`, `ax_npu`, `ax_ivps`, `ax_vpp`, `ax_gdc`, `ax_tdp`, `ax_mipi_rx`, `ax_proton`, `ax_venc`, `ax_jenc` | Loaded at boot, in this order |
+| `ax_vdec` (video decoder), `ax_ive` (picture analysis), `ax_avs` (stitching of several cameras), `ax_audio` | Load without errors and make their devices (2026-12-20); not used yet. `sudo modprobe NAME` |
+| `ax_vo` (display), `ax_vfb` (`ax_fb` in the SDK), `ax_mipi_switch`, `ax_ddr_dfs` (memory clock) | Load, but find no device: our device tree has none for them |
+
+`ax_vo` and `ax_vfb` get no `/dev/dri` or `/dev/fb*`, because Axera's DRM driver is only in their 4.19 kernel.
+`ax_perf_monitor` is missing: the SDK has only the finished 4.19 module of it.
 
 - Programs need the libraries of the same SDK. Those on the board (`/opt/lib`) are older and must
   not be mixed with them.

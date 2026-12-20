@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Turns Axera's driver objects, made for a 4.19 kernel image, into parts of 6.18 modules.
 
-usage: prepare.py OBJECTS_DIR OUT_DIR TOOL_PREFIX PID_OFFSET
+usage: prepare.py OBJECTS_DIR OUT_DIR TOOL_PREFIX OFFSETS_FILE
 
 For each driver this writes OUT_DIR/<name>_vendor.o and <name>_glue.c. Every
 change to the object's code is checked against the instructions that are expected there.
@@ -17,12 +17,14 @@ DRIVERS = ["sys/ax_sys", "mem/ax_cmm", "pool/ax_pool", "base/ax_base", "npu/ax_n
            "ivps/ax_ivps", "vpp/ax_vpp", "gdc/ax_gdc", "tdp/ax_tdp",
            "mipi_rx/ax_mipi_rx", "isp/ax_proton", "ive/ax_ive", "avs/ax_avs",
            "audio/ax_audio", "vcodec/video_encoder/ax_venc",
-           "vcodec/jpeg_encoder/ax_jenc"]
+           "vcodec/jpeg_encoder/ax_jenc", "vcodec/video_decoder/ax_vdec",
+           "vo/ax_vo", "vfb/ax_vfb", "mipi_switch/ax_mipi_switch", "ddr_dfs/ax_ddr_dfs"]
 
-# What Axera declares in the .ko files on the board (modinfo -F license). The objects
+# What Axera declares in the .ko files on the board and in the SDK (modinfo -F license). The objects
 # for a kernel image have no such entry.
 LICENSES = {"ax_proton": "Dual BSD/GPL", "ax_mipi_rx": "Dual BSD/GPL",
-            "ax_audio": "GPL v2"}
+            "ax_mipi_switch": "Dual BSD/GPL", "ax_audio": "GPL v2", "ax_vo": "GPL v2",
+            "ax_vfb": "GPL v2"}  # ax_vfb is ax_fb there
 
 # Functions that osal_lib.c and osal_file.c provide as ax_compat_<name>
 RENAME = ["printk", "ax_printk", "ax_os_mem_kmalloc", "ax_os_mem_kzalloc",
@@ -34,7 +36,10 @@ RENAME = ["printk", "ax_printk", "ax_os_mem_kmalloc", "ax_os_mem_kzalloc",
           "remap_pfn_range", "__class_create", "__iounmap", "find_next_bit",
           "find_next_zero_bit",
           "ax_sys_sleeptimestamp", "ax_free_isp_image_mem",
-          "ax_riscv_entry_sleep", "ax_riscv_release_mem"]
+          "ax_riscv_entry_sleep", "ax_riscv_release_mem",
+          "__devm_reset_control_get", "refcount_inc_checked", "refcount_dec_and_test_checked",
+          "ax_display_register", "ax_display_unregister", "ax_vfb_register",
+          "ax_vfb_unregister"]
 
 # Tables in formats of the 4.19 kernel. The glue replaces those that matter.
 DROP = [".altinstructions", ".altinstr_replacement", ".initcall6.init", ".exitcall.exit",
@@ -44,9 +49,11 @@ DROP = [".altinstructions", ".altinstr_replacement", ".initcall6.init", ".exitca
 SECTIONS = {".init.text": ".text.ax_init", ".exit.text": ".text.ax_exit",
             "__param": ".data.ax_params"}
 
-OLD_PID_OFFSET = 992
+# Where 4.19 keeps a task's pid, tgid and preempt_count, in the order of offsets.c
+OLD_OFFSETS = [992, 996, 16]
 
-objects, out, prefix, pid_offset = sys.argv[1:4] + [int(sys.argv[4])]
+objects, out, prefix = sys.argv[1:4]
+offsets = struct.unpack("<3I", open(sys.argv[4], "rb").read())
 
 
 def fail(text):
@@ -97,29 +104,42 @@ class Object:
         return self.sections[index][0], value + addend
 
     def patch(self, name):
-        """Adapts the code that looks into the kernel's task_struct."""
+        """Adapts the code that looks into the kernel's task_struct. Returns the number of changes."""
+        changes = 0
         for section, s in self.sections:
             if s[1] != 1 or not s[2] & 4:
                 continue
-            for at in range(s[4], s[4] + s[5] - 4, 4):
-                word, after = struct.unpack_from("<II", self.data, at)
+            for start in range(s[4], s[4] + s[5], 4):
+                word, = struct.unpack_from("<I", self.data, start)
                 if word & ~31 != 0xD5384100:  # mrs xN, sp_el0
                     continue
                 n = word & 31
-                where = f"{name} {section}+{at - s[4]:#x}"
-                if after & 0xFFC003E0 == 0xB9400000 | n << 5:  # ldr wM, [xN, #offset]
-                    if (after >> 10 & 0xFFF) * 4 != OLD_PID_OFFSET:
-                        fail(f"unknown use of the current task at {where}")
-                    struct.pack_into("<I", self.data, at + 4,
-                                     after & ~(0xFFF << 10) | pid_offset // 4 << 10)
-                elif after & 0xFFC003E0 == 0xF9400000 | n << 5:  # ldr xM, [xN, #offset]
-                    if (after >> 10 & 0xFFF) * 8 != 8:
-                        fail(f"unknown use of the current task at {where}")
-                    # The limit of user addresses: all of them. The renamed
-                    # copy_to_user checks the address again.
-                    struct.pack_into("<I", self.data, at + 4,
-                                     0x92FFFFE0 | after & 31)  # movn xM, #0xffff, lsl #48
-                # Otherwise it only passes the pointer on.
+                # The compiler may put other instructions before the load. Follow the
+                # register until it changes, the code branches or a call is made.
+                # Otherwise the code only passes the pointer on.
+                for at in range(start + 4, min(start + 4 * 16, s[4] + s[5]), 4):
+                    word, = struct.unpack_from("<I", self.data, at)
+                    if word & 0x3B000000 == 0x39000000 and word >> 5 & 31 == n:
+                        new = self.load(word, f"{name} {section}+{at - s[4]:#x}")
+                        struct.pack_into("<I", self.data, at, new)
+                        changes += 1
+                    if word & 0x1C000000 == 0x14000000 or word & 31 == n or \
+                            word & 0x3A000000 == 0x28000000 and word >> 10 & 31 == n:
+                        break  # branch, or xN is the (second) register of the instruction
+        return changes
+
+    @staticmethod
+    def load(word, where):
+        """The instruction for this kernel in place of a load from the task in 4.19."""
+        size, offset = word >> 30, word >> 10 & 0xFFF
+        if word >> 22 & 0xFF == 0xE5 and size == 2 and offset * 4 in OLD_OFFSETS:  # ldr wM
+            new = offsets[OLD_OFFSETS.index(offset * 4)]
+            return word & ~(0xFFF << 10) | new // 4 << 10
+        if word >> 22 & 0xFF == 0xE5 and size == 3 and offset * 8 == 8:  # ldr xM
+            # The limit of user addresses: all of them. The renamed copy_to_user
+            # checks the address again.
+            return 0x92FFFFE0 | word & 31  # movn xM, #0xffff, lsl #48
+        fail(f"unknown use of the current task at {where}")
 
 
 def glue(name, exports, params):
@@ -173,7 +193,7 @@ for path in DRIVERS:
     exports = sorted(s[0][10:] for s in obj.symbols if s[0].startswith("__ksymtab_"))
     params = obj.section("__param")
     params = params[5] // 40 if params else 0
-    obj.patch(name)
+    changes = obj.patch(name)
     temporary = f"{out}/{name}.tmp"
     open(temporary, "wb").write(obj.data)
 
@@ -194,6 +214,7 @@ for path in DRIVERS:
     with open(f"{out}/{name}_glue.c", "w") as f:
         f.write(glue(name, exports, params))
     kbuild += [f"obj-m += {name}.o", f"{name}-y := {name}_glue.o {name}_vendor.o"]
-    print(f"{name}: init {section}+{offset:#x}, {len(exports)} exports, {params} parameters")
+    print(f"{name}: init {section}+{offset:#x}, {len(exports)} exports, {params} parameters, "
+          f"{changes} changes")
 with open(f"{out}/Kbuild", "w") as f:
     f.write("\n".join(kbuild) + "\n")

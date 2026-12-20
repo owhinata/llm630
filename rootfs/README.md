@@ -28,7 +28,8 @@ which may not be redistributed.
   `mkfs.ext4 -L home /dev/sdX1` on a computer.
 - **Camera, NPU and encoders** work without root for users in the group `axera`, like `debian`. Through
   `/dev/mem` and Axera's drivers they can map only what the SDK needs, not the kernel's memory.
-- **Axera's drivers** are loaded at boot (`files/etc/modules-load.d/axera.conf`). The libraries are in
+- **Axera's drivers** are loaded at boot, except [those not used yet](../kernel/6.18/README.md#axeras-drivers)
+  (`files/etc/modules-load.d/axera.conf`). The libraries are in
   `/opt/axera/lib`.
 - **Watchdog:** systemd uses it, so the kernel's reset after five minutes does not happen.
 
