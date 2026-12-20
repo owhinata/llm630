@@ -1,0 +1,3 @@
+# For train_heads.sh and fetch_heads.py. Install PyTorch with torchvision for your GPU first.
+ultralytics==8.4.239
+pillow

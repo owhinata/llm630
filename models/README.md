@@ -18,6 +18,27 @@ A conversion takes about a minute. It has two steps, each in its own container w
 [webrtc_detect](../apps/webrtc_detect/README.md) and [camera_detect](../apps/camera_detect/README.md) use the result.
 Next to it is a file `.axmodel.names` with the names of the classes, which both read.
 
+## Train a head detector
+
+The official models do not know heads. [`train/`](train/) trains one for the cartoon faces of
+[webrtc_detect](../apps/webrtc_detect/README.md#faces-over-heads), on a computer with a GPU: 49,308 pictures from
+Open Images V7 with the class "Human head". Copy the directory there and install PyTorch for the GPU, then:
+
+```bash
+pip install -r requirements.txt
+python fetch_heads.py heads                          # once, about 18 GB
+./train_heads.sh heads out yolo26s.pt 640            # out/yolo26s-head.pt, out/heads.zip
+```
+
+It can be interrupted; the same command continues. Copy both files to `models/dl/` on this computer and convert:
+
+```bash
+IMAGES=models/dl/heads.zip models/build.sh yolo models/dl/yolo26s-head.pt 640
+```
+
+On a Ryzen AI Max+ 395 (ROCm), one of the 30 epochs takes about 18 minutes with YOLO26s at 640x640. For YOLO26n at
+480x480, 60 epochs were no better than 30 (mAP50-95 46.9 and 46.8 on the validation pictures).
+
 ## Results
 
 ### YOLO26
