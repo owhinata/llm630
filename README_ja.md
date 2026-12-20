@@ -47,7 +47,6 @@ Linux 6.7 以降の x86-64 の PC と、Docker、Git、curl、patch、Python 3 �
 ```bash
 kernel/6.18/build.sh   # カーネル、ドライバー、SDK のライブラリ
 rootfs/build.sh        # ドライバーと GStreamer の要素を含む Debian
-apps/build.sh          # アプリ
 ```
 
 結果は `build/` にできます。
@@ -74,17 +73,25 @@ apps/build.sh          # アプリ
 
 `./install.sh restore backups/日時` で、バックアップのカーネルに戻せます。再起動すると、`/debian13` が残る以外は元の状態に戻ります。
 
-## アプリの実行
+## アプリのビルドと実行
 
 Debian が動いているボードを USB でつなぎ、次を実行します。
 
 ```bash
-adb shell mkdir -p /home/debian/work/camera_detect
-adb push build/camera_detect/board/. /home/debian/work/camera_detect/
-adb shell
+source apps/llm630-dev       # シェルごとに1回。bash と zsh で使える
+llm630 cmake -G Ninja -S apps/camera_detect -B build/camera_detect
+llm630 cmake --build build/camera_detect                  # ビルドだけ
+llm630 cmake --build build/camera_detect --target deploy  # 変わったファイルを /home/debian/work/camera_detect へ送る
+llm630 cmake --build build/camera_detect --target run     # deploy してから実行する。Ctrl-C で終わる
+llm630 ctest --test-dir build/camera_detect               # 全テスト。-LE board でボードを使わないものだけ
 ```
 
-必要なモデルと起動方法は、各アプリの README にあります。
+`llm630` は、コンパイラーとボード用のライブラリが入ったコンテナの中でコマンドを実行します。このリポジトリのどのディレクトリでも使えます。
+コンテナは PC のネットワークを共有し、PC の adb サーバーを通してボードに接続します。
+`~/.bashrc` に `source` の行をフルパスで書いておくと、いつでも使えます。
+
+最初の `cmake` では、次のオプションを指定できます。`-DRUN_COMMAND='./camera_detect --frames 100 @MODEL@'` は `run` で実行する
+コマンドを変えます。`-DMODEL=ファイル` は、純正のモデルの代わりに PC にあるモデルを使います。
 
 ## ライセンス
 

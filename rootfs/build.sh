@@ -35,8 +35,12 @@ cp -r "$DIR/files/." "$OUT/add/"
 cp -r "$MODULES/." "$OUT/add/usr/lib/modules/"
 rm -f "$OUT"/add/usr/lib/modules/*/build   # link to the source on this computer
 cp "$SDK"/*.so "$OUT/add/opt/axera/lib/"
-"$TOP/apps/build.sh" "$DIR/gst_axera"
-cp -r "$TOP/build/gst_axera/board/." "$OUT/add/"
+(
+    cd "$TOP"
+    apps/llm630-dev cmake -G Ninja -S rootfs/gst_axera -B build/gst_axera
+    apps/llm630-dev cmake --build build/gst_axera
+    apps/llm630-dev cmake --install build/gst_axera --prefix "$OUT/add"
+)
 cp "$SSH_KEY" "$OUT/add/etc/ssh/authorized_keys.d/debian"
 chmod -R u=rwX,go=rX "$OUT/add"
 tar -cf "$OUT/add.tar" --owner=0 --group=0 --numeric-owner -C "$OUT/add" .

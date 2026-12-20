@@ -13,29 +13,26 @@ skip. An older version with JPEG ran for 195 s. Without the view it takes about 
 | Detection | NPU; the CPU decodes the boxes | 3.1 ms |
 | H.264 for the browser, 1280x720, 4 Mbit/s | H.264 encoder | in parallel |
 
-## Build
+## Build and run
 
-Put Axera's SDK in `kernel/6.18/dl/` as the kernel's README says. Then:
+Needs Axera's SDK once: put it in `kernel/6.18/dl/` as the kernel's README says and run `kernel/6.18/build.sh sdk`.
+[Build and run an app](../../README.md#build-and-run-an-app) explains the commands.
 
 ```bash
-kernel/6.18/build.sh sdk    # once: headers and libraries of the SDK
-apps/build.sh apps/camera_detect
+source apps/llm630-dev
+llm630 cmake -G Ninja -S apps/camera_detect -B build/camera_detect
+llm630 cmake --build build/camera_detect --target run
 ```
 
-It runs in Docker with Debian 13's GCC 14. Copy the directory `build/camera_detect/board` to the board. It has the
-program; the SDK's libraries are in [our Debian](../../rootfs/README.md).
-
-## Run
-
-The model is in the stock root file system, `/opt/m5stack/data`; copy it from there.
+`run` copies the app to `/home/debian/work/camera_detect`, with the model of the stock system when there is none,
+and starts it. Open <http://127.0.0.1:8080/> on the computer while it runs; Ctrl-C ends it. On the board itself:
 
 ```bash
 ./camera_detect --port 8080 yolo11n.axmodel
 ```
 
-Only the board itself can open the page. To see it on a computer with USB, run
-`adb forward tcp:8080 tcp:8080` there and open <http://127.0.0.1:8080/>. Chrome and Firefox work;
-they show the video 0.1 to 0.2 s after it arrives. `--address 0.0.0.0` shows the camera's picture to
+Then only the board itself can open the page; `adb forward tcp:8080 tcp:8080` opens it to the computer.
+Chrome and Firefox work; they show the video 0.1 to 0.2 s after it arrives. `--address 0.0.0.0` shows the camera's picture to
 **everyone** in the network, without a password.
 
 Each line of the output has the frame's number and the objects, with `[left top right bottom]` in pixels
@@ -44,6 +41,7 @@ as JPEG. Run without arguments for all options.
 
 The model sees the picture at 320x180, so small or distant objects are missed. A
 [640x640 model](../../models/README.md) finds more of them, but is slightly too slow for 30 pictures per second.
+Configure with `-DMODEL=models/out/yolo11n-640-npu2.axmodel` to use it.
 
 In a dark room the automatic exposure takes longer pictures, and the rate falls: 11 to 25 per second
 were seen at night.
