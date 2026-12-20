@@ -273,7 +273,7 @@ void Viewer::Show(const uint8_t* data, size_t size, uint64_t time,
   for (const Detection& d : found) {
     snprintf(text, sizeof(text),
              "%s{\"name\":\"%s\",\"score\":%.2f,\"box\":[%.4f,%.4f,%.4f,%.4f]}",
-             &d == &found[0] ? "" : ",", LabelName(d.label), d.score, d.left,
+             &d == &found[0] ? "" : ",", d.name, d.score, d.left,
              d.top, d.right, d.bottom);
     about += text;
   }

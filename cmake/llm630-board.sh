@@ -19,6 +19,8 @@ deploy() {  # files of the app, directory on the board, model here, stock model 
     adb push --sync "$from/." "$dir/"   # only what has another time or size
     if [ -n "$model" ]; then
         adb push --sync "$model" "$dir/"
+        # What its classes are called, for camera_detect and webrtc_detect
+        [ ! -e "$model.names" ] || adb push --sync "$model.names" "$dir/"
     elif [ -n "$stock" ]; then
         # The stock system has models. Its partition is also the one of our Debian.
         adb shell "set -e; cd '$dir'; name='${stock##*/}'

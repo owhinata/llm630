@@ -2,10 +2,10 @@
 # build.sh — Make models for the NPU (.axmodel) with Axera's compiler, Pulsar2.
 #
 # Usage: models/build.sh fetch
-#        models/build.sh yolo11 [MODEL.pt] [SIZE] [NPU1|NPU2]
-#   fetch   Download the compiler (1.1 GB), YOLO11n and pictures; build the container that writes ONNX
-#   yolo11  Convert a YOLO11 detection model to models/out/MODEL-SIZE-NPU.axmodel
-#           (default: the official YOLO11n, 640, NPU2)
+#        models/build.sh yolo [MODEL.pt] [SIZE] [NPU1|NPU2]
+#   fetch   Download the compiler (1.1 GB), YOLO26n, YOLO11n and pictures; build the container that writes ONNX
+#   yolo    Convert a YOLO26 or YOLO11 detection model to models/out/MODEL-SIZE-NPU.axmodel
+#           (default: the official YOLO26n, 640, NPU2)
 # IMAGES=file.zip uses your own pictures for the quantization.
 set -euo pipefail
 
@@ -28,6 +28,8 @@ case "${1:-}" in
         mkdir -p "$DL"
         get ax_pulsar2_8.0_lite.tar.gz 7708f9f83a50c4df8c7e3e73a0cba8ee5bf026ac84fded080ac4bd6bb50db936 \
             "$HF/8.0/ax_pulsar2_8.0_lite.tar.gz"
+        get yolo26n.pt 9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef \
+            "$ASSETS/v8.4.0/yolo26n.pt"
         get yolo11n.pt 0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1 \
             "$ASSETS/v8.3.0/yolo11n.pt"
         get coco128.zip 61e5e3028863d8ffc3b81d6a514603954889f0edd5e4b44c4ce60b2da99aeb8e \
@@ -36,22 +38,23 @@ case "${1:-}" in
             docker load -i "$DL/ax_pulsar2_8.0_lite.tar.gz"
         docker build -q -t "$EXPORT" -f "$DIR/Dockerfile" "$DIR"
         ;;
-    yolo11)
-        weights="${2:-$DL/yolo11n.pt}" size="${3:-640}" npu="${4:-NPU2}"
+    yolo)
+        weights="${2:-$DL/yolo26n.pt}" size="${3:-640}" npu="${4:-NPU2}"
         name="$(basename "$weights" .pt)-$size-${npu,,}"
         work="$WORK/$name"
         rm -rf "$work" && mkdir -p "$work" "$OUT"
         cp "$weights" "$work/model.pt"
         docker run --rm --network none -u "$(id -u):$(id -g)" -v "$work:/data" \
-            -v "$DIR/export_yolo11.py:/export_yolo11.py:ro" \
+            -v "$DIR/export_yolo.py:/export_yolo.py:ro" \
             -v "$(realpath "${IMAGES:-$DL/coco128.zip}"):/images.zip:ro" "$EXPORT" \
-            python /export_yolo11.py model.pt "$size" /images.zip .
-        cp "$DIR/yolo11.json" "$work/config.json"
+            python /export_yolo.py model.pt "$size" /images.zip .
+        cp "$DIR/yolo.json" "$work/config.json"
         # Pulsar2 finds its licence, which is part of the image, only as root.
         docker run --rm --network none -v "$work:/data" -w /data "$PULSAR2" -c \
             "pulsar2 build --input model.onnx --config config.json --npu_mode $npu --output_dir output
              status=\$?; chown -R $(id -u):$(id -g) output; exit \$status"
         cp "$work/output/compiled.axmodel" "$OUT/$name.axmodel"
+        cp "$work/model.names" "$OUT/$name.axmodel.names"   # what the classes are called
         echo "$OUT/$name.axmodel"
         ;;
     *) sed -n '2,/^set/p' "$0" | grep '^#' >&2; exit 1 ;;

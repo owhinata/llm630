@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Writes a YOLO11 detection model as ONNX, and pictures for its quantization.
+"""Writes a YOLO11 or YOLO26 detection model as ONNX, and pictures for its quantization.
 
-usage: export_yolo11.py MODEL.pt SIZE IMAGES.zip OUT_DIR
+usage: export_yolo.py MODEL.pt SIZE IMAGES.zip OUT_DIR
 
-Makes OUT_DIR/model.onnx and OUT_DIR/calibration.tar. The model ends before the
-boxes are decoded, as camera_detect needs it: its outputs have 64 numbers for
-the box and one score for each class, per cell.
+Makes OUT_DIR/model.onnx, model.names and calibration.tar. The model ends before the
+boxes are decoded, as camera_detect needs it. Per cell, the outputs of YOLO11 have
+64 numbers for the box and one score for each class. Those of YOLO26 have the 4
+distances to the sides of the box, and in other outputs the scores: their ranges
+differ much, and each output gets 8 bits for its range.
 """
 import io
 import sys
@@ -22,12 +24,18 @@ from ultralytics import YOLO
 
 PICTURES = 64
 GRAY = 114
-OUTPUTS = ["stride8", "stride16", "stride32"]
+STRIDES = [8, 16, 32]
 
 
-def heads(self, x):
+def yolo11_heads(self, x):
     return [torch.cat((box(v), score(v)), 1).permute(0, 2, 3, 1)
             for box, score, v in zip(self.cv2, self.cv3, x)]
+
+
+def yolo26_heads(self, x):
+    return [layer(v).permute(0, 2, 3, 1)
+            for box, score, v in zip(self.one2one_cv2, self.one2one_cv3, x)
+            for layer in (box, score)]
 
 
 def letterbox(image, size):
@@ -49,14 +57,26 @@ def main():
     if size % 32:
         sys.exit("SIZE must be a multiple of 32")
 
-    model = YOLO(weights).model.float().eval().fuse()
+    model = YOLO(weights).model.float().eval()
     detect = model.model[-1]
-    if type(detect).__name__ != "Detect" or len(detect.cv2) != 3:
-        sys.exit(f"{weights} is not a YOLO11 detection model")
-    detect.forward = types.MethodType(heads, detect)
+    with open(f"{out}/model.names", "w") as names:
+        names.writelines(f"{model.names[i]}\n" for i in range(detect.nc))
+    if type(detect).__name__ != "Detect" or len(detect.cv2) != 3 \
+            or detect.reg_max not in (1, 16):
+        sys.exit(f"{weights} is not a YOLO11 or YOLO26 detection model")
+    yolo26 = detect.reg_max == 1
+    if yolo26:
+        # Of its two heads, fuse() keeps the one that gives one box per object.
+        detect.end2end = True
+        outputs = [f"{kind}{s}" for s in STRIDES for kind in ("box", "score")]
+    else:
+        outputs = [f"stride{s}" for s in STRIDES]
+    model = model.fuse()
+    detect.forward = types.MethodType(
+        yolo26_heads if yolo26 else yolo11_heads, detect)
     path = f"{out}/model.onnx"
     torch.onnx.export(model, torch.zeros(1, 3, size, size), path,
-                      input_names=["images"], output_names=OUTPUTS,
+                      input_names=["images"], output_names=outputs,
                       opset_version=17, dynamo=False)
     onnx.save(onnxslim.slim(onnx.load(path)), path)
 

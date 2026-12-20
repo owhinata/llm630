@@ -3,23 +3,39 @@
 Makes `.axmodel` files with Axera's compiler Pulsar2. Only Docker is needed.
 
 ```bash
-models/build.sh fetch     # once: compiler (1.1 GB), YOLO11n, pictures, container for the first step
-models/build.sh yolo11    # models/out/yolo11n-640-npu2.axmodel
-models/build.sh yolo11 my.pt 320    # your own training result, 320x320
+models/build.sh fetch     # once: compiler (1.1 GB), YOLO26n, YOLO11n, pictures, container for the first step
+models/build.sh yolo models/dl/yolo26n.pt 480    # models/out/yolo26n-480-npu2.axmodel
+models/build.sh yolo my.pt 320    # your own training result, YOLO26 or YOLO11, 320x320
 ```
 
 A conversion takes about a minute. It has two steps, each in its own container without network:
 
-1. `export_yolo11.py` writes the PyTorch model (`.pt`) as ONNX, without the part that decodes the boxes.
+1. `export_yolo.py` writes the PyTorch model (`.pt`) as ONNX, without the part that decodes the boxes.
    The container has PyTorch, Ultralytics and OpenCV.
 2. Pulsar2 turns the numbers into 8 bits and compiles the model for the NPU. To choose the ranges of the numbers
    it needs example pictures: 64 from COCO128, or your own with `IMAGES=pictures.zip`.
 
-Copy the result to the board and give it to [camera_detect](../apps/camera_detect/README.md).
+[webrtc_detect](../apps/webrtc_detect/README.md) and [camera_detect](../apps/camera_detect/README.md) use the result.
+Next to it is a file `.axmodel.names` with the names of the classes, which both read.
 
 ## Results
 
-**Tested 2026-12-20** with the official YOLO11n, on the board with the 6.18 kernel:
+### YOLO26n
+
+**Tested 2026-12-20** on the board with the 6.18 kernel, with the first 500 pictures of COCO val2017:
+
+| Model | Detection | mAP50-95 | Before the conversion |
+|---|---|---|---|
+| `yolo26n-320-npu2` | 3.1 ms | 29.9 | 32.0 |
+| `yolo26n-480-npu2` | 5.7 ms | 37.5 | 39.5 |
+| Our own head detector, 480 | 3.2 ms | 42.3 | 45.6 |
+
+Detection includes the decoding of the boxes on the CPU. The head detector has one class and its own 500 pictures;
+`IMAGES` had pictures of heads. 640 also converts, but was not measured.
+
+### YOLO11n
+
+**Tested 2026-12-20** with the official model:
 
 | Model | NPU time | mAP50 | Before the conversion |
 |---|---|---|---|
@@ -34,8 +50,9 @@ with them, so use the numbers only to compare. In camera_detect, detection takes
 ## Notes
 
 - `NPU2` uses the whole NPU, as the programs here do. `NPU1` uses half of it and took 2.48 and 11.7 ms.
-- camera_detect accepts only YOLO11 detection models with the 80 classes of COCO.
+- The apps accept YOLO26 and YOLO11 detection models with any classes. Of the two heads of YOLO26, the conversion
+  takes the one that gives one box per object.
 - Other kinds of models need their own export and configuration. Pulsar2 itself accepts any ONNX model whose
   operators the NPU supports; use `--target_hardware AX620E` for the AX630C.
 - Pulsar2 must run as root in its container. Otherwise it does not find its licence (`H0007`).
-- YOLO11 and its weights have the AGPL-3.0 licence.
+- YOLO26, YOLO11 and their weights have the AGPL-3.0 licence.
