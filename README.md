@@ -47,7 +47,6 @@ are in containers or are downloaded.
 ```bash
 kernel/6.18/build.sh   # kernel, drivers and the SDK's libraries
 rootfs/build.sh        # Debian with the drivers and GStreamer elements
-apps/build.sh          # the apps
 ```
 
 The results are in `build/`.
@@ -75,17 +74,38 @@ After the installation, set up [Wi-Fi and the microSD card](rootfs/README.md).
 `./install.sh restore backups/DATE` writes the kernel of a backup back. After a restart, the board is as before,
 apart from the directory `/debian13`.
 
-## Run an app
+## Build and run an app
 
 With the board on USB and Debian running:
 
 ```bash
-adb shell mkdir -p /home/debian/work/camera_detect
-adb push build/camera_detect/board/. /home/debian/work/camera_detect/
-adb shell
+source apps/llm630.sh                                      # once per shell, bash or zsh
+llm630 cmake -G Ninja -S apps/camera_detect -B build/camera_detect
+llm630 cmake --build build/camera_detect                  # build only
+llm630 cmake --build build/camera_detect --target deploy  # copy what changed to /home/debian/work/camera_detect
+llm630 cmake --build build/camera_detect --target run     # deploy and run; Ctrl-C ends it
+llm630 ctest --test-dir build/camera_detect               # all tests; -LE board: only those without the board
 ```
 
-Each app's README says which model it needs and how to start it.
+`llm630` runs any command in the container that has the compiler and the board's libraries, in every directory of
+this repository. The container shares the computer's network, to reach the board through the computer's adb server.
+Put the `source` line with the full path in `~/.bashrc` to always have it.
+
+Options for the first `cmake`: `-DRUN_COMMAND='./camera_detect --frames 100 @MODEL@'` changes what `run` runs, and
+`-DMODEL=FILE` uses a model of the computer instead of the stock one.
+
+### OpenCV and GStreamer in an app
+
+```cmake
+find_package(OpenCV REQUIRED COMPONENTS core imgproc)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(GST REQUIRED IMPORTED_TARGET gstreamer-1.0 gstreamer-app-1.0 gstreamer-video-1.0)
+target_link_libraries(myapp PRIVATE ${OpenCV_LIBS} PkgConfig::GST)
+```
+
+Of OpenCV, only `core` and `imgproc` are installed. Another module, such as `imgcodecs`, needs two packages:
+`libopencv-imgcodecs-dev:arm64` in `rootfs/Dockerfile` to build, and `libopencv-imgcodecs410` in `rootfs/packages`
+for the board; on an installed board, use `sudo apt install`.
 
 ## License
 

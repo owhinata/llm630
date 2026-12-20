@@ -13,24 +13,22 @@ whole vocabulary are identical to Axera's engine on the stock kernel.
 
 Loading the model takes 12 s. M5Stack's own LLM service was not measured.
 
-## Build
+## Build and run
 
-Put Axera's SDK in `kernel/6.18/dl/` as the kernel's README says. Then:
+Needs Axera's SDK once: put it in `kernel/6.18/dl/` as the kernel's README says and run `kernel/6.18/build.sh sdk`.
+[Build and run an app](../../README.md#build-and-run-an-app) explains the commands.
 
 ```bash
-kernel/6.18/build.sh sdk    # once: headers and libraries of the SDK
-apps/build.sh apps/npu_llm
+source apps/llm630.sh
+llm630 cmake -G Ninja -S apps/npu_llm -B build/npu_llm
+llm630 cmake --build build/npu_llm --target run
 ```
 
-It runs in Docker with Debian 13's GCC 14. Copy the directory `build/npu_llm/board` to the board. It has the
-program and `encode.py`; the SDK's libraries are in [our Debian](../../rootfs/README.md).
-
-## Run
-
-The model is in the stock root file system, `/opt/m5stack/data`; copy it from there.
+`run` copies the app to `/home/debian/work/npu_llm`, with the model of the stock system (780 MB) when there is none,
+and asks for the capital of Japan. For other questions, on the board:
 
 ```bash
-M=~/qwen2.5-0.5B-prefill-20e
+M=qwen2.5-0.5B-prefill-20e
 python3 encode.py $M/qwen.tiktoken "What is the capital of Japan?" | ./npu_llm $M
 ```
 
