@@ -50,8 +50,9 @@ in the same partition: if that is damaged, neither starts.
 
 ## Installation
 
-**To install it,** unpack `rootfs.tar` as root to `/debian13` of the stock root file system. The 6.18 kernel
-then starts it; the stock kernel still starts the stock system.
+[`install.sh`](../install.sh) at the top of the repository installs kernel and Debian over USB; see
+[Install](../README.md#install). It unpacks `rootfs.tar` to `/debian13` of the stock root file system. The 6.18
+kernel then starts it; the stock kernel still starts the stock system. The Debian before is in `/debian13.old`.
 
 **Tested 2026-12-20** with a new `rootfs.tar`: started directly by the kernel, with `/home` on the card.
 Wi-Fi, SSH, adb, the serial console, Python, [4K H.264 with GStreamer](gst_axera/README.md),
