@@ -93,6 +93,19 @@ llm630 ctest --test-dir build/camera_detect               # 全テスト。-LE b
 最初の `cmake` では、次のオプションを指定できます。`-DRUN_COMMAND='./camera_detect --frames 100 @MODEL@'` は `run` で実行する
 コマンドを変えます。`-DMODEL=ファイル` は、純正のモデルの代わりに PC にあるモデルを使います。
 
+### アプリで OpenCV と GStreamer を使う
+
+```cmake
+find_package(OpenCV REQUIRED COMPONENTS core imgproc)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(GST REQUIRED IMPORTED_TARGET gstreamer-1.0 gstreamer-app-1.0 gstreamer-video-1.0)
+target_link_libraries(myapp PRIVATE ${OpenCV_LIBS} PkgConfig::GST)
+```
+
+OpenCV は `core` と `imgproc` だけが入っています。`imgcodecs` などを使うには、パッケージを2か所に追加します。
+ビルド用は `rootfs/Dockerfile` に `libopencv-imgcodecs-dev:arm64`、ボード用は `rootfs/packages` に `libopencv-imgcodecs410` です。
+インストール済みのボードには `sudo apt install` で入れられます。
+
 ## ライセンス
 
 このリポジトリのファイルは [MIT ライセンス](LICENSE)です。ただし、カーネル用のコードなど、別の表示があるものはそれに従います

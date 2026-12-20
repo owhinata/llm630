@@ -94,6 +94,19 @@ Put the `source` line with the full path in `~/.bashrc` to always have it.
 Options for the first `cmake`: `-DRUN_COMMAND='./camera_detect --frames 100 @MODEL@'` changes what `run` runs, and
 `-DMODEL=FILE` uses a model of the computer instead of the stock one.
 
+### OpenCV and GStreamer in an app
+
+```cmake
+find_package(OpenCV REQUIRED COMPONENTS core imgproc)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(GST REQUIRED IMPORTED_TARGET gstreamer-1.0 gstreamer-app-1.0 gstreamer-video-1.0)
+target_link_libraries(myapp PRIVATE ${OpenCV_LIBS} PkgConfig::GST)
+```
+
+Of OpenCV, only `core` and `imgproc` are installed. Another module, such as `imgcodecs`, needs two packages:
+`libopencv-imgcodecs-dev:arm64` in `rootfs/Dockerfile` to build, and `libopencv-imgcodecs410` in `rootfs/packages`
+for the board; on an installed board, use `sudo apt install`.
+
 ## License
 
 Our files are under the [MIT license](LICENSE), except those marked otherwise: the code for the kernel is
