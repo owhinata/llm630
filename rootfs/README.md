@@ -16,12 +16,16 @@ which may not be redistributed.
 | `packages` | Debian packages; recommended packages are not added |
 | `files/` | Files copied into the root file system |
 
-- **Login:** root, only with the SSH key `~/.ssh/id_ed25519.pub` (`SSH_KEY=FILE` for another). There is no
-  password. adb over USB and the serial console give a root shell without asking.
+- **Login:** the user `debian`; root cannot log in. SSH takes only the key `~/.ssh/id_ed25519.pub`
+  (`SSH_KEY=FILE` for another when building). There is no password: adb over USB (device `llm630`, the host
+  name) and the serial console give a shell without asking, and `sudo` does not ask either. So whoever has
+  the board in hand can become root.
 - **Wi-Fi:** not set up; use `nmcli device wifi connect NAME --ask`.
 - **`/home`** is the microSD card: an ext4 file system with the label `home`. Without it the board starts
-  with an empty `/home` on the eMMC. To prepare a card, **which deletes everything on it**:
+  with the `/home` on the eMMC. To prepare a card, **which deletes everything on it**:
   `mkfs.ext4 -L home /dev/sdX1` on a computer.
+- **Camera, NPU and encoders** work without root for users in the group `axera`, like `debian`. Through
+  `/dev/mem` and Axera's drivers they can map only what the SDK needs, not the kernel's memory.
 - **Axera's drivers** are loaded at boot (`files/etc/modules-load.d/axera.conf`). The libraries are in
   `/opt/axera/lib`.
 - **Watchdog:** systemd uses it, so the kernel's reset after five minutes does not happen.
@@ -38,7 +42,7 @@ The board has two slots, each with a kernel and a device tree. On ours, A has 6.
 
 `boot-good.service` marks a start as good, at the end of Debian's start. So the stock system comes up by itself
 if Debian does not start; a kernel panic took 26 seconds to get there and a frozen kernel 44. After the stock
-system the next reboot starts Debian again. `boot-slot B` and a reboot start the stock system. Both systems are
+system the next reboot starts Debian again. `sudo boot-slot B` and a reboot start the stock system. Both systems are
 in the same partition: if that is damaged, neither starts.
 
 ## Installation

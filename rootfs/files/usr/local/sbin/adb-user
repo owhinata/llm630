@@ -1,0 +1,7 @@
+#!/bin/sh
+# Changes what adbd-usb-gadget has set up: "adb devices" shows the host name, and adbd can run
+# as the given user.
+set -e
+hostname > /sys/kernel/config/usb_gadget/g1/strings/0x409/serialnumber
+umount /dev/usb-ffs/adb
+mount -t functionfs -o "uid=$(id -u "$1"),gid=$(id -g "$1")" adb /dev/usb-ffs/adb

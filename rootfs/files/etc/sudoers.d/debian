@@ -1,0 +1,2 @@
+# The user has no password to ask for.
+debian ALL=(ALL:ALL) NOPASSWD: ALL

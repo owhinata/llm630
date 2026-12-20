@@ -3,7 +3,7 @@
 #
 # Usage: [SSH_KEY=FILE] rootfs/build.sh     # result: build/rootfs/rootfs.tar
 #   Needs the results of kernel/6.18/build.sh: Axera's modules and the SDK's libraries.
-#   SSH_KEY is the public key that may log in as root (default ~/.ssh/id_ed25519.pub).
+#   SSH_KEY is the public key that may log in as debian (default ~/.ssh/id_ed25519.pub).
 set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -25,13 +25,13 @@ done
 grep -qE '^(ssh|ecdsa|sk)-' "$SSH_KEY" || { echo "not a public key: $SSH_KEY" >&2; exit 1; }
 
 # Everything that does not come from Debian
-rm -rf "$OUT/add" && mkdir -p "$OUT/add"/{usr/lib/modules,opt/axera/lib,root/.ssh}
+rm -rf "$OUT/add" && mkdir -p "$OUT/add"/{usr/lib/modules,opt/axera/lib,etc/ssh/authorized_keys.d}
 cp -r "$DIR/files/." "$OUT/add/"
 cp -r "$MODULES/." "$OUT/add/usr/lib/modules/"
 rm -f "$OUT"/add/usr/lib/modules/*/build   # link to the source on this computer
 cp "$SDK"/*.so "$OUT/add/opt/axera/lib/"
-cp "$SSH_KEY" "$OUT/add/root/.ssh/authorized_keys"
-chmod -R u=rwX,go=rX "$OUT/add" && chmod -R go= "$OUT/add/root"
+cp "$SSH_KEY" "$OUT/add/etc/ssh/authorized_keys.d/debian"
+chmod -R u=rwX,go=rX "$OUT/add"
 tar -cf "$OUT/add.tar" --owner=0 --group=0 --numeric-owner -C "$OUT/add" .
 
 docker build -q -t "$IMG" "$DIR"

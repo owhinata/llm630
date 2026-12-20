@@ -1,0 +1,3 @@
+# Programs of users in the group axera can use the camera, the NPU and the encoders.
+# i2c-0 has the camera's sensor. For "mem", see kernel/6.18/axera_osal/osal_dev.c.
+KERNEL=="ax_*|ivps_*|npu|mem|i2c-0", GROUP="axera", MODE="0660"
