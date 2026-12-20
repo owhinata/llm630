@@ -18,6 +18,15 @@ ordinary memory, and pictures from them are copied for the encoder.
 **Tested 2026-12-20:** 600 pictures in 4K without a copy or a skip. In an earlier run, the process took 18 %
 of one CPU. The room was dark, so the camera sent fewer than 30 per second.
 
+## Stripes from lamps
+
+Lamps that blink make stripes in the picture. The camera avoids them with an exposure that is a multiple of 10 ms, for
+mains with 50 Hz. Where they have 60 Hz, use `axcamerasrc mains-frequency=60`. In light so bright that 10 ms give a
+picture 2.5 times too bright, the exposure gets shorter and stripes can appear.
+
+Measured 2026-12-20 with a light that blinked 298 times per second: the stripes had 1.9 % of the brightness at 8.4 ms
+before, and 0.05 to 0.2 % now.
+
 ## In an app
 
 Elements can draw into the picture between camera and encoder. With OpenCV, ten boxes with text took 6 to 9 ms

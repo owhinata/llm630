@@ -20,8 +20,10 @@ class Camera {
   static AX_POOL_FLOORPLAN_T Pools();
 
   // `tuning` is a file with ISP settings; without it those in the sensor's
-  // library are used.
-  explicit Camera(const std::string& tuning);
+  // library are used. `mains_hz` (50 or 60; 0: ignore) is the frequency of the
+  // mains: its lamps make stripes in the picture unless the exposure takes one
+  // or more of their periods.
+  explicit Camera(const std::string& tuning, int mains_hz = 50);
   ~Camera();
   Camera(const Camera&) = delete;
   Camera& operator=(const Camera&) = delete;
@@ -34,7 +36,12 @@ class Camera {
  private:
   void Open(const std::string& tuning);
   void Close();
+  AX_S32 SetAntiFlicker(bool always);
+  void CheckExposure();
 
+  const int mains_hz_;
+  bool always_ = true;  // avoid stripes even if the picture gets too bright
+  int pictures_ = 0;
   void* library_ = nullptr;
   AX_SENSOR_REGISTER_FUNC_T* sensor_ = nullptr;
   std::vector<std::function<void()>> undo_;

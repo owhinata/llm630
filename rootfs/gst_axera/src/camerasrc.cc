@@ -24,14 +24,15 @@ constexpr GstClockTime kLatency = 66 * GST_MSECOND;
 
 // The SDK must stay until the camera is closed.
 struct OpenCamera {
-  explicit OpenCamera(const std::string& tuning)
-      : sdk(ax::GetSdk()), camera(tuning) {}
+  OpenCamera(const std::string& tuning, int mains_hz)
+      : sdk(ax::GetSdk()), camera(tuning, mains_hz) {}
   const std::shared_ptr<Sdk> sdk;
   Camera camera;
 };
 
 struct State {
   std::string tuning;
+  int mains_hz = 50;
   // Each buffer holds it, too, so the camera stays open until the last one has
   // given its picture back.
   std::shared_ptr<OpenCamera> open;
@@ -55,7 +56,7 @@ G_DEFINE_TYPE_WITH_CODE(AxCameraSrc, ax_camera_src, GST_TYPE_PUSH_SRC,
 
 namespace {
 
-enum { kPropTuning = 1 };
+enum { kPropTuning = 1, kPropMains };
 
 GstStaticPadTemplate source_template = GST_STATIC_PAD_TEMPLATE(
     "src", GST_PAD_SRC, GST_PAD_ALWAYS,
@@ -71,7 +72,7 @@ gboolean Start(GstBaseSrc* base) {
   State& s = GetState(base);
   s.first = true;
   try {
-    s.open = std::make_shared<OpenCamera>(s.tuning);
+    s.open = std::make_shared<OpenCamera>(s.tuning, s.mains_hz);
   } catch (const std::exception& e) {
     GST_ELEMENT_ERROR(base, RESOURCE, OPEN_READ, ("Cannot start the camera"),
                       ("%s", e.what()));
@@ -152,6 +153,8 @@ void SetProperty(GObject* object, guint id, const GValue* value,
   if (id == kPropTuning) {
     const char* text = g_value_get_string(value);
     GetState(object).tuning = text ? text : "";
+  } else if (id == kPropMains) {
+    GetState(object).mains_hz = g_value_get_int(value);
   } else {
     G_OBJECT_WARN_INVALID_PROPERTY_ID(object, id, spec);
   }
@@ -160,6 +163,8 @@ void SetProperty(GObject* object, guint id, const GValue* value,
 void GetProperty(GObject* object, guint id, GValue* value, GParamSpec* spec) {
   if (id == kPropTuning) {
     g_value_set_string(value, GetState(object).tuning.c_str());
+  } else if (id == kPropMains) {
+    g_value_set_int(value, GetState(object).mains_hz);
   } else {
     G_OBJECT_WARN_INVALID_PROPERTY_ID(object, id, spec);
   }
@@ -182,6 +187,14 @@ static void ax_camera_src_class_init(AxCameraSrcClass* c) {
       g_param_spec_string(
           "tuning", "Tuning",
           "File with ISP settings; empty: those in the sensor's library", "",
+          static_cast<GParamFlags>(G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS |
+                                   GST_PARAM_MUTABLE_READY)));
+  g_object_class_install_property(
+      object, kPropMains,
+      g_param_spec_int(
+          "mains-frequency", "Mains frequency",
+          "50 or 60 Hz, to avoid the stripes that lamps cause; 0: ignore", 0,
+          60, 50,
           static_cast<GParamFlags>(G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS |
                                    GST_PARAM_MUTABLE_READY)));
   GstElementClass* element = GST_ELEMENT_CLASS(c);

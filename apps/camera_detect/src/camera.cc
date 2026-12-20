@@ -7,6 +7,7 @@
 #include <dlfcn.h>
 
 #include <cstdio>
+#include <memory>
 #include <stdexcept>
 
 #include "sdk.h"
@@ -18,6 +19,14 @@ constexpr AX_U8 kDev = 0;
 constexpr AX_U32 kReceiver = 0;
 constexpr AX_U8 kClock = 0;
 constexpr AX_S8 kI2cBus = 0;
+
+// Pictures between two looks at the exposure
+constexpr int kCheckEvery = 15;
+// Allow a short exposure when the picture is brighter than it should be by this
+// factor, and forbid it again when the exposure is longer than this, in
+// microseconds. With 10 ms, the factor stands for 4 ms.
+constexpr float kTooBright = 2.5f;
+constexpr AX_U32 kLongEnough = 6000;
 
 AX_POOL_CONFIG_T Pool(AX_IMG_FORMAT_E format, AX_COMPRESS_MODE_E mode,
                       AX_U32 level, AX_U32 count) {
@@ -44,7 +53,7 @@ AX_POOL_FLOORPLAN_T Camera::Pools() {
   return pools;
 }
 
-Camera::Camera(const std::string& tuning) {
+Camera::Camera(const std::string& tuning, int mains_hz) : mains_hz_(mains_hz) {
   try {
     Open(tuning);
   } catch (...) {
@@ -195,13 +204,48 @@ void Camera::Open(const std::string& tuning) {
   undo_.push_back([] { AX_ISP_Stop(kPipe); });
   CHECK_AX(AX_VIN_EnableDev(kDev));
   undo_.push_back([] { AX_VIN_DisableDev(kDev); });
+  if (mains_hz_) CHECK_AX(SetAntiFlicker(true));
   CHECK_AX(AX_ISP_StreamOn(kPipe));
   undo_.push_back([] { AX_ISP_StreamOff(kPipe); });
 }
 
 bool Camera::Get(AX_IMG_INFO_T* picture, int timeout_ms) {
-  return AX_VIN_GetYuvFrame(kPipe, AX_VIN_CHN_ID_MAIN, picture, timeout_ms) ==
-         0;
+  if (AX_VIN_GetYuvFrame(kPipe, AX_VIN_CHN_ID_MAIN, picture, timeout_ms))
+    return false;
+  if (mains_hz_ && ++pictures_ % kCheckEvery == 0) CheckExposure();
+  return true;
+}
+
+AX_S32 Camera::SetAntiFlicker(bool always) {
+  // Large, so not on the stack
+  const auto settings = std::make_unique<AX_ISP_IQ_AE_PARAM_T>();
+  AX_S32 result = AX_ISP_IQ_GetAeParam(kPipe, settings.get());
+  if (result) return result;
+  AX_ISP_IQ_AE_ANTIFLICKER_PARAMS_T& flicker =
+      settings->tAeAlgAuto.tAntiFlickerParam;
+  // Keep the exposure at a multiple of the period and fill the gap with gain.
+  // The default strategy does this only for the shortest exposure.
+  settings->tAeAlgAuto.nStrategyMode = 0;
+  flicker.nAntiFlickerMode = 1;  // with the period below
+  flicker.nFlickerPeriod = mains_hz_ == 60;
+  flicker.nOverExpMode = !always;
+  flicker.nUnderExpMode = 0;
+  result = AX_ISP_IQ_SetAeParam(kPipe, settings.get());
+  if (!result) always_ = always;
+  return result;
+}
+
+// The shortest exposure without stripes is 10 ms (8.3 ms with 60 Hz). In bright
+// light, stripes are better than a white picture.
+void Camera::CheckExposure() {
+  AX_ISP_IQ_AE_STATUS_T status = {};
+  if (AX_ISP_IQ_GetAeStatus(kPipe, &status)) return;
+  const float target = status.tExpStatus.nSetPoint;
+  const float brightness = status.tAlgStatus.nMeanLuma;
+  if (always_ && brightness > kTooBright * target)
+    SetAntiFlicker(false);
+  else if (!always_ && status.tExpStatus.nShutter > kLongEnough)
+    SetAntiFlicker(true);
 }
 
 void Camera::Release(const AX_IMG_INFO_T& picture) {

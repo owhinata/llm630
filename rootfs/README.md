@@ -22,7 +22,10 @@ which may not be redistributed.
   `ssh -i ~/.ssh/llm630 debian@ADDRESS`. There is no password: adb over USB (device `llm630`, the host
   name) and the serial console give a shell without asking, and `sudo` does not ask either. So whoever has
   the board in hand can become root.
-- **Wi-Fi:** not set up; use `nmcli device wifi connect NAME --ask`.
+- **Wi-Fi:** not set up; use `nmcli device wifi connect NAME --ask`. With a weak signal (below -70 dBm), the board
+  looks for a better access point every 30 seconds, and nothing gets through for 1.7 seconds. To prevent that, tie
+  the connection to one access point, with its BSSID from `nmcli device wifi list`:
+  `sudo nmcli connection modify NAME wifi.bssid BSSID`, then `sudo nmcli connection up NAME`.
 - **`/home`** is the microSD card: an ext4 file system with the label `home`. Without it the board starts
   with the `/home` on the eMMC. To prepare a card, **which deletes everything on it**:
   `mkfs.ext4 -L home /dev/sdX1` on a computer.
