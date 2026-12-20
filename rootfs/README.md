@@ -15,6 +15,7 @@ which may not be redistributed.
 |---|---|
 | `packages` | Debian packages; recommended packages are not added |
 | `files/` | Files copied into the root file system |
+| [`gst_axera/`](gst_axera/README.md) | GStreamer elements for the camera and the H.264 encoder |
 
 - **Login:** the user `debian`; root cannot log in. SSH takes only the key
   `~/.ssh/llm630`, which `build.sh` makes when it does not exist (`SSH_KEY=FILE.pub` for another):
