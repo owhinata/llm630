@@ -660,9 +660,10 @@ EXPORT_SYMBOL(AX_OSAL_DEV_reset_control_deassert);
 
 /*
  * Frequencies. A block whose node in the device tree is a cooling device (#cooling-cells)
- * gets devfreq, as on the stock kernel: its governor is the one the driver asks for
- * (userspace), and the thermal zone may lower its highest frequency. The NPU is one. The
- * others stay at the rate that their drivers set at the start.
+ * gets devfreq, as on the stock kernel, and the thermal zone may lower its highest frequency.
+ * The NPU is one. Its governor is "performance", not the "userspace" the driver asks for:
+ * that one keeps the last frequency and would not go up again after the chip has cooled.
+ * The other blocks stay at the rate that their drivers set at the start.
  */
 
 int AX_OSAL_DEV_pm_opp_of_add_table(struct platform_device *pdev)
@@ -784,14 +785,14 @@ int AX_OSAL_DEV_devm_devfreq_add_device(struct platform_device *pdev,
 	profile->get_dev_status = ax_devfreq_get_dev_status;
 	profile->get_cur_freq = ax_devfreq_get_cur_freq;
 	/* devfreq makes its table from the OPPs; the drivers' table is not needed. */
-	df = devm_devfreq_add_device(dev, profile, governor, data);
+	df = devm_devfreq_add_device(dev, profile, DEVFREQ_GOV_PERFORMANCE, NULL);
 	if (IS_ERR(df)) {
 		/* As before: the block keeps its rate. */
 		dev_warn(dev, "no frequency scaling: devfreq failed (%ld)\n", PTR_ERR(df));
 		return 0;
 	}
-	dev_info(dev, "frequency scaling (%s) at %lu Hz, cooling device\n", governor,
-		 ax->initial_freq);
+	dev_info(dev, "frequency scaling (performance, not %s) from %lu Hz, cooling device\n",
+		 governor, ax->initial_freq);
 	return 0;
 }
 EXPORT_SYMBOL(AX_OSAL_DEV_devm_devfreq_add_device);
