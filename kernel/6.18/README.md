@@ -66,7 +66,7 @@ objects of the drivers from it. They may not be redistributed, and neither may t
 - As on the stock kernel, Linux has 1.5 GiB of memory and the drivers have the other 2.5 GiB.
 - `/proc/ax_proc/logctl` sets how much the drivers (`klog`) and Axera's libraries (`ulog`) write, as on the
   stock kernel: `cat` shows it, `echo klog all 3 > /proc/ax_proc/logctl` leaves only errors of the drivers,
-  `echo ulog console > /proc/ax_proc/logctl` shows the libraries' messages, which go nowhere by default. The first
+  `echo ulog console > /proc/ax_proc/logctl` shows the libraries' messages in the terminal instead of the journal (`journalctl _COMM=PROGRAM`). The first
   program after a start reads [`/etc/ax_syslog.conf`](../../rootfs/files/etc/ax_syslog.conf). Until then,
   `ax_osal`'s parameter `log_level` (3 to 7) applies.
 - The modules cannot be unloaded.
