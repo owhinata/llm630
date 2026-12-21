@@ -64,7 +64,11 @@ objects of the drivers from it. They may not be redistributed, and neither may t
 - Programs need the libraries of the same SDK. Those on the board (`/opt/lib`) are older and must
   not be mixed with them.
 - As on the stock kernel, Linux has 1.5 GiB of memory and the drivers have the other 2.5 GiB.
-- `ax_osal`'s parameter `log_level` (3 to 7) sets how much the drivers write to the log.
+- `/proc/ax_proc/logctl` sets how much the drivers (`klog`) and Axera's libraries (`ulog`) write, as on the
+  stock kernel: `cat` shows it, `echo klog all 3 > /proc/ax_proc/logctl` leaves only errors of the drivers,
+  `echo ulog console > /proc/ax_proc/logctl` shows the libraries' messages, which go nowhere by default. The first
+  program after a start reads [`/etc/ax_syslog.conf`](../../rootfs/files/etc/ax_syslog.conf). Until then,
+  `ax_osal`'s parameter `log_level` (3 to 7) applies.
 - The modules cannot be unloaded.
 - Use modules and kernel of the same build. The kernel does not notice a difference.
 

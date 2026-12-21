@@ -21,10 +21,6 @@
 
 #include "ax_osal.h"
 
-static int log_level = 4;
-module_param(log_level, int, 0644);
-MODULE_PARM_DESC(log_level, "Most detailed level of the vendor drivers' messages (3: errors, 7: all)");
-
 void *AX_OSAL_LIB_memcpy(void *to, const void *from, int n)
 {
 	return memcpy(to, from, n);
@@ -184,7 +180,7 @@ int ax_compat_ax_printk(int id, const char *tag, int level, const char *fmt, ...
 	struct va_format v = { .fmt = fmt };
 	va_list args;
 
-	if (level > READ_ONCE(log_level))
+	if (!ax_logctl_wanted(id, level))
 		return 0;
 	va_start(args, fmt);
 	v.va = &args;

@@ -1,3 +1,6 @@
 # Programs of users in the group axera can use the camera, the NPU and the encoders.
 # i2c-0 has the camera's sensor. For "mem", see kernel/6.18/axera_osal/osal_dev.c.
 KERNEL=="ax_*|ivps_*|npu|mem|i2c-0", GROUP="axera", MODE="0660"
+# /proc/ax_proc/logctl: how much Axera's drivers and libraries write to the log. ax_osal makes
+# it just before /dev/mem (kernel name ax_mem), and the libraries open it for writing.
+KERNEL=="ax_mem", SUBSYSTEM=="misc", ACTION=="add", RUN+="/bin/chgrp axera /proc/ax_proc/logctl", RUN+="/bin/chmod 0664 /proc/ax_proc/logctl"
