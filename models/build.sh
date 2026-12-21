@@ -7,6 +7,7 @@
 #   yolo    Convert a YOLO26 or YOLO11 detection model to models/out/MODEL-SIZE-NPU.axmodel
 #           (default: the official YOLO26n, 640, NPU2)
 # IMAGES=file.zip uses your own pictures for the quantization.
+# CALIBRATION=KL|MSE|Percentile chooses how Pulsar2 sets the 8-bit ranges (default MinMax).
 set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -48,7 +49,7 @@ case "${1:-}" in
             -v "$DIR/export_yolo.py:/export_yolo.py:ro" \
             -v "$(realpath "${IMAGES:-$DL/coco128.zip}"):/images.zip:ro" "$EXPORT" \
             python /export_yolo.py model.pt "$size" /images.zip .
-        cp "$DIR/yolo.json" "$work/config.json"
+        sed "s/\"MinMax\"/\"${CALIBRATION:-MinMax}\"/" "$DIR/yolo.json" > "$work/config.json"
         # Pulsar2 finds its licence, which is part of the image, only as root.
         docker run --rm --network none -v "$work:/data" -w /data "$PULSAR2" -c \
             "pulsar2 build --input model.onnx --config config.json --npu_mode $npu --output_dir output
