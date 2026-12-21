@@ -6,6 +6,7 @@
 #include <linux/clk.h>
 #include <linux/clk-provider.h>
 #include <linux/device.h>
+#include <linux/devfreq.h>
 #include <linux/hrtimer.h>
 #include <linux/i2c.h>
 #include <linux/idr.h>
@@ -657,7 +658,12 @@ int AX_OSAL_DEV_reset_control_deassert(void *rst)
 }
 EXPORT_SYMBOL(AX_OSAL_DEV_reset_control_deassert);
 
-/* Frequencies: the blocks stay at the rate that the drivers set at the start. */
+/*
+ * Frequencies. A block whose node in the device tree is a cooling device (#cooling-cells)
+ * gets devfreq, as on the stock kernel: its governor is the one the driver asks for
+ * (userspace), and the thermal zone may lower its highest frequency. The NPU is one. The
+ * others stay at the rate that their drivers set at the start.
+ */
 
 int AX_OSAL_DEV_pm_opp_of_add_table(struct platform_device *pdev)
 {
@@ -690,12 +696,102 @@ int AX_OSAL_DEV_pm_opp_of_disable(struct platform_device *pdev, unsigned long fr
 }
 EXPORT_SYMBOL(AX_OSAL_DEV_pm_opp_of_disable);
 
+/* The blocks with devfreq and the drivers' functions for them. A few, never removed. */
+#define AX_DEVFREQS 8
+
+static struct {
+	struct device *dev;
+	struct ax_devfreq_profile *ax;
+} ax_devfreqs[AX_DEVFREQS];
+static DEFINE_SPINLOCK(ax_devfreqs_lock);
+
+static struct ax_devfreq_profile *ax_devfreq_find(struct device *dev)
+{
+	struct ax_devfreq_profile *ax = NULL;
+	int i;
+
+	spin_lock(&ax_devfreqs_lock);
+	for (i = 0; i < AX_DEVFREQS; i++) {
+		if (ax_devfreqs[i].dev == dev) {
+			ax = ax_devfreqs[i].ax;
+			break;
+		}
+	}
+	spin_unlock(&ax_devfreqs_lock);
+	return ax;
+}
+
+static int ax_devfreq_target(struct device *dev, unsigned long *freq, u32 flags)
+{
+	struct ax_devfreq_profile *ax = ax_devfreq_find(dev);
+	struct dev_pm_opp *opp;
+	unsigned long volt;
+
+	opp = devfreq_recommended_opp(dev, freq, flags);
+	if (IS_ERR(opp))
+		return PTR_ERR(opp);
+	*freq = dev_pm_opp_get_freq(opp);
+	volt = dev_pm_opp_get_voltage(opp);
+	dev_pm_opp_put(opp);
+	return ax->target(dev, *freq, volt);
+}
+
+static int ax_devfreq_get_dev_status(struct device *dev, struct devfreq_dev_status *stat)
+{
+	return 0;	/* as the stock kernel: no load figures */
+}
+
+static int ax_devfreq_get_cur_freq(struct device *dev, unsigned long *freq)
+{
+	*freq = ax_devfreq_find(dev)->get_cur_freq(dev);
+	return 0;
+}
+
 int AX_OSAL_DEV_devm_devfreq_add_device(struct platform_device *pdev,
-					struct ax_devfreq_profile *profile,
+					struct ax_devfreq_profile *ax,
 					const char *governor, void *data)
 {
-	dev_info(&pdev->dev, "no frequency scaling (%s), start at %lu Hz\n", governor,
-		 profile->initial_freq);
+	struct device *dev = &pdev->dev;
+	struct devfreq_dev_profile *profile;
+	struct devfreq *df;
+	int i;
+
+	if (!of_property_present(dev->of_node, "#cooling-cells") || !ax->target ||
+	    !ax->get_cur_freq) {
+		dev_info(dev, "no frequency scaling (%s), start at %lu Hz\n", governor,
+			 ax->initial_freq);
+		return 0;
+	}
+	profile = devm_kzalloc(dev, sizeof(*profile), GFP_KERNEL);
+	if (!profile)
+		return -ENOMEM;
+	spin_lock(&ax_devfreqs_lock);
+	for (i = 0; i < AX_DEVFREQS && ax_devfreqs[i].dev; i++)
+		;
+	if (i < AX_DEVFREQS) {
+		ax_devfreqs[i].dev = dev;
+		ax_devfreqs[i].ax = ax;
+	}
+	spin_unlock(&ax_devfreqs_lock);
+	if (i == AX_DEVFREQS)
+		return -ENOSPC;
+
+	profile->initial_freq = ax->initial_freq;
+	profile->polling_ms = ax->polling_ms;
+	profile->timer = ax->timer;
+	profile->is_cooling_device = true;
+	profile->target = ax_devfreq_target;
+	profile->get_dev_status = ax_devfreq_get_dev_status;
+	profile->get_cur_freq = ax_devfreq_get_cur_freq;
+	/* devfreq makes its table from the OPPs; the drivers' table is not needed. */
+	df = devm_devfreq_add_device(dev, profile, governor, data);
+	if (IS_ERR(df)) {
+		/* As before: the block keeps its rate. */
+		dev_warn(dev, "no frequency scaling: devfreq failed (%ld)\n", PTR_ERR(df));
+		return 0;
+	}
+	dev_info(dev, "frequency scaling (%s) at %lu Hz, cooling device\n", governor,
+		 ax->initial_freq);
 	return 0;
 }
 EXPORT_SYMBOL(AX_OSAL_DEV_devm_devfreq_add_device);
