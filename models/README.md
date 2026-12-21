@@ -18,9 +18,33 @@ A conversion takes about a minute. It has two steps, each in its own container w
 [webrtc_detect](../apps/webrtc_detect/README.md) and [camera_detect](../apps/camera_detect/README.md) use the result.
 Next to it is a file `.axmodel.names` with the names of the classes, which both read.
 
+## Train a head detector
+
+The official models do not know heads. [`train/`](train/) trains one for the cartoon faces of
+[webrtc_detect](../apps/webrtc_detect/README.md#faces-over-heads), on a computer with a GPU: 49,308 pictures from
+Open Images V7 with the class "Human head". Copy the directory there and install PyTorch for the GPU, then:
+
+```bash
+pip install -r requirements.txt
+python fetch_heads.py heads                          # once, about 18 GB
+./train_heads.sh heads out yolo26s.pt 640            # out/yolo26s-head.pt, out/heads.zip
+```
+
+It can be interrupted; the same command continues. Copy both files to `models/dl/` on this computer and convert:
+
+```bash
+CALIBRATION=KL IMAGES=models/dl/heads.zip models/build.sh yolo models/dl/yolo26s-head.pt 640
+```
+
+`CALIBRATION=KL` loses less for heads (see [Ranges of the 8-bit numbers](#ranges-of-the-8-bit-numbers)).
+
+On a Ryzen AI Max+ 395 (ROCm), one of the 30 epochs takes about 18 minutes with YOLO26s at 640x640. For YOLO26n at
+480x480, 60 epochs were no better than 30 (mAP50-95 46.9 and 46.8 on the validation pictures). YOLO26s at 640x640
+reached 49.3 after 15 epochs and stayed there (9 hours for 30 epochs).
+
 ## Results
 
-### YOLO26n
+### YOLO26
 
 **Tested 2026-12-20** on the board with the 6.18 kernel, with the first 500 pictures of COCO val2017:
 
@@ -28,10 +52,45 @@ Next to it is a file `.axmodel.names` with the names of the classes, which both 
 |---|---|---|---|
 | `yolo26n-320-npu2` | 3.1 ms | 29.9 | 32.0 |
 | `yolo26n-480-npu2` | 5.7 ms | 37.5 | 39.5 |
-| Our own head detector, 480 | 3.2 ms | 42.3 | 45.6 |
+| `yolo26n-640-npu2` | 10.8 ms | 40.8 | 43.8 |
+| `yolo26s-480-npu2` | 11.0 ms | 45.0 | 47.0 |
+| `yolo26s-640-npu2` | 21.0 ms | 47.1 | 49.7 |
+| Our own head detector (YOLO26n), 480, `CALIBRATION=KL` | 3.2 ms | 43.8 | 45.6 |
+| Our own head detector (YOLO26s), 480, `CALIBRATION=KL` | 8.6 ms | 43.7 | 46.6 |
+| Our own head detector (YOLO26s), 640, `CALIBRATION=KL` | 16.4 ms | 44.6 | 48.2 |
 
-Detection includes the decoding of the boxes on the CPU. The head detector has one class and its own 500 pictures;
-`IMAGES` had pictures of heads. 640 also converts, but was not measured.
+Detection includes the decoding of the boxes on the CPU. The head detectors (tested 2026-12-21) have one class and
+their own 500 pictures from the test pictures of Open Images;
+`IMAGES` had pictures of heads. `yolo26s.pt` is in the
+[same place](https://github.com/ultralytics/assets/releases/tag/v8.4.0) as `yolo26n.pt`; `fetch` does not download it.
+
+With the camera at 1280x720 and the cartoon faces (webrtc_detect), detection took 20.6 ms with the YOLO26s head
+detector at 640, 11.5 ms at 480 and 5.3 ms with YOLO26n at 480; drawing 1 to 4 ms. All kept 29.3 pictures per
+second without skipping one.
+
+### Ranges of the 8-bit numbers
+
+**Tested 2026-12-21.** Pulsar2 chooses the range of every tensor from the example pictures. `CALIBRATION` chooses
+how: MinMax takes everything that occurs, Percentile leaves out the rarest values, MSE makes the error smallest and
+KL keeps the shape of the distribution. mAP50-95 on the board, with the same 500 pictures as above (COCO for the
+official models, heads for the head detectors):
+
+| Model | MinMax | KL |
+|---|---|---|
+| `yolo26n-480-npu2` | **37.5** | 34.6 |
+| `yolo26n-640-npu2` | **40.8** | 38.7 |
+| `yolo26s-480-npu2` | **45.0** | 42.1 |
+| `yolo26s-640-npu2` | **47.1** | 41.9 |
+| Head detector, YOLO26n, 480 | 42.3 | **43.8** |
+| Head detector, YOLO26s, 480 | 40.3 | **43.7** |
+| Head detector, YOLO26s, 640 | 41.8 | **44.6** |
+
+KL helps the head detectors and hurts the 80 classes of COCO, so the default stays MinMax. With the YOLO26s head
+detector, MSE gave 42.6 and Percentile 40.2. The speed is the same.
+
+Two other ways did not help it. Training with simulated 8-bit numbers (quantization-aware training, 2 epochs,
+1.5 hours) raised MinMax from 41.8 to 44.5, no better than KL alone, and KL after it gave 41.2. Pulsar2's
+`--quant.enable_adaround` runs on the CPU, one picture at a time; it would have taken about 90 hours.
 
 ### YOLO11n
 
