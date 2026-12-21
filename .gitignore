@@ -3,6 +3,7 @@
 /kernel/*/work/
 /backups/
 /.llmwiki/
+/.claude/
 /AGENTS.md
 /CLAUDE.md
 /models/dl/
