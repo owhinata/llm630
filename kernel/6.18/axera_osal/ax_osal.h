@@ -122,5 +122,9 @@ struct ax_devfreq_profile {
 };
 
 int ax_osal_dev_init(void);
+int ax_logctl_init(void);
+void ax_logctl_exit(void);
+unsigned long ax_logctl_pfn(void);
+bool ax_logctl_wanted(int id, int level);
 
 #endif

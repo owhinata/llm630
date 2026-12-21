@@ -216,7 +216,7 @@ EXPORT_SYMBOL(AX_OSAL_DEV_pgprot_writecombine);
 
 /*
  * The physical memory that users without CAP_SYS_RAWIO may map: what Axera's libraries need.
- * This is two pages of registers, the page of ax_os_mem and the CMM memory.
+ * This is two pages of registers, the pages of ax_os_mem and logctl and the CMM memory.
  */
 static struct ax_os_mem_header *ax_os_mem_page;
 
@@ -231,7 +231,7 @@ static bool ax_mem_allowed(unsigned long pfn, unsigned long size)
 		return pfn < cmm_end && PFN_UP(size) <= cmm_end - pfn;
 	return size <= PAGE_SIZE &&
 	       (pfn == PHYS_PFN(0x2250000) || pfn == PHYS_PFN(0x2340000) ||
-		pfn == PHYS_PFN(virt_to_phys(ax_os_mem_page)));
+		pfn == PHYS_PFN(virt_to_phys(ax_os_mem_page)) || pfn == ax_logctl_pfn());
 }
 
 int AX_OSAL_DEV_remap_pfn_range(struct ax_vm *vm, unsigned long addr, unsigned long pfn,
@@ -1064,6 +1064,10 @@ int ax_osal_dev_init(void)
 		ret = -ENOMEM;
 		goto no_proc;
 	}
+	/* Before /dev/mem: its udev rule gives logctl to the group axera. */
+	ret = ax_logctl_init();
+	if (ret)
+		goto no_logctl;
 	ret = class_register(&ax_class);
 	if (ret)
 		goto no_class;
@@ -1096,6 +1100,8 @@ no_cdev:
 no_region:
 	class_unregister(&ax_class);
 no_class:
+	ax_logctl_exit();
+no_logctl:
 	remove_proc_entry("ax_proc", NULL);
 no_proc:
 	free_page((unsigned long)ax_os_mem_page);
