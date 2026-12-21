@@ -7,6 +7,7 @@
 
 /dts-v1/;
 
+#include <dt-bindings/thermal/thermal.h>
 #include "ax620e.dtsi"
 
 / {
@@ -389,7 +390,8 @@
 			reset-names = "dma-arst", "dma-prst";
 		};
 
-		npu@3800000 {
+		/* libax_engine reads its clock from /sys/devices/platform/soc/3800000.ax_npu/. */
+		npu: ax_npu@3800000 {
 			compatible = "axera,npu";
 			reg = <0x0 0x03800000 0x0 0xb0000>,
 			      <0x0 0x03000000 0x0 0x280000>;
@@ -408,6 +410,7 @@
 			clock-names = "cpll_24", "epll_100", "cpll_156", "cpll_208",
 				      "cpll_416", "epll_500", "vpll0_594", "npll_800";
 			operating-points-v2 = <&npu_opp_table>;
+			#cooling-cells = <2>;
 		};
 
 		isp@2400000 {
@@ -518,6 +521,56 @@
 			resets = <&mm_reset 17 0x10 1>, <&mm_reset 16 0x10 1>;
 			reset-names = "ive_rst", "ive_prst";
 			operating-points-v2 = <&ive_opp_table>;
+		};
+	};
+};
+
+/*
+ * Under load the chip settles near 98 °C (15 minutes of YOLO26s with H.264, with a heat sink,
+ * 2026-12-21); its limit is 125 °C. The voltage stays, so a lower clock saves heat only when
+ * it sheds work: at CPU 800 MHz the temperature did not change, at 500 MHz it fell by 2 °C,
+ * at 208 MHz by 9 °C. From 105 °C (where Axera's example lowers the clocks) the CPU goes down
+ * to 500 MHz and the NPU to 416 MHz, one step at a time; from 112 °C the CPU goes to 208 MHz.
+ * At 120 °C the board turns itself off. Cooling states count down from the highest clock:
+ * CPU 1200, 800, 500, 208 MHz; NPU 800, 594, 500, 416, 24 MHz.
+ */
+/* Both cores share one clock, so cpufreq makes one cooling device, on cpu0. */
+&cpu0 {
+	#cooling-cells = <2>;
+};
+
+&{/thermal-zones/soc-thermal} {
+	polling-delay-passive = <250>;
+
+	trips {
+		soc_warm: warm {
+			temperature = <105000>;
+			hysteresis = <2000>;
+			type = "passive";
+		};
+
+		soc_hot: hot {
+			temperature = <112000>;
+			hysteresis = <2000>;
+			type = "passive";
+		};
+
+		soc_crit: critical {
+			temperature = <120000>;
+			hysteresis = <0>;
+			type = "critical";
+		};
+	};
+
+	cooling-maps {
+		map0 {
+			trip = <&soc_warm>;
+			cooling-device = <&cpu0 0 2>, <&npu 0 3>;
+		};
+
+		map1 {
+			trip = <&soc_hot>;
+			cooling-device = <&cpu0 3 3>, <&npu 3 3>;
 		};
 	};
 };
