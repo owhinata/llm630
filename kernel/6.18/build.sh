@@ -73,10 +73,24 @@ case "${1:-all}" in
         git -C "$DL/module_kit_linux.git" archive "$M5_TOOLS_COMMIT" axera/bin |
             tar -x -C "$TOOLS" --strip-components=2
         checkout "$LINUX_618_REPO" "$LINUX_618_COMMIT" "$SRC"
+        for t in "$LINUX_618_BASE:$LINUX_618_BASE_COMMIT" "$LINUX_STABLE_TAG:$LINUX_STABLE_COMMIT"; do
+            git -C "$SRC" cat-file -e "${t#*:}^{commit}" 2>/dev/null && continue
+            git -C "$SRC" fetch -q --depth 1 --update-shallow "$LINUX_STABLE_REPO" "refs/tags/${t%%:*}"
+            [ "$(git -C "$SRC" rev-parse FETCH_HEAD^{commit})" = "${t#*:}" ] ||
+                { echo "${t%%:*} is not ${t#*:}" >&2; exit 1; }
+            git -C "$SRC" update-ref "refs/tags/${t%%:*}" "${t#*:}"   # keeps it from git gc
+        done
         checkout "$ESP_HOSTED_REPO" "$ESP_HOSTED_COMMIT" "$ESP"
         ;;
     prepare)
-        git -C "$SRC" checkout -q -f "$LINUX_618_COMMIT"
+        # kernel.org's release, then onekvm's changes to its own base release.
+        git -C "$SRC" checkout -q -f "$LINUX_STABLE_COMMIT"
+        git -C "$SRC" clean -q -fd -e /.config
+        git -C "$SRC" diff --quiet "$LINUX_618_BASE_COMMIT" "$LINUX_618_COMMIT" -- Makefile ||
+            { echo "onekvm's tree is not $LINUX_618_BASE" >&2; exit 1; }
+        echo "$LINUX_STABLE_TAG with onekvm's changes to $LINUX_618_BASE"
+        git -C "$SRC" diff --binary "$LINUX_618_BASE_COMMIT" "$LINUX_618_COMMIT" |
+            git -C "$SRC" apply --3way --whitespace=nowarn
         wl="$SRC/drivers/net/wireless" esp="$SRC/drivers/net/wireless/esp_hosted_ng"
         rm -rf "$esp" && mkdir -p "$esp"
         git -C "$ESP" archive "$ESP_HOSTED_COMMIT:esp_hosted_ng/host" | tar -x -C "$esp"

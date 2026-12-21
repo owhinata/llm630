@@ -17,7 +17,7 @@ here. Their drivers for the camera, the ISP, the NPU and the video and JPEG enco
 
 | File | Contents |
 |---|---|
-| `versions.env` | Pinned sources: [onekvm/linux-6.18-ax620e](https://github.com/onekvm/linux-6.18-ax620e) (6.18.57 for the AX630C NanoKVM Pro) and ESP-Hosted-NG |
+| `versions.env` | Pinned sources: kernel.org's stable 6.18 (6.18.70), the changes of [onekvm/linux-6.18-ax620e](https://github.com/onekvm/linux-6.18-ax620e) for the AX630C NanoKVM Pro (their tree is 6.18.57 with them) on top, and ESP-Hosted-NG |
 | `m5stack-llm630-compute-kit.dts` | This board: memory layout, eMMC, microSD and SDIO timing, Ethernet, I2C, LEDs |
 | `llm630.config` | Options on top of `ax630c_nanokvm_pro_defconfig` |
 | `initramfs/` | The first program, which starts Debian or the stock system |
