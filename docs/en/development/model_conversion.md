@@ -110,7 +110,7 @@ The mAP is from the 64 pictures of COCO128 that the conversion does not use. The
 ## Notes
 
 - `NPU1` uses half of the NPU. With YOLO11n it took 2.48 ms (320) and 11.7 ms (640).
-- YOLO26 has two heads. The conversion takes the one that gives one box per object.
+- YOLO26 has two heads. The conversion takes the one that gives one box per object. But this head also sometimes gives two boxes for the same object. `camera_detect` and `webrtc_detect` remove the box with the lower score when two boxes of the same class overlap (IoU) by more than 0.6. Do the same when you read the boxes from a converted model in your own program.
 - Other kinds of models need their own export and configuration. Pulsar2 itself accepts any ONNX model whose operators the NPU supports. Use `--target_hardware AX620E` for the AX630C.
 - Pulsar2 must run as root in its container. Otherwise it does not find its licence (`H0007`).
 - YOLO26, YOLO11 and their weights have the AGPL-3.0 licence.
