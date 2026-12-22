@@ -1,31 +1,31 @@
 # GStreamer elements
 
-Debian has elements that let GStreamer use the camera and the H.264 encoder of this board. The source is in `rootfs/gst_axera/`, and `rootfs/build.sh` builds and installs them.
+The Debian system has GStreamer elements installed for the camera and the H.264 encoder of this board. The source is in `rootfs/gst_axera/`. `rootfs/build.sh` builds the elements and installs them into the root file system.
 
 | Element | Description |
 |---|---|
-| `axcamerasrc` | Pictures of the SC850SL through the ISP. NV12, 3840x2160, up to 30 pictures per second |
-| `axh264enc` | The hardware's H.264 encoder. The input is NV12 |
+| `axcamerasrc` | Outputs the SC850SL video processed by the ISP. NV12, 3840 × 2160, up to 30 fps (frames per second) |
+| `axh264enc` | The hardware H.264 encoder. The input is NV12 |
 
 ```mermaid
 flowchart LR
-  C["axcamerasrc<br>NV12, 3840x2160"] --> E["axh264enc<br>H.264"]
+  C["axcamerasrc<br>NV12, 3840 × 2160"] --> E["axh264enc<br>H.264"]
   E --> P["h264parse"]
   P --> M["mp4mux"]
   M --> F["filesink"]
 ```
 
-## Try it
+## Basic usage
 
-This records 300 pictures (10 seconds) of the camera's 4K video as MP4.
+The following command records 300 frames (10 seconds at 30 fps) of the camera's 4K video to an MP4 file.
 
 ```bash
 gst-launch-1.0 -e axcamerasrc num-buffers=300 ! axh264enc bitrate=20000 ! h264parse ! mp4mux ! filesink location=camera.mp4
 ```
 
-The encoder reads the camera's picture where it is and does not copy it. In the test of 2026-12-20, it processed 600 pictures in 4K without a copy or a skip. In an earlier test, the process took 18 % of one CPU.
+In this pipeline, the encoder reads the camera's output buffers directly and does not copy the frames (zero-copy). In the measurement on 2026-12-20, the pipeline processed 600 frames in 4K with no copies and no dropped frames. In an earlier measurement, the process used 18 % of one CPU.
 
-You can combine them with other elements, too. Other elements see ordinary memory, and pictures that other elements make are copied before the encoder. `GST_DEBUG=axh264enc:6` shows which pictures were copied.
+You can combine the elements with other elements, too. Other elements can access the camera's buffers as ordinary memory. `axh264enc` copies frames made by other elements into hardware memory before it encodes them. The log of `GST_DEBUG=axh264enc:6` shows which frames were copied.
 
 ## Properties
 
@@ -35,8 +35,8 @@ The output is `video/x-raw, format=NV12, width=3840, height=2160, framerate=30/1
 
 | Property | Default | Meaning |
 |---|---|---|
-| `mains-frequency` | 50 | Frequency of the mains (50 or 60). Avoids stripes from lamps. 0 does nothing |
-| `tuning` | empty | File with the ISP settings. If empty, the settings in the sensor's library |
+| `mains-frequency` | 50 | Mains frequency in Hz (50 or 60). Suppresses flicker (banding from lamps that blink). 0 disables the flicker suppression |
+| `tuning` | empty | ISP settings file. If empty, the settings in the sensor library are used |
 
 ### axh264enc
 
@@ -44,31 +44,57 @@ The input is NV12, with a width of 136 to 3840 and a height of 136 to 2160 (both
 
 | Property | Default | Meaning |
 |---|---|---|
-| `bitrate` | 8000 | Bit rate in kbit/s (64 to 100000) |
-| `gop-size` | 60 | Number of pictures from one key picture to the next (1 to 3600) |
+| `bitrate` | 8000 | Bitrate in kbit/s (64 to 100000) |
+| `gop-size` | 60 | GOP length: the number of frames from one keyframe to the next (1 to 3600) |
 
-## Stripes from lamps
+## Flicker (banding from lamps)
 
-Lamps that blink make stripes in the picture. The camera avoids them with an exposure time that is a multiple of 10 ms. This fits mains with 50 Hz. Where the mains have 60 Hz, use `axcamerasrc mains-frequency=60`.
+Under lamps that blink, bands (flicker) appear in the image. `axcamerasrc` suppresses flicker by keeping the exposure time at a multiple of 10 ms. The 10 ms is the default and matches 50 Hz mains. In regions with 60 Hz mains, set `axcamerasrc mains-frequency=60`.
 
-In light so bright that an exposure of 10 ms gives a picture 2.5 times too bright or more, the exposure gets shorter than that, and stripes can appear.
+In a very bright environment, where an exposure of 10 ms makes the image at least 2.5 times brighter than the target, the exposure time becomes shorter than 10 ms. Flicker can then appear.
 
-Measured 2026-12-20 with a light that blinked 298 times per second. Before the fix, the stripes had 1.9 % of the brightness at an exposure of 8.4 ms. After the fix, they have 0.05 to 0.2 %.
+Measured on 2026-12-20 with a light source that blinked at 298 Hz. Before the fix, the bands had 1.9 % of the brightness at an exposure time of 8.4 ms. After the fix, they had 0.05 to 0.2 %.
 
 ## Use from an app
 
-You can draw into the picture between the camera and the encoder. Drawing ten boxes with text into a 4K picture with OpenCV took 6 to 9 ms. Handling the CPU's cache takes 2 to 5 ms more.
+An app can draw shapes and text into the frame between the camera and the encoder. In the measurement, drawing ten bounding boxes with text into a 4K frame with OpenCV took 6 to 9 ms. Synchronizing the CPU cache (invalidating it on map and flushing it on unmap) took another 2 to 5 ms.
 
-There are two ways to draw without copying the picture.
+There are two ways to draw without copying the frame.
 
-- **Pad probe**: After `gst_buffer_make_writable()`, map the picture with `gst_video_frame_map()` for reading and writing.
-- **appsink and appsrc**: appsink keeps a reference to its last buffer, so `gst_video_frame_map()` for writing copies the picture. Map the memory directly instead: `gst_memory_map(gst_buffer_peek_memory(buffer, 0), ...)`. Do this only if nobody else, such as the other branch of a `tee`, uses the picture. Set `async=false` on the sinks. Without it, the pipeline keeps waiting for pictures that the app has not sent yet.
+### Pad probe
 
-To call functions of Axera's SDK, such as scaling for the NPU, link to `libaxbuffer.so`. `ax::GetPicture(buffer)` in [axbuffer.h](https://github.com/owhinata/llm630/blob/52791121671a307913e63f094900437e95404f70/rootfs/gst_axera/src/axbuffer.h) returns the SDK's description of the picture. `ax::GetSdk()` returns the initialized SDK.
+This method adds a pad probe to a pad between the camera and the encoder and draws into the buffers that pass. In the pad probe, do the following in order.
 
-[webrtc_detect](webrtc_detect.md) is an app made this way.
+1. Call `gst_buffer_make_writable()` to get a writable buffer.
+2. Call `gst_video_frame_map()` to map the frame for reading and writing.
+3. Draw into the frame, then unmap it.
 
-## Build alone
+### appsink and appsrc
+
+This method receives the buffers with appsink, draws in the app and sends the buffers to the encoder with appsrc.
+
+appsink keeps a reference to its last buffer. Calling `gst_video_frame_map()` for writing therefore copies the frame. To avoid the copy, map the memory of the buffer directly. Do the following in order.
+
+1. Call `gst_buffer_peek_memory(buffer, 0)` to get the memory of the buffer.
+2. Call `gst_memory_map()` to map that memory for reading and writing.
+3. Draw into the frame, then unmap it.
+
+Steps 1 and 2 can be written as `gst_memory_map(gst_buffer_peek_memory(buffer, 0), ...)`.
+
+This method has the following conditions.
+
+- Map the memory directly only when nothing else, such as the other branch of a `tee`, uses the frame.
+- Set `async=false` on the sink elements. Without it, the pipeline keeps waiting for frames that the app has not sent yet.
+
+For a working example, see `apps/webrtc_detect/src/pipeline.cc` of [webrtc_detect](webrtc_detect.md). webrtc_detect scales down the frame that it receives from appsink with the VPP. It maps the buffer of the scaled frame with `gst_memory_map()`, draws into it and sends it to appsrc.
+
+### Call Axera SDK functions
+
+To call functions of Axera's SDK, such as scaling for the NPU, link to `libaxbuffer.so`. `ax::GetPicture(buffer)` in [axbuffer.h](https://github.com/owhinata/llm630/blob/52791121671a307913e63f094900437e95404f70/rootfs/gst_axera/src/axbuffer.h) returns a pointer to the SDK structure (`AX_VIDEO_FRAME_T`) that describes the frame in the buffer. `ax::GetSdk()` returns the initialized SDK.
+
+webrtc_detect uses these two functions, too.
+
+## Standalone build
 
 ```bash
 source apps/llm630.sh
@@ -76,7 +102,7 @@ llm630 cmake -G Ninja -S rootfs/gst_axera -B build/gst_axera
 llm630 cmake --build build/gst_axera
 ```
 
-## Things to know
+## Notes and limitations
 
 - Only one program can use the camera at a time.
-- In a dark place, the camera sends fewer than 30 pictures per second.
+- In a dark place, the frame rate of the camera's output is lower than 30 fps.

@@ -1,6 +1,6 @@
 # ビルドとインストール
 
-カーネルと Debian 13 を PC でビルドし、USB でボードに入れます。純正のシステムは消さずに残します。
+Linux 6.18 のカーネルと Debian 13 のルートファイルシステムを PC でビルドし、USB（adb）経由でボードにインストールします。出荷時のシステムは削除しません。
 
 ```mermaid
 flowchart LR
@@ -13,25 +13,34 @@ flowchart LR
 
 ## 必要なもの
 
-- M5Stack LLM630 Compute Kit。ほかのボードでは使えません。
-- x86-64 の PC。Linux 6.7 以降で、Docker、Git、curl、patch、Python 3、adb が入っていること。コンパイラーはコンテナに入っているか、自動で取得します。
-- USB-C のケーブル。ボードのデータ用（OTG）の端子と PC をつなぎます。
-- ボードの eMMC に 4 GB 以上の空き。
+- M5Stack LLM630 Compute Kit。この手順は、ほかのボードでは使えません。
+- x86-64 の Linux PC（カーネル 6.7 以降）。Docker、Git、curl、patch、Python 3、adb がインストールされていること。コンパイラーは、コンテナに含まれているか、自動でダウンロードされます。
+- USB-C のケーブル。ボードのデータ通信用の USB-C ポート（OTG）と PC を接続します。
+- ボードの eMMC のルートファイルシステムに、4 GB 以上の空き容量があること。
 
-## 1. Axera の SDK を入手する
+## 1. リポジトリを取得する
 
-Axera の [AX620E-Community-Hub](https://huggingface.co/AXERA-TECH/AX620E-Community-Hub) から `AX620E_SDK_V3.0.0_C3_20260731124903_NO37.tgz` を入手し、リポジトリの `kernel/6.18/dl/` に置きます。
+```bash
+git clone https://github.com/owhinata/llm630.git
+cd llm630
+```
 
-ドライバーとライブラリは、このファイルから取り出します。Axera のファイルは再配布できないので、リポジトリには入っていません。
+以降の PC のコマンドは、このディレクトリ（リポジトリのルート）で実行します。
 
-## 2. ビルドする
+## 2. Axera の SDK を入手する
+
+Axera の [AX620E-Community-Hub](https://huggingface.co/AXERA-TECH/AX620E-Community-Hub) から `AX620E_SDK_V3.0.0_C3_20260731124903_NO37.tgz` を入手し、リポジトリの `kernel/6.18/dl/` に置きます。このディレクトリはリポジトリに含まれていないので、先に作成します。
+
+ドライバーとライブラリは、ビルドのときにこのアーカイブから抽出します。Axera のファイルは再配布できないので、リポジトリには含まれていません。
+
+## 3. ビルドする
 
 ```bash
 kernel/6.18/build.sh   # カーネル、ドライバー、SDK のライブラリ
-rootfs/build.sh        # ドライバーと GStreamer の要素を含む Debian（約 5 分）
+rootfs/build.sh        # ドライバーと GStreamer エレメントを含む Debian（約 5 分）
 ```
 
-どちらも Docker の中で動きます。結果は `build/` にできます。
+どちらのスクリプトも、ビルドを Docker コンテナの中で実行します。ビルド成果物は `build/` に生成されます。
 
 | ファイル | 内容 |
 |---|---|
@@ -39,11 +48,11 @@ rootfs/build.sh        # ドライバーと GStreamer の要素を含む Debian�
 | `build/kernel-6.18/dtb_signed.img` | デバイスツリー |
 | `build/rootfs/rootfs.tar` | Debian 13 |
 
-`rootfs/build.sh` は、SSH の鍵 `~/.ssh/llm630` がなければ作り、その公開鍵を Debian に入れます。別の鍵を使うときは `SSH_KEY=ファイル.pub rootfs/build.sh` とします。
+`rootfs/build.sh` は、SSH の鍵ペア `~/.ssh/llm630` がなければ生成し、その公開鍵を Debian に登録します。別の鍵を使うときは、公開鍵のファイルを指定して `SSH_KEY=ファイル.pub rootfs/build.sh` を実行します。
 
-## 3. インストールする
+## 4. インストールする
 
-ボードのデータ用（OTG）の USB-C を PC につなぎます。`adb devices` に 1 台だけ表示される状態にしてください。
+ボードのデータ通信用の USB-C ポート（OTG）を PC に接続します。`adb devices` に、デバイスが 1 台だけ表示される状態にしてください。
 
 ```bash
 ./install.sh check      # ボードの状態を表示する。何も変更しない
@@ -51,43 +60,43 @@ rootfs/build.sh        # ドライバーと GStreamer の要素を含む Debian�
 ```
 
 !!! danger "eMMC のカーネルを書き換えます"
-    LLM630 Compute Kit 以外では使わないでください。終わるまで電源を切らないでください。
-    書き込む前に、行うことを表示して確認を求めます。`yes` と入力すると進みます。
+    LLM630 Compute Kit 以外では使わないでください。完了するまで電源を切らないでください。
+    `install` は、書き込みの前に処理内容を表示し、確認を求めます。`yes` と入力すると続行します。
 
-`install` が行うことは次のとおりです。
+`install` は、次の順序で処理します。
 
-1. 起動用の区画（15 個）を PC の `backups/日時/` に保存します。
-2. 純正のカーネルとデバイスツリーを、スロット A からスロット B へ写します（純正のシステムから入れるとき）。
-3. Debian を、純正のルートファイルシステムのディレクトリ `/debian13` に展開します。
-4. 6.18 のカーネルとデバイスツリーをスロット A に書き、読み返して確かめます。
-5. 再起動し、Debian が起動しきるのを待ちます。
+1. 起動に関わる 15 個のパーティションを、PC の `backups/日時/` にバックアップします。
+2. Debian 13 を、出荷時のルートファイルシステムのディレクトリ `/debian13` に展開します。すでに `/debian13` があるときは、それを `/debian13.old` に名前を変えて残します。
+3. 出荷時のシステムがスロット A から起動している場合（最初のインストール）だけ、出荷時のカーネルとデバイスツリーをスロット A からスロット B へコピーします。
+4. スロット A に、デバイスツリー、6.18 のカーネルの順に書き込みます。それぞれ、書き込んだ内容を読み戻してハッシュを検証します。
+5. ボードを再起動し、Debian の起動が完了するのを待ちます（`systemctl is-system-running --wait`）。
 
-| | インストール前（出荷時） | インストール後 |
+| 対象 | インストール前（出荷時） | インストール後 |
 |---|---|---|
-| スロット A | 純正のカーネル 4.19 | Linux 6.18 |
-| スロット B | A と同じ内容 | 純正のカーネル 4.19 |
-| ルートファイルシステム | 純正（Ubuntu 22.04） | 純正 + `/debian13`（Debian 13） |
+| スロット A | 出荷時のカーネル（Linux 4.19） | Linux 6.18 |
+| スロット B | A と同じ内容 | 出荷時のカーネル（Linux 4.19） |
+| ルートファイルシステム | 出荷時のシステム（Ubuntu 22.04） | 出荷時のシステム + `/debian13`（Debian 13） |
 
 !!! warning "最初のバックアップを残してください"
-    最初のバックアップには純正のカーネルが入っています。元に戻すときに使うので、消さないでください。
+    最初のバックアップには、出荷時のカーネルが含まれています。出荷時のカーネルに戻すときに使うので、削除しないでください。
 
-純正のシステムは残ります。純正のカーネルはスロット B に置かれ、新しいシステムが起動しないときに自動で起動します（[起動スロットと復旧](boot_slots.md)）。
+インストールの後も、出荷時のシステムは残ります。出荷時のカーネルは、スロット B にあります。6.18 の起動が完了する前にボードがリセットされると、次はスロット B の出荷時のシステムが起動します（[起動スロットと復旧](boot_slots.md)）。
 
-## 4. 起動を確かめる
+## 5. 起動を確認する
 
-`install` が `installed` と表示して終われば、Debian が動いています。
+`install` が `installed` と表示して終了すれば、Debian の起動は完了しています。
 
 ```bash
-adb shell          # ユーザー debian のシェル
-uname -r           # 6.18.70+
-sudo boot-slot     # running from A, ...
+adb shell          # PC で実行する。ユーザー debian のシェルにログインする
+uname -r           # ボードのシェルで実行する。6.18.70+ と表示される
+sudo boot-slot     # running from A, ... と表示される
 ```
 
 続けて、[ボードへの接続](connections.md)と [Wi-Fi と microSD](wifi_sd.md) を設定してください。
 
-## 更新する
+## カーネルと Debian を更新する
 
-カーネルや Debian を作り直したときも、同じコマンドを使います。
+カーネルまたは Debian をビルドし直したときも、同じコマンドでインストールします。
 
 ```bash
 kernel/6.18/build.sh
@@ -95,26 +104,30 @@ rootfs/build.sh
 ./install.sh install
 ```
 
-- それまでの Debian は `/debian13.old` として 1 世代だけ残ります。
-- `/home`、Wi-Fi の設定、SSH のホスト鍵は引き継がれます。microSD の `/home` には触れません。
-- Debian に加えたそのほかの変更（`apt install` したパッケージなど）は引き継がれません。
+- 更新前の Debian は、`/debian13.old` として 1 世代だけ残ります。
+- `/home`、Wi-Fi の設定、SSH のホスト鍵は、新しい Debian に引き継がれます。microSD の `/home` は変更しません。
+- Debian に加えたそのほかの変更（`apt install` でインストールしたパッケージなど）は、引き継がれません。
 
-## 元に戻す
+## 出荷時のカーネルに戻す
 
 ```bash
 ./install.sh restore backups/日時
 ```
 
-バックアップのカーネルとデバイスツリーをスロット A に書きます。再起動すると、`/debian13` が残る以外は元の状態に戻ります。
+`restore` は、指定したバックアップの `12-dtb.img` と `14-kernel.img`（スロット A のデバイスツリーとカーネル）を、スロット A に書き込みます。バックアップには 15 個のパーティションが保存されていますが、`restore` が使うのはこの 2 つだけです。
 
-`./install.sh backup` は、何も書き換えずにバックアップだけを取ります。
+出荷時のカーネルが含まれているのは、最初のバックアップです。最初のバックアップを指定して `restore` を実行し、ボードを再起動すると、出荷時のシステムが起動します。
 
-## うまくいかないとき
+`restore` は、スロット B とルートファイルシステムを復元しません。`/debian13` と `/debian13.old` は残ります。
+
+`./install.sh backup` は、バックアップだけを作成します。起動に関わるパーティションは書き換えません。
+
+## トラブルシューティング
 
 | `install.sh` の表示 | 意味と対処 |
 |---|---|
-| `connect one board with adb` | `adb devices` に機器が 1 台だけ出るようにします。 |
-| `this board has other partitions than the LLM630 Compute Kit` | 区画の構成が違います。このボードではないので、使えません。 |
-| `less than 4 GB free` | eMMC のルートファイルシステムの区画に、空きが 4 GB 以上要ります。 |
-| `slot A was changed since the start: restart the board first` | 書き込みの後、まだ再起動していません。再起動してからやり直します。 |
-| `the stock system started instead` | 6.18 が起動できず、純正のシステムが起動しました。失敗した起動のログが `/sys/fs/pstore` にあります。 |
+| `connect one board with adb` | `adb devices` に、デバイスが 1 台だけ表示される状態にします。 |
+| `this board has other partitions than the LLM630 Compute Kit` | パーティションの構成が、LLM630 Compute Kit の構成と一致しません。このボードには使えません。 |
+| `less than 4 GB free` | eMMC のルートファイルシステムのパーティションに、4 GB 以上の空き容量が必要です。 |
+| `slot A was changed since the start: restart the board first` | スロット A に書き込んだ後、ボードを再起動していません。再起動してから、もう一度実行します。 |
+| `the stock system started instead` | 6.18 の起動に失敗し、出荷時のシステムが起動しました。失敗した起動のログは `/sys/fs/pstore` にあります。 |

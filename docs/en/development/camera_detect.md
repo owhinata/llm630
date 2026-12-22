@@ -1,34 +1,41 @@
 # camera_detect
 
-This app finds objects in the video of the camera (SC850SL) with the NPU and shows them in a browser. It uses only Axera's SDK, without GStreamer. It is a good way to check that the camera, the ISP, the NPU and the encoder work.
+This app detects objects in the camera (SC850SL) video on the NPU and shows the video and the bounding boxes in a browser. It is implemented with Axera's SDK only, without GStreamer. It is a good way to check that the camera, the ISP, the NPU and the encoder work.
 
 ```mermaid
 flowchart LR
-  CAM["Camera<br>SC850SL"] --> ISP["ISP<br>3840x2160"]
-  ISP --> VPP["VPP<br>shrinks to 1280x720"]
-  VPP --> TDP["TDP<br>shrinks to the model's input (RGB)"]
-  TDP --> NPU["NPU<br>YOLO"]
-  NPU --> DEC["CPU<br>decodes the boxes"]
-  VPP --> ENC["H.264 encoder<br>1280x720, 4 Mbit/s"]
+  CAM["Camera<br>SC850SL"] --> ISP["ISP<br>3840 × 2160"]
+  ISP --> VPP["VPP<br>scales to 1280 × 720"]
+  VPP --> TDP["TDP<br>scales to 320 × 180 (RGB)"]
+  TDP --> PAD["Padding<br>70 pixels top and bottom<br>320 × 320"]
+  PAD --> NPU["NPU<br>YOLO inference"]
+  NPU --> DEC["CPU<br>decodes bounding boxes<br>(post-processing)"]
+  VPP --> ENC["H.264 encoder<br>1280 × 720, 4 Mbit/s"]
   ENC --> WEB["Browser"]
-  DEC -- "boxes (JSON)" --> WEB
+  DEC -- "detections (JSON)" --> WEB
 ```
 
-The video and the boxes reach the browser separately, and the browser draws the boxes over the video.
+The sizes in the diagram are for the default model (the YOLO11n that the stock system includes, with a 320 × 320 input).
+
+The model input is square. The app scales the 1280 × 720 frame down to 320 × 180, keeping the aspect ratio, and writes it into the middle of the model input (320 × 320). The 70 pixels that remain at the top and at the bottom are padding. For a 640 × 640 model, it scales the frame down to 640 × 360, and 140 pixels at the top and at the bottom are padding.
+
+The video and the detections are sent to the browser separately. The browser draws the boxes over the video.
 
 ## Performance
 
-Tested 2026-12-20 with the YOLO11n (320x320) of the stock system.
+Measured on 2026-12-20 with the YOLO11n (320 × 320 input) that the stock system includes.
 
-| Step | Done by | Time per picture |
+| Processing | Processing unit | Time per frame |
 |---|---|---|
-| Colours, exposure, white balance (3840x2160) | ISP | |
-| Shrink to 1280x720, then to 320x180 (RGB) in the model's input | VPP, TDP | 21.9 ms |
-| Detection | NPU. The CPU decodes the boxes | 3.1 ms |
-| H.264 for the browser (1280x720, 4 Mbit/s) | H.264 encoder | Runs in parallel |
+| Colour correction, exposure control, white balance (3840 × 2160) | ISP | not measured |
+| Scale down to 1280 × 720, then to 320 × 180 (RGB), and write into the model input | VPP, TDP | 21.9 ms |
+| Detection (NPU inference + post-processing on the CPU) | NPU, CPU | 3.1 ms |
+| H.264 encoding for the browser (1280 × 720, 4 Mbit/s) | H.264 encoder | not measured (runs in parallel with detection) |
 
-- 30 pictures per second with the H.264 view. No skip in 62 seconds.
-- Without the view, it takes about 15 to 20 % of the two CPUs.
+The 3.1 ms is the detection time: the sum of the NPU inference time and the post-processing time on the CPU (decoding the bounding boxes).
+
+- The frame rate was 30 fps (frames per second) while the app streamed H.264 video to a browser. There were no dropped frames in 62 seconds.
+- Without streaming, the app used about 15 to 20 % of the two CPUs.
 
 ## Build and run
 
@@ -38,9 +45,9 @@ llm630 cmake -G Ninja -S apps/camera_detect -B build/camera_detect
 llm630 cmake --build build/camera_detect --target run
 ```
 
-`run` sends the app to `/home/debian/work/camera_detect`. If there is no model, it copies the model of the stock system. Then it starts the app.
+`run` transfers the app to `/home/debian/work/camera_detect`. If there is no model there, it copies the model that the stock system includes. Then it runs the app.
 
-While it runs, open <http://127.0.0.1:8080/> on the computer. Ctrl-C ends it. Tested with Chrome and Firefox. The video appears 0.1 to 0.2 seconds after it arrives.
+While the app runs, open <http://127.0.0.1:8080/> in a browser on the computer. Press Ctrl-C to stop the app. Tested with Chrome and Firefox. The video appears 0.1 to 0.2 seconds after the browser receives it.
 
 [Build and run an app](app_basics.md) explains the commands.
 
@@ -51,27 +58,27 @@ cd /home/debian/work/camera_detect
 ./camera_detect --port 8080 yolo11n.axmodel
 ```
 
-Then only the board itself can open the page. To open it from the computer, run `adb forward tcp:8080 tcp:8080` on the computer.
+In this case, only the board itself can open the page. To open it from the computer, run `adb forward tcp:8080 tcp:8080` on the computer to forward the board's port to the computer.
 
 ## Options
 
-Run without arguments, the app prints all options.
+Run the app without arguments to print all options.
 
 | Option | Meaning |
 |---|---|
-| `--port N` | Shows the video at `http://127.0.0.1:N/` |
-| `--address A` | Lets other computers see it, too, at this address of the board (`0.0.0.0` means all) |
-| `--frames N` | Ends after N pictures |
-| `--threshold T` | Lowest score, 0 to 1 (default 0.45) |
-| `--save FILE` | Saves the last picture with its boxes as JPEG |
-| `--tuning FILE` | ISP settings for this camera |
+| `--port N` | Serve the video at `http://127.0.0.1:N/` |
+| `--address A` | Listen address. Lets other computers view the video, too, at this address of the board (`0.0.0.0` means all addresses) |
+| `--frames N` | Exit after processing N frames |
+| `--threshold T` | Confidence threshold, greater than 0 and less than 1 (default 0.45) |
+| `--save FILE` | Save the last frame as a JPEG with the bounding boxes drawn |
+| `--tuning FILE` | ISP settings file for this camera |
 
 !!! warning "`--address 0.0.0.0` has no password"
-    **Everyone** in the network can see the camera's video.
+    **Anyone** on the network can view the camera video.
 
 ## Output
 
-Each line has the picture's number and the objects found. `[left top right bottom]` is in pixels of the 4K picture.
+The app prints one line per frame. The line has the frame number and, for each detected object, the name, the confidence score and the box coordinates `[left top right bottom]`. The coordinates are positions in pixels in the 4K (3840 × 2160) frame.
 
 ```
 486  person 0.58 [1537 17 2511 682]
@@ -79,16 +86,16 @@ Each line has the picture's number and the objects found. `[left top right botto
 
 ## Change the model
 
-The default model sees the picture at 320x180, so it misses small or distant objects. A 640x640 model finds more of them, but is slightly too slow for 30 pictures per second (detection 12.9 ms; with scaling, 35 ms per picture).
+With the default model, the video covers only a 320 × 180 area of the 320 × 320 input. The app may therefore fail to detect small or distant objects. A 640 × 640 model detects them more easily, but is slightly too slow for 30 fps. In the measurement, the detection time was 12.9 ms, and 35 ms per frame together with scaling. Keeping 30 fps requires processing a frame within 33.3 ms.
 
 ```bash
 llm630 cmake -S apps/camera_detect -B build/camera_detect -DMODEL=models/out/yolo11n-640-npu2.axmodel
 llm630 cmake --build build/camera_detect --target run
 ```
 
-YOLO26 models work, too. [Model conversion](model_conversion.md) explains how to make a model.
+YOLO26 models work, too. [Model conversion](model_conversion.md) explains how to convert a model.
 
-## Things to know
+## Notes and limitations
 
-- In a dark room, the automatic exposure takes longer for each picture, so the rate falls. 11 to 25 pictures per second were seen at night.
+- In a dark room, auto exposure lengthens the exposure time, so the frame rate drops. At night, it has dropped to 11 to 25 fps.
 - Only one program can use the camera and the NPU at a time.

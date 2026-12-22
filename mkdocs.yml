@@ -1,5 +1,5 @@
-site_name: LLM630 Compute Kit Guide
-site_description: M5Stack LLM630 Compute Kit で Linux 6.18 と Debian 13 を動かす開発環境のガイド
+site_name: LLM630 Compute Kit 開発ガイド
+site_description: M5Stack LLM630 Compute Kit で Linux 6.18 と Debian 13 を動作させる開発環境のガイド
 site_url: https://owhinata.github.io/llm630/
 repo_url: https://github.com/owhinata/llm630
 
@@ -42,7 +42,8 @@ plugins:
         - locale: en
           name: English
           build: true
-          site_description: Guide to the development environment that runs Linux 6.18 and Debian 13 on the M5Stack LLM630 Compute Kit
+          site_name: LLM630 Compute Kit Development Guide
+          site_description: Development guide for running Linux 6.18 and Debian 13 on the M5Stack LLM630 Compute Kit
           nav_translations:
             セットアップ: Setup
             開発: Development

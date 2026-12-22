@@ -1,6 +1,6 @@
 # Build and install
 
-Build the kernel and Debian 13 on a computer and put them on the board over USB. The stock system is not deleted; it stays.
+Build the Linux 6.18 kernel and the Debian 13 root file system on a computer, and install them on the board over USB (adb). The installation does not delete the stock system.
 
 ```mermaid
 flowchart LR
@@ -8,30 +8,39 @@ flowchart LR
   K --> R["rootfs/build.sh"]
   R --> C["install.sh check"]
   C --> I["install.sh install"]
-  I --> D["Debian 13 starts"]
+  I --> D["Debian 13 boots"]
 ```
 
-## What you need
+## Requirements
 
-- An M5Stack LLM630 Compute Kit. This does not work on other boards.
-- An x86-64 computer with Linux 6.7 or later and with Docker, Git, curl, patch, Python 3 and adb installed. The compilers are in containers or are downloaded automatically.
-- A USB-C cable. It connects the board's port for data (OTG) to the computer.
-- At least 4 GB free on the board's eMMC.
+- An M5Stack LLM630 Compute Kit. This procedure does not work on other boards.
+- An x86-64 Linux computer (kernel 6.7 or later) with Docker, Git, curl, patch, Python 3 and adb installed. The compilers are either included in the containers or downloaded automatically.
+- A USB-C cable. It connects the board's USB-C data port (OTG) to the computer.
+- At least 4 GB of free space on the root file system of the board's eMMC.
 
-## 1. Get Axera's SDK
+## 1. Get the repository
 
-Get `AX620E_SDK_V3.0.0_C3_20260731124903_NO37.tgz` from Axera's [AX620E-Community-Hub](https://huggingface.co/AXERA-TECH/AX620E-Community-Hub) and put it in `kernel/6.18/dl/` of the repository.
+```bash
+git clone https://github.com/owhinata/llm630.git
+cd llm630
+```
 
-The drivers and the libraries are taken out of this file. Axera's files may not be redistributed, so they are not in the repository.
+From here on, run the commands for the computer in this directory (the root of the repository).
 
-## 2. Build
+## 2. Get Axera's SDK
+
+Download `AX620E_SDK_V3.0.0_C3_20260731124903_NO37.tgz` from Axera's [AX620E-Community-Hub](https://huggingface.co/AXERA-TECH/AX620E-Community-Hub) and put it in `kernel/6.18/dl/` of the repository. The repository does not contain this directory, so create it first.
+
+The build extracts the drivers and the libraries from this archive. Axera's files may not be redistributed, so the repository does not contain them.
+
+## 3. Build
 
 ```bash
 kernel/6.18/build.sh   # kernel, drivers and the SDK's libraries
 rootfs/build.sh        # Debian with the drivers and GStreamer elements (about 5 minutes)
 ```
 
-Both run in Docker. The results are in `build/`.
+Both scripts run the build in Docker containers. They generate the build artifacts in `build/`.
 
 | File | Contents |
 |---|---|
@@ -39,55 +48,55 @@ Both run in Docker. The results are in `build/`.
 | `build/kernel-6.18/dtb_signed.img` | Device tree |
 | `build/rootfs/rootfs.tar` | Debian 13 |
 
-`rootfs/build.sh` makes the SSH key `~/.ssh/llm630` when it does not exist, and puts its public key into Debian. To use another key, run `SSH_KEY=FILE.pub rootfs/build.sh`.
+`rootfs/build.sh` generates the SSH key pair `~/.ssh/llm630` if it does not exist, and registers its public key in Debian. To use another key, specify its public key file: `SSH_KEY=FILE.pub rootfs/build.sh`.
 
-## 3. Install
+## 4. Install
 
-Connect the board's USB-C port for data (OTG) to the computer. Make sure that `adb devices` shows exactly one device.
+Connect the board's USB-C data port (OTG) to the computer. Make sure that `adb devices` shows exactly one device.
 
 ```bash
 ./install.sh check      # shows the state of the board; changes nothing
 ./install.sh install    # about 3 minutes
 ```
 
-!!! danger "This replaces the kernel on the eMMC"
-    Use it only on the LLM630 Compute Kit. Do not switch the board off until it is done.
-    Before it writes, it shows what it will do and asks for confirmation. Type `yes` to go on.
+!!! danger "This overwrites the kernel on the eMMC"
+    Use it only on the LLM630 Compute Kit. Do not power off the board until it finishes.
+    Before it writes, `install` shows what it will do and asks for confirmation. Type `yes` to continue.
 
-`install` does the following.
+`install` performs the following steps in this order.
 
-1. It saves the boot partitions (15 of them) in `backups/DATE/` on the computer.
-2. It copies the stock kernel and device tree from slot A to slot B (when you install from the stock system).
-3. It unpacks Debian to the directory `/debian13` of the stock root file system.
-4. It writes the 6.18 kernel and device tree to slot A, and reads them back to check them.
-5. It restarts the board and waits until Debian has started completely.
+1. It backs up the 15 boot-related partitions to `backups/DATE/` on the computer.
+2. It unpacks Debian 13 into the directory `/debian13` of the stock root file system. If `/debian13` already exists, it renames that directory to `/debian13.old` and keeps it.
+3. It copies the stock kernel and device tree from slot A to slot B, but only if the stock system is running from slot A (the first installation).
+4. It writes the device tree and then the 6.18 kernel to slot A. After each write, it reads the data back and verifies the hash.
+5. It reboots the board and waits until Debian has finished booting (`systemctl is-system-running --wait`).
 
-| | Before the installation (as shipped) | After the installation |
+| Item | Before installation (as shipped) | After installation |
 |---|---|---|
-| Slot A | Stock kernel 4.19 | Linux 6.18 |
-| Slot B | Same contents as A | Stock kernel 4.19 |
-| Root file system | Stock (Ubuntu 22.04) | Stock + `/debian13` (Debian 13) |
+| Slot A | Stock kernel (Linux 4.19) | Linux 6.18 |
+| Slot B | Same contents as A | Stock kernel (Linux 4.19) |
+| Root file system | Stock system (Ubuntu 22.04) | Stock system + `/debian13` (Debian 13) |
 
 !!! warning "Keep the first backup"
-    The first backup has the stock kernel. You need it to restore, so do not delete it.
+    The first backup contains the stock kernel. You need it to restore the stock kernel, so do not delete it.
 
-The stock system stays. The stock kernel goes to slot B, and starts by itself when the new system does not ([Boot slots and recovery](boot_slots.md)).
+The stock system stays on the board after the installation. The stock kernel is in slot B. If the board is reset before 6.18 finishes booting, the stock system in slot B boots next ([Boot slots and recovery](boot_slots.md)).
 
-## 4. Check the start
+## 5. Verify the boot
 
-When `install` ends with the message `installed`, Debian is running.
+When `install` ends with the message `installed`, Debian has finished booting.
 
 ```bash
-adb shell          # shell of the user debian
-uname -r           # 6.18.70+
-sudo boot-slot     # running from A, ...
+adb shell          # run on the computer; logs in to the shell of the user debian
+uname -r           # run in the board's shell; prints 6.18.70+
+sudo boot-slot     # prints: running from A, ...
 ```
 
 Next, set up [Connecting to the board](connections.md) and [Wi-Fi and microSD](wifi_sd.md).
 
-## Update
+## Update the kernel and Debian
 
-Use the same commands also after you rebuild the kernel or Debian.
+After you rebuild the kernel or Debian, install them with the same commands.
 
 ```bash
 kernel/6.18/build.sh
@@ -95,26 +104,30 @@ rootfs/build.sh
 ./install.sh install
 ```
 
-- The Debian before stays as `/debian13.old`, one generation only.
-- `/home`, the Wi-Fi settings and the SSH host keys are kept. The `/home` on the microSD card is not touched.
-- Other changes to Debian (such as packages installed with `apt install`) are not kept.
+- The previous Debian installation stays as `/debian13.old`, one generation only.
+- The new Debian takes over `/home`, the Wi-Fi settings and the SSH host keys. The update does not change the `/home` on the microSD card.
+- Other changes to Debian (such as packages installed with `apt install`) are not carried over.
 
-## Restore
+## Restore the stock kernel
 
 ```bash
 ./install.sh restore backups/DATE
 ```
 
-This writes the kernel and device tree of the backup to slot A. After a restart, the board is as before, except that `/debian13` stays.
+`restore` writes `12-dtb.img` and `14-kernel.img` (the device tree and the kernel of slot A) from the specified backup to slot A. A backup holds 15 partitions, but `restore` uses only these two.
 
-`./install.sh backup` only makes a backup and overwrites nothing.
+The backup that contains the stock kernel is the first one. Run `restore` with the first backup and reboot the board, and the stock system boots.
+
+`restore` does not restore slot B or the root file system. `/debian13` and `/debian13.old` stay.
+
+`./install.sh backup` only creates a backup. It does not overwrite the boot-related partitions.
 
 ## Troubleshooting
 
-| What `install.sh` shows | Meaning and what to do |
+| Message from `install.sh` | Meaning and what to do |
 |---|---|
-| `connect one board with adb` | Make `adb devices` show exactly one device. |
-| `this board has other partitions than the LLM630 Compute Kit` | The partition layout is different. This is not the LLM630 Compute Kit, so it cannot be used. |
-| `less than 4 GB free` | The root file system partition of the eMMC needs at least 4 GB free. |
-| `slot A was changed since the start: restart the board first` | The board has not been restarted since a write. Restart it and try again. |
-| `the stock system started instead` | 6.18 could not start, and the stock system started. The log of the failed start is in `/sys/fs/pstore`. |
+| `connect one board with adb` | Make sure that `adb devices` shows exactly one device. |
+| `this board has other partitions than the LLM630 Compute Kit` | The partition layout does not match that of the LLM630 Compute Kit. `install.sh` cannot be used on this board. |
+| `less than 4 GB free` | The root file system partition of the eMMC needs at least 4 GB of free space. |
+| `slot A was changed since the start: restart the board first` | The board has not been rebooted since slot A was written. Reboot it and run the command again. |
+| `the stock system started instead` | 6.18 failed to boot, and the stock system booted. The log of the failed boot is in `/sys/fs/pstore`. |
