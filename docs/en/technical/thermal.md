@@ -1,6 +1,6 @@
 # Thermal throttling
 
-This page explains the temperature of the SoC under a sustained heavy load, and the mechanism that lowers the CPU and NPU frequencies when the temperature rises (thermal throttling). In a measurement with a heat sink attached, the temperature stabilized at around 98 °C when object detection and video streaming ran for 15 minutes. The upper limit of the SoC is 125 °C. The kernel lowers the frequencies from 105 °C and shuts down the board at 120 °C.
+This page explains the temperature of the SoC under a sustained heavy load, and the mechanism that lowers the CPU and NPU frequencies when the temperature rises (thermal throttling). In a measurement with a heat sink attached, the temperature stabilized at around 98 °C when object detection and video streaming ran for about 15 minutes. The upper limit of the SoC is 125 °C. The kernel lowers the frequencies from 105 °C and shuts down the board at 120 °C.
 
 In the measurements, lowering the frequencies hardly lowered the temperature. We assume that this is because the voltage is not changed (a guess). The settings therefore start throttling at a temperature (105 °C) at which the normal load is not throttled.
 

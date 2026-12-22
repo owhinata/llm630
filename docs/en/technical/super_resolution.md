@@ -7,7 +7,7 @@ The conclusions are as follows. The most effective method is not AI but cropping
 ## Conclusions
 
 - **Cropping the region of interest from the original 4K frame** is the most effective method. Without AI, it gives real detail up to 3 times the width and height of the streamed video (1280 × 720).
-- QuickSRNet ran in 0.6 to 9 ms up to an output of 640 × 640, with small at 2x and large at 4x. With the weights for 8-bit quantization (weights that the distributor retrained for 8 bits), quantization to 8 bits lowered the luma PSNR of small and large by 0.01 to 0.38 dB. However, when applied to the 4K frames of this camera, the result looked almost the same as bicubic upscaling.
+- QuickSRNet ran in 0.6 to 9 ms up to an output of 640 × 640, with small at 2x and large at 4x. With the weights for 8-bit quantization (weights that the distributor retrained for 8 bits), quantization to 8 bits lowered the luma PSNR of small and large by 0.01 dB (large at 4x) to about 0.4 dB (small at 2x). However, when applied to the 4K frames of this camera, the result looked almost the same as bicubic upscaling.
 - realesr-general-x4v3 changes how the image looks. The noise pattern disappears and the edges become sharper. However, the model generates the detail, and false edges appear in blurred parts. The processing time was 9 ms for 80 × 80 to 320 × 320 and 38 ms for 160 × 160 to 640 × 640.
 - With models that run DepthToSpace (the operator that rearranges channel data into pixels) on the NPU, the NPU of the board timed out at some input sizes. In the configuration where the CPU does the rearrangement (0.2 to 0.8 ms), all 10 models that we tried ran.
 
