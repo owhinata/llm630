@@ -221,9 +221,9 @@ std::vector<Detection> Yolo::Detect(float threshold) {
     }
   }
 
-  // Keep the best of the boxes that show the same object. YOLO26 is made to
-  // give only one, but with 8-bit numbers it sometimes gives two. They overlap
-  // by more than its boxes of neighbours do, which a lower limit would remove.
+  // Keep the best of the boxes that show the same object. YOLO26 learns to give
+  // only one, but sometimes gives two, mostly with low scores. They overlap by
+  // more than its boxes of neighbours do, which a lower limit would remove.
   const float most = yolo26_ ? kYolo26Overlap : kOverlap;
   std::sort(
       found.begin(), found.end(),
