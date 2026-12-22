@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+    <url>
+        <loc>https://owhinata.github.io/llm630/</loc>
+        <lastmod>2026-12-22</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="ja" href="https://owhinata.github.io/llm630/"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://owhinata.github.io/llm630/en/"/>
+    </url>
+    <url>
+        <loc>https://owhinata.github.io/llm630/development/app_basics/</loc>
+        <lastmod>2026-12-22</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="ja" href="https://owhinata.github.io/llm630/development/app_basics/"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://owhinata.github.io/llm630/en/development/app_basics/"/>
+    </url>
+    <url>
+        <loc>https://owhinata.github.io/llm630/development/camera_detect/</loc>
+        <lastmod>2026-12-22</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="ja" href="https://owhinata.github.io/llm630/development/camera_detect/"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://owhinata.github.io/llm630/en/development/camera_detect/"/>
+    </url>
+    <url>
+        <loc>https://owhinata.github.io/llm630/development/gstreamer/</loc>
+        <lastmod>2026-12-22</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="ja" href="https://owhinata.github.io/llm630/development/gstreamer/"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://owhinata.github.io/llm630/en/development/gstreamer/"/>
+    </url>
+    <url>
+        <loc>https://owhinata.github.io/llm630/development/head_detector/</loc>
+        <lastmod>2026-12-22</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="ja" href="https://owhinata.github.io/llm630/development/head_detector/"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://owhinata.github.io/llm630/en/development/head_detector/"/>
+    </url>
+    <url>
+        <loc>https://owhinata.github.io/llm630/development/model_conversion/</loc>
+        <lastmod>2026-12-22</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="ja" href="https://owhinata.github.io/llm630/development/model_conversion/"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://owhinata.github.io/llm630/en/development/model_conversion/"/>
+    </url>
+    <url>
+        <loc>https://owhinata.github.io/llm630/development/npu_llm/</loc>
+        <lastmod>2026-12-22</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="ja" href="https://owhinata.github.io/llm630/development/npu_llm/"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://owhinata.github.io/llm630/en/development/npu_llm/"/>
+    </url>
+    <url>
+        <loc>https://owhinata.github.io/llm630/development/webrtc_detect/</loc>
+        <lastmod>2026-12-22</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="ja" href="https://owhinata.github.io/llm630/development/webrtc_detect/"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://owhinata.github.io/llm630/en/development/webrtc_detect/"/>
+    </url>
+    <url>
+        <loc>https://owhinata.github.io/llm630/setup/boot_slots/</loc>
+        <lastmod>2026-12-22</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="ja" href="https://owhinata.github.io/llm630/setup/boot_slots/"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://owhinata.github.io/llm630/en/setup/boot_slots/"/>
+    </url>
+    <url>
+        <loc>https://owhinata.github.io/llm630/setup/connections/</loc>
+        <lastmod>2026-12-22</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="ja" href="https://owhinata.github.io/llm630/setup/connections/"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://owhinata.github.io/llm630/en/setup/connections/"/>
+    </url>
+    <url>
+        <loc>https://owhinata.github.io/llm630/setup/getting_started/</loc>
+        <lastmod>2026-12-22</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="ja" href="https://owhinata.github.io/llm630/setup/getting_started/"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://owhinata.github.io/llm630/en/setup/getting_started/"/>
+    </url>
+    <url>
+        <loc>https://owhinata.github.io/llm630/setup/wifi_sd/</loc>
+        <lastmod>2026-12-22</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="ja" href="https://owhinata.github.io/llm630/setup/wifi_sd/"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://owhinata.github.io/llm630/en/setup/wifi_sd/"/>
+    </url>
+    <url>
+        <loc>https://owhinata.github.io/llm630/en/</loc>
+        <lastmod>2026-12-22</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://owhinata.github.io/llm630/en/"/>
+        <xhtml:link rel="alternate" hreflang="ja" href="https://owhinata.github.io/llm630/"/>
+    </url>
+    <url>
+        <loc>https://owhinata.github.io/llm630/en/development/app_basics/</loc>
+        <lastmod>2026-12-22</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://owhinata.github.io/llm630/en/development/app_basics/"/>
+        <xhtml:link rel="alternate" hreflang="ja" href="https://owhinata.github.io/llm630/development/app_basics/"/>
+    </url>
+    <url>
+        <loc>https://owhinata.github.io/llm630/en/development/camera_detect/</loc>
+        <lastmod>2026-12-22</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://owhinata.github.io/llm630/en/development/camera_detect/"/>
+        <xhtml:link rel="alternate" hreflang="ja" href="https://owhinata.github.io/llm630/development/camera_detect/"/>
+    </url>
+    <url>
+        <loc>https://owhinata.github.io/llm630/en/development/gstreamer/</loc>
+        <lastmod>2026-12-22</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://owhinata.github.io/llm630/en/development/gstreamer/"/>
+        <xhtml:link rel="alternate" hreflang="ja" href="https://owhinata.github.io/llm630/development/gstreamer/"/>
+    </url>
+    <url>
+        <loc>https://owhinata.github.io/llm630/en/development/head_detector/</loc>
+        <lastmod>2026-12-22</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://owhinata.github.io/llm630/en/development/head_detector/"/>
+        <xhtml:link rel="alternate" hreflang="ja" href="https://owhinata.github.io/llm630/development/head_detector/"/>
+    </url>
+    <url>
+        <loc>https://owhinata.github.io/llm630/en/development/model_conversion/</loc>
+        <lastmod>2026-12-22</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://owhinata.github.io/llm630/en/development/model_conversion/"/>
+        <xhtml:link rel="alternate" hreflang="ja" href="https://owhinata.github.io/llm630/development/model_conversion/"/>
+    </url>
+    <url>
+        <loc>https://owhinata.github.io/llm630/en/development/npu_llm/</loc>
+        <lastmod>2026-12-22</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://owhinata.github.io/llm630/en/development/npu_llm/"/>
+        <xhtml:link rel="alternate" hreflang="ja" href="https://owhinata.github.io/llm630/development/npu_llm/"/>
+    </url>
+    <url>
+        <loc>https://owhinata.github.io/llm630/en/development/webrtc_detect/</loc>
+        <lastmod>2026-12-22</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://owhinata.github.io/llm630/en/development/webrtc_detect/"/>
+        <xhtml:link rel="alternate" hreflang="ja" href="https://owhinata.github.io/llm630/development/webrtc_detect/"/>
+    </url>
+    <url>
+        <loc>https://owhinata.github.io/llm630/en/setup/boot_slots/</loc>
+        <lastmod>2026-12-22</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://owhinata.github.io/llm630/en/setup/boot_slots/"/>
+        <xhtml:link rel="alternate" hreflang="ja" href="https://owhinata.github.io/llm630/setup/boot_slots/"/>
+    </url>
+    <url>
+        <loc>https://owhinata.github.io/llm630/en/setup/connections/</loc>
+        <lastmod>2026-12-22</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://owhinata.github.io/llm630/en/setup/connections/"/>
+        <xhtml:link rel="alternate" hreflang="ja" href="https://owhinata.github.io/llm630/setup/connections/"/>
+    </url>
+    <url>
+        <loc>https://owhinata.github.io/llm630/en/setup/getting_started/</loc>
+        <lastmod>2026-12-22</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://owhinata.github.io/llm630/en/setup/getting_started/"/>
+        <xhtml:link rel="alternate" hreflang="ja" href="https://owhinata.github.io/llm630/setup/getting_started/"/>
+    </url>
+    <url>
+        <loc>https://owhinata.github.io/llm630/en/setup/wifi_sd/</loc>
+        <lastmod>2026-12-22</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://owhinata.github.io/llm630/en/setup/wifi_sd/"/>
+        <xhtml:link rel="alternate" hreflang="ja" href="https://owhinata.github.io/llm630/setup/wifi_sd/"/>
+    </url>
+</urlset>
