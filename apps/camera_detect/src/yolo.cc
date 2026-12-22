@@ -11,7 +11,7 @@ namespace {
 
 constexpr int kBins = 16;      // YOLO11: numbers for each side of the box
 constexpr int kYolo26Box = 4;  // YOLO26: one distance for each side
-constexpr float kOverlap = 0.45f;
+constexpr float kOverlap = 0.45f, kYolo26Overlap = 0.6f;
 constexpr uint8_t kPadding = 114;
 
 // A cell of an output stands for this many pixels of the input.
@@ -221,17 +221,18 @@ std::vector<Detection> Yolo::Detect(float threshold) {
     }
   }
 
-  // YOLO26 gives one box per object. For YOLO11, keep the best of the boxes
-  // that show the same one.
-  if (yolo26_) return found;
+  // Keep the best of the boxes that show the same object. YOLO26 is made to
+  // give only one, but with 8-bit numbers it sometimes gives two. They overlap
+  // by more than its boxes of neighbours do, which a lower limit would remove.
+  const float most = yolo26_ ? kYolo26Overlap : kOverlap;
   std::sort(
       found.begin(), found.end(),
       [](const Detection& a, const Detection& b) { return a.score > b.score; });
   std::vector<Detection> kept;
   for (const Detection& d : found) {
     const bool seen =
-        std::any_of(kept.begin(), kept.end(), [&d](const Detection& k) {
-          return k.name == d.name && Overlap(k, d) > kOverlap;
+        std::any_of(kept.begin(), kept.end(), [&](const Detection& k) {
+          return k.name == d.name && Overlap(k, d) > most;
         });
     if (!seen) kept.push_back(d);
   }
