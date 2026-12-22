@@ -6,7 +6,12 @@ Docker, curl and sha256sum.
 ```bash
 models/build.sh fetch     # once: compiler (1.1 GB), YOLO26n, YOLO11n, pictures, container for the first step
 models/build.sh yolo models/dl/yolo26n.pt 480    # models/out/yolo26n-480-npu2.axmodel
-models/build.sh yolo my.pt 320    # your own training result, YOLO26 or YOLO11, 320x320
+```
+
+For your own training result, YOLO26 or YOLO11, give its file and the size:
+
+```bash
+models/build.sh yolo my.pt 320    # models/out/my-320-npu2.axmodel
 ```
 
 A conversion takes about a minute. It has two steps, each in its own container without network:

@@ -94,6 +94,7 @@ llm630 ctest --test-dir build/camera_detect               # 全テスト。-LE b
 
 最初の `cmake` では、次のオプションを指定できます。`-DRUN_COMMAND='./camera_detect --frames 100 @MODEL@'` は `run` で実行する
 コマンドを変えます。`-DMODEL=ファイル` は、純正のモデルの代わりに PC にあるモデルを使います。
+純正のモデルは、ボードのアプリのディレクトリに同じ名前のファイルがないときだけコピーされます。自分のモデルには `yolo11n.axmodel` 以外の名前を付けてください。
 
 ### アプリで OpenCV と GStreamer を使う
 

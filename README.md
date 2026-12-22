@@ -94,7 +94,8 @@ this repository. The container shares the computer's network, to reach the board
 Put the `source` line with the full path in `~/.bashrc` to always have it.
 
 Options for the first `cmake`: `-DRUN_COMMAND='./camera_detect --frames 100 @MODEL@'` changes what `run` runs, and
-`-DMODEL=FILE` uses a model of the computer instead of the stock one.
+`-DMODEL=FILE` uses a model of the computer instead of the stock one. The stock model is copied only if the app's
+directory on the board has no file of its name, so give your own model another name than `yolo11n.axmodel`.
 
 ### OpenCV and GStreamer in an app
 

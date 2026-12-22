@@ -30,13 +30,19 @@ before, and 0.05 to 0.2 % now.
 ## In an app
 
 Elements can draw into the picture between camera and encoder. With OpenCV, ten boxes with text took 6 to 9 ms
-in 4K, and the CPU's cache 2 to 5 ms more. There are two ways without copying the picture:
+in 4K, and the CPU's cache 2 to 5 ms more. There are two ways without copying the picture, as long as nothing
+else holds the buffer:
 
-- **Pad probe:** `gst_buffer_make_writable()`, then `gst_video_frame_map()` for reading and writing.
-- **appsink and appsrc:** appsink keeps a reference to its last buffer, so `gst_video_frame_map()` for writing
-  copies the picture. Map the memory instead: `gst_memory_map(gst_buffer_peek_memory(buffer, 0), ...)`. Do this
-  only if nobody else, such as the other branch of a `tee`, uses the picture. Set `async=false` on the sinks, or
-  the pipeline waits for pictures that the app has not sent yet.
+- **Pad probe:** `gst_buffer_make_writable()`, then `gst_video_frame_map()` for reading and writing. After a
+  `tee` the other branch holds the buffer too: `gst_buffer_make_writable()` then duplicates the buffer with the
+  same memory, and mapping it for writing copies the picture (seen with GStreamer 1.24.2 on a computer, not
+  measured on the board).
+- **appsink and appsrc:** appsink keeps a reference to the buffer that it hands out, also with
+  `enable-last-sample=false`, so the buffer is not writable. After `gst_buffer_make_writable()`,
+  `gst_video_frame_map()` for writing copies the picture. Map the memory instead:
+  `gst_memory_map(gst_buffer_peek_memory(buffer, 0), ...)`. Do this only if nobody else, such as the other
+  branch of a `tee`, uses the picture. Set `async=false` on the sinks, or the pipeline waits for pictures that
+  the app has not sent yet.
 
 For calls of Axera's SDK, such as scaling for the NPU, link to `libaxbuffer.so`: `ax::GetPicture(buffer)` in
 [axbuffer.h](src/axbuffer.h) gives the SDK's description of a picture, and `ax::GetSdk()` the started SDK.
