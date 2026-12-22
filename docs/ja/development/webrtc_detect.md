@@ -55,9 +55,9 @@ llm630 cmake --build build/webrtc_detect --target run
 
 アプリの実行中に、PC のブラウザーで <http://127.0.0.1:8080/> を開きます。Ctrl-C で終了します。
 
-使うモデルは、最初の `cmake` で決まります。
+使うモデルは、最初に `cmake` を実行したとき（構成時）に決まります。
 
-| 最初の `cmake` の条件 | 使うモデル |
+| 最初の `cmake` 実行時の条件 | 使うモデル |
 |---|---|
 | `-DMODEL=models/out/名前.axmodel` を付けた | 指定したモデル |
 | 付けず、`models/out/yolo26n-480-npu2.axmodel` がある | その YOLO26n |

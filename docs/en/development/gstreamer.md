@@ -25,7 +25,7 @@ gst-launch-1.0 -e axcamerasrc num-buffers=300 ! axh264enc bitrate=20000 ! h264pa
 
 In this pipeline, the encoder reads the camera's output buffers directly and does not copy the frames (zero-copy). In the measurement on 2026-12-20, the pipeline processed 600 frames in 4K with no copies and no dropped frames. In an earlier measurement, the process used 18 % of one CPU.
 
-You can combine the elements with other elements, too. Other elements can access the camera's buffers as ordinary memory. `axh264enc` copies frames made by other elements into hardware memory before it encodes them. The log of `GST_DEBUG=axh264enc:6` shows which frames were copied.
+You can combine `axcamerasrc` and `axh264enc` with other elements, too. The camera's buffers can be mapped as ordinary memory. `axh264enc` copies frames made by other elements into hardware memory before it encodes them. The log of `GST_DEBUG=axh264enc:6` shows which frames were copied.
 
 ## Properties
 
@@ -59,7 +59,7 @@ Measured on 2026-12-20 with a light source that blinked at 298 Hz. Before the fi
 
 An app can draw shapes and text into the frame between the camera and the encoder. In the measurement, drawing ten bounding boxes with text into a 4K frame with OpenCV took 6 to 9 ms. Synchronizing the CPU cache (invalidating it on map and flushing it on unmap) took another 2 to 5 ms.
 
-There are two ways to draw without copying the frame.
+There are two ways to draw without copying the frame. Whether a copy occurs depends on whether anything else holds a reference to the buffer and its memory.
 
 ### Pad probe
 
@@ -69,11 +69,17 @@ This method adds a pad probe to a pad between the camera and the encoder and dra
 2. Call `gst_video_frame_map()` to map the frame for reading and writing.
 3. Draw into the frame, then unmap it.
 
+This method avoids the copy only when nothing else holds a reference to the buffer. In a pipeline with no branch between the camera and the encoder, a measurement of 300 frames showed no copies (2026-12-20).
+
+On a pad after a `tee`, the other branches hold a reference to the same buffer. In this case, `gst_buffer_make_writable()` duplicates only the buffer structure, and the memory stays shared. Shared memory cannot be mapped for writing, so GStreamer copies the frame in the map of step 2 ([gst_buffer_map](https://gstreamer.freedesktop.org/documentation/gstreamer/gstbuffer.html#gst_buffer_map)). We confirmed this behavior with GStreamer 1.24.2 on a computer (2026-12-23). It was not measured on the board.
+
 ### appsink and appsrc
 
 This method receives the buffers with appsink, draws in the app and sends the buffers to the encoder with appsrc.
 
-appsink keeps a reference to its last buffer. Calling `gst_video_frame_map()` for writing therefore copies the frame. To avoid the copy, map the memory of the buffer directly. Do the following in order.
+A buffer received from appsink is not writable, because appsink holds a reference to it as well. In the measurement, this was the same with `enable-last-sample=false` (2026-12-20). Calling `gst_buffer_make_writable()` on this buffer duplicates only the buffer structure, and the memory stays shared. Calling `gst_video_frame_map()` for writing after that copies the frame.
+
+To avoid the copy, map the memory of the buffer directly. Do the following in order.
 
 1. Call `gst_buffer_peek_memory(buffer, 0)` to get the memory of the buffer.
 2. Call `gst_memory_map()` to map that memory for reading and writing.

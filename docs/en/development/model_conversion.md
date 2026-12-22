@@ -13,10 +13,17 @@ flowchart LR
 
 ## Convert
 
+The following example converts the pretrained YOLO26n that Ultralytics publishes, at 480 × 480. Run `fetch` only once, the first time.
+
 ```bash
 models/build.sh fetch     # once: compiler (1.1 GB), YOLO26n, YOLO11n, calibration images, container for the export
 models/build.sh yolo models/dl/yolo26n.pt 480    # models/out/yolo26n-480-npu2.axmodel
-models/build.sh yolo my.pt 320    # a YOLO26 or YOLO11 model that you trained, at 320x320
+```
+
+To convert a YOLO26 or YOLO11 model that you trained, pass the model file and the input size. The following example converts `my.pt` at 320 × 320.
+
+```bash
+models/build.sh yolo my.pt 320    # models/out/my-320-npu2.axmodel
 ```
 
 In our measurement, one conversion took about 1 minute. The conversion has two stages. Both stages run in a container with networking disabled.
@@ -93,7 +100,7 @@ On 2026-12-21, we measured and compared the mAP50-95 on the board. The evaluatio
 | Head detection model (YOLO26s, 480 × 480) | 40.3 | **43.7** |
 | Head detection model (YOLO26s, 640 × 640) | 41.8 | **44.6** |
 
-Bold marks the higher value of the two methods. KL raised the mAP50-95 of the head detection models and lowered the mAP50-95 of the COCO models with 80 classes. For this reason, the default is MinMax. The calibration method does not change the detection time. For a model that you trained, convert it with both methods and compare the accuracy.
+Bold marks the higher mAP50-95 of the two methods. KL raised the mAP50-95 of the head detection models and lowered the mAP50-95 of the COCO models with 80 classes. For this reason, the default is MinMax. The calibration method does not change the detection time. For a model that you trained, convert it with both methods and compare the accuracy.
 
 ### YOLO11n
 

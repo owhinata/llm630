@@ -17,7 +17,7 @@ Two kinds of information in a register of the SoC determine the slot that boots 
 - **Slot selection bits**: specify the slot to boot next. `boot-slot A` and `boot-slot B` change these bits.
 - **Boot-success flag**: indicates that the system of the slot has finished booting. Debian sets this flag at the end of its boot process (`boot-good.service`).
 
-If the board is reset before the boot-success flag is set, the SPL switches to the other slot at the next boot. A reboot after the flag is set boots the same slot again.
+If the board is reset before the boot-success flag is set, the SPL switches to the other slot at the next boot. After Debian has set the boot-success flag, a reboot without changing the boot slot boots from A again.
 
 ```mermaid
 flowchart TB
@@ -28,8 +28,9 @@ flowchart TB
   B -- "Reboot" --> A
 ```
 
-- The 6.18 kernel resets the board automatically 10 seconds after a kernel panic (`panic=10` on the kernel command line). If the kernel hangs, the watchdog resets the board. Both resets come before the boot-success flag is set, so the stock system boots next.
-- In measurements, the board switched to the stock system 26 seconds after a kernel panic, and 44 seconds after the kernel hung (measured on 2026-12-20 with 6.18.57).
+- On Linux 6.18, a kernel panic resets the board after 10 seconds (`panic=10` on the kernel command line). If the kernel hangs, the watchdog resets the board.
+- If one of these resets happens before the boot-success flag of slot A is set, the stock system (B) boots next. If it happens after the flag is set, the selection logic of the SPL boots from A again (not measured).
+- We measured a kernel panic and a hang with the boot-success flag left unset. The stock system became reachable 26 seconds after the kernel panic and 44 seconds after the hang (2026-12-20, 6.18.57).
 - The stock system sets the slot selection bits to A at every boot. A reboot from the stock system therefore makes the board retry booting Debian (A).
 - When you switch the power off and on again, the board always boots from A.
 

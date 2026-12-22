@@ -92,7 +92,7 @@ uname -r           # run in the board's shell; prints 6.18.70+
 sudo boot-slot     # prints: running from A, ...
 ```
 
-Next, set up [Connecting to the board](connections.md) and [Wi-Fi and microSD](wifi_sd.md).
+Next, connect to the board as described in [Connecting to the board](connections.md) and, if needed, set up [Wi-Fi and microSD](wifi_sd.md).
 
 ## Update the kernel and Debian
 

@@ -86,9 +86,14 @@ The app prints one line per frame. The line has the frame number and, for each d
 
 ## Change the model
 
-With the default model, the video covers only a 320 × 180 area of the 320 × 320 input. The app may therefore fail to detect small or distant objects. A 640 × 640 model detects them more easily, but is slightly too slow for 30 fps. In the measurement, the detection time was 12.9 ms, and 35 ms per frame together with scaling. Keeping 30 fps requires processing a frame within 33.3 ms.
+With the default model, the video covers only a 320 × 180 area of the 320 × 320 input. The app may therefore fail to detect small or distant objects. A 640 × 640 model detects them more easily. In the measurement, however, the detection time was 12.9 ms and the processing time per frame, together with scaling, was 35 ms. This exceeds the 33.3 ms that 30 fps requires.
+
+The following example converts YOLO11n at 640 × 640 and uses it in camera_detect. Run `models/build.sh fetch` only once, the first time.
 
 ```bash
+models/build.sh fetch                            # once
+models/build.sh yolo models/dl/yolo11n.pt 640    # models/out/yolo11n-640-npu2.axmodel
+
 llm630 cmake -S apps/camera_detect -B build/camera_detect -DMODEL=models/out/yolo11n-640-npu2.axmodel
 llm630 cmake --build build/camera_detect --target run
 ```

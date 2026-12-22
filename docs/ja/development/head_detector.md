@@ -32,7 +32,7 @@ python fetch_heads.py heads                          # 1 回だけ。約 18 GB
 
 ## 変換する
 
-学習でできた 2 つのファイルを、変換に使う PC の `models/dl/` にコピーします。変換に使う PC では、先に `models/build.sh fetch` を実行しておきます（[モデルの変換](model_conversion.md#変換する)）。その後、次のコマンドで変換します。
+学習で生成された 2 つのファイルを、変換に使う PC の `models/dl/` にコピーします。変換に使う PC では、先に `models/build.sh fetch` を実行しておきます（[モデルの変換](model_conversion.md#変換する)）。その後、次のコマンドで変換します。
 
 ```bash
 CALIBRATION=KL IMAGES=models/dl/heads.zip models/build.sh yolo models/dl/yolo26s-head.pt 640
@@ -76,9 +76,9 @@ llm630 cmake --build build/webrtc_detect --target run
 !!! warning "匿名化を保証する機能ではありません"
     検出漏れやトラッキングの失敗があると、顔が映ることがあります。
 
-## 量子化の精度を上げる追加の検討
+## 量子化後の精度を改善する検討
 
-YOLO26s の頭部検出モデル（640 × 640）を対象に、量子化後の mAP50-95 を上げる方法を検討しました。KL だけを使う場合（44.6）を上回る方法はありませんでした。
+YOLO26s の頭部検出モデル（640 × 640）を対象に、量子化後の mAP50-95 を上げる方法を検討しました。測定した手法の中では、KL だけを使う場合の mAP50-95（44.6）が最も高い値でした。AdaRound は未測定です。
 
 MinMax、KL、MSE、Percentile は、Pulsar2 のキャリブレーション方式です。量子化対応学習（QAT）は、8 ビットの量子化を模擬しながら学習する方法です。
 

@@ -76,9 +76,9 @@ When the specified model has `head` as its only class, webrtc_detect automatical
 !!! warning "This feature does not guarantee anonymization"
     A face can remain visible when the model misses a head or tracking fails.
 
-## Additional attempts to improve quantization accuracy
+## Attempts to improve the accuracy after quantization
 
-We looked for ways to raise the mAP50-95 after quantization of the YOLO26s head detection model (640 × 640). No method was better than KL alone (44.6).
+We looked for ways to raise the mAP50-95 after quantization of the YOLO26s head detection model (640 × 640). Among the methods that we measured, KL alone gave the highest mAP50-95 (44.6). AdaRound was not measured.
 
 MinMax, KL, MSE and Percentile are calibration methods of Pulsar2. Quantization-aware training (QAT) trains the model while simulating 8-bit quantization.
 

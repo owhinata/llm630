@@ -79,4 +79,4 @@ sudo poweroff
 
 ## 出荷時のシステムを起動したとき
 
-[スロット B](boot_slots.md) の出荷時のシステムは、ログインの方法が異なります。`adb shell` は root のシェルになり、SSH でも root を使います。ユーザー `debian` と鍵 `~/.ssh/llm630` は、Debian でだけ使えます。
+[スロット B](boot_slots.md) の出荷時のシステムは、ログインの方法が異なります。`adb shell` は root のシェルになり、SSH でも root を使います。ユーザー `debian` と鍵 `~/.ssh/llm630` は、Debian でのみ使えます。

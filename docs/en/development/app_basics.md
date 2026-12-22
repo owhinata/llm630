@@ -75,6 +75,8 @@ The model that is used without `-DMODEL` depends on the app.
 - To use the model that is included in the stock system, pass `-DMODEL=` (an empty value).
 - To go back to the app's default model, pass `-UMODEL`.
 
+`deploy` copies the stock system's model only when the app's directory has no file with the same name. Give a model that you made a name different from the stock system's models (`yolo11n.axmodel`, `qwen2.5-0.5B-prefill-20e`). If you have transferred a model with the same name, the app uses that model even when you pass `-DMODEL=`.
+
 `RUN_COMMAND` is a cache variable, too. To go back to the default command, pass `-URUN_COMMAND`.
 
 ## Tests

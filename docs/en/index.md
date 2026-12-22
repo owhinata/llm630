@@ -2,7 +2,7 @@
 
 This guide describes a development environment that runs Linux 6.18 and Debian 13 on the [M5Stack LLM630 Compute Kit](https://docs.m5stack.com/en/core/LLM630%20Compute%20Kit) (Axera AX630C). It explains how to build the kernel and Debian and install them on the board, and how to build and run apps.
 
-The board ships with Linux 4.19 and Ubuntu 22.04. Axera provides its drivers only for Linux 4.19. [This repository](https://github.com/owhinata/llm630) relinks those drivers for Linux 6.18. It also contains apps and GStreamer elements that use them.
+The board ships with Linux 4.19 and Ubuntu 22.04. Axera provides its drivers only for Linux 4.19. [This repository](https://github.com/owhinata/llm630) implements the OS abstraction layer (OSAL) between the drivers and the kernel for Linux 6.18, and relinks Axera's drivers so that they run on Linux 6.18. It also contains sample apps and GStreamer elements that use these drivers.
 
 ## Supported and tested features
 
@@ -16,7 +16,7 @@ Tested on the board in December 2026. The performance figures are the values mea
 | Large language model (LLM) | Qwen2.5 0.5B on the NPU, 11 tokens/s |
 | System | Linux 6.18.70, Debian 13. eMMC, microSD, Wi-Fi (2.4 GHz), USB (adb), SSH. Boots in about 20 seconds |
 
-The following features do not work or are untested.
+The following features are unsupported or untested.
 
 - Ethernet, Bluetooth, audio and the video decoder are untested.
 - Display output is not supported.
@@ -68,7 +68,7 @@ The repository does not contain Axera's SDK, drivers or libraries. Users get the
 ## Getting started
 
 1. Follow [Build and install](setup/getting_started.md) to build the kernel and Debian and install them on the board.
-2. Follow [Connecting to the board](setup/connections.md) and [Wi-Fi and microSD](setup/wifi_sd.md) to set up the connection to the board, Wi-Fi and the microSD card.
+2. Follow [Connecting to the board](setup/connections.md) to connect to the board. If needed, follow [Wi-Fi and microSD](setup/wifi_sd.md) to set up Wi-Fi and the microSD card.
 3. Follow [Build and run an app](development/app_basics.md) to run a sample app.
 
 ```bash

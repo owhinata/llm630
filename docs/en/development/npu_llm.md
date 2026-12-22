@@ -51,7 +51,7 @@ python3 encode.py $M/qwen.tiktoken "What is the capital of Japan?" | ./npu_llm $
 
 ## Limitations
 
-- Token selection is always greedy: the app selects the token with the highest score.
+- Token selection uses greedy decoding: the app always selects the token with the highest score.
 - The app processes each line of standard input as an independent conversation. It does not carry over the conversation of earlier lines.
 - The app processes only the first 128 tokens of the input as a block. It processes the rest of the input one token at a time, so each of these tokens takes as long as a generated token. In our measurement, an input of 198 tokens took 6.6 seconds until the first token.
 - The input and the generated text together are limited to 1023 tokens.

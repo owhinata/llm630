@@ -2,7 +2,7 @@
 
 [M5Stack LLM630 Compute Kit](https://docs.m5stack.com/en/core/LLM630%20Compute%20Kit)（Axera AX630C）で Linux 6.18 と Debian 13 を動作させる、開発環境のガイドです。カーネルと Debian をビルドしてボードにインストールする手順と、アプリをビルドして実行する手順を説明します。
 
-出荷時のボードは、Linux 4.19 と Ubuntu 22.04 で動作します。Axera が提供するドライバーは、Linux 4.19 向けだけです。[このリポジトリ](https://github.com/owhinata/llm630)は、そのドライバーを Linux 6.18 向けに再リンクします。そのドライバーを使うアプリと GStreamer エレメントも含みます。
+出荷時のボードは、Linux 4.19 と Ubuntu 22.04 で動作します。Axera が提供するドライバーは、Linux 4.19 向けだけです。[このリポジトリ](https://github.com/owhinata/llm630)では、ドライバーとカーネルの間の OS 抽象化層（OSAL）を Linux 6.18 向けに実装し、Axera のドライバーを再リンクして、Linux 6.18 で使えるようにしています。このドライバーを使うサンプルアプリと GStreamer エレメントも含みます。
 
 ## 動作確認済みの機能
 
@@ -11,12 +11,12 @@
 | 機能 | 確認した内容 |
 |---|---|
 | カメラ（SC850SL） | ハードウェア ISP を通した 3840 × 2160、最大 30 fps |
-| H.264 | カメラの 4K 映像を、GStreamer で 30 fps でエンコード。フレームのコピーなし（ゼロコピー） |
+| H.264 | カメラの 4K、30 fps の映像を、GStreamer でエンコード。フレームのコピーなし（ゼロコピー） |
 | 物体検出 | NPU 上の YOLO26。YOLO26n（480 × 480）の検出処理時間は、1 フレームあたり 5.7 ms（NPU の推論 + CPU での後処理）。検出枠（バウンディングボックス）を描画した映像を、ブラウザーで表示できる（WebRTC） |
 | 大規模言語モデル（LLM） | NPU 上の Qwen2.5 0.5B、11 トークン/秒 |
 | システム | Linux 6.18.70、Debian 13。eMMC、microSD、Wi-Fi（2.4 GHz）、USB（adb）、SSH。起動時間は約 20 秒 |
 
-次の機能は、動作しないか、未確認です。
+次の機能は、未対応または未確認です。
 
 - 有線 LAN、Bluetooth、音声、動画デコーダーは未確認です。
 - 画面出力には対応していません。
@@ -68,7 +68,7 @@ Axera の SDK、ドライバー、ライブラリは、リポジトリに含ま�
 ## 始め方
 
 1. [ビルドとインストール](setup/getting_started.md)の手順で、カーネルと Debian をビルドし、ボードにインストールします。
-2. [ボードへの接続](setup/connections.md)と [Wi-Fi と microSD](setup/wifi_sd.md) の手順で、ボードへの接続、Wi-Fi、microSD を設定します。
+2. [ボードへの接続](setup/connections.md)の手順で、ボードに接続します。必要に応じて、[Wi-Fi と microSD](setup/wifi_sd.md) の手順で Wi-Fi と microSD を設定します。
 3. [アプリのビルドと実行](development/app_basics.md)の手順で、サンプルアプリを実行します。
 
 ```bash

@@ -86,9 +86,14 @@ cd /home/debian/work/camera_detect
 
 ## モデルを変更する
 
-既定のモデルでは、入力（320 × 320）のうち、映像に当たるのは 320 × 180 の部分です。そのため、小さい物体や遠くの物体は検出できないことがあります。640 × 640 のモデルを使うと、それらを検出しやすくなりますが、30 fps には少し足りません。測定では、検出処理時間が 12.9 ms、縮小と合わせて 1 フレームあたり 35 ms でした。30 fps を保つには、1 フレームを 33.3 ms 以内に処理する必要があります。
+既定のモデルでは、入力（320 × 320）のうち、映像に当たるのは 320 × 180 の部分です。そのため、小さい物体や遠くの物体は検出できないことがあります。640 × 640 のモデルを使うと、それらを検出しやすくなります。ただし、測定では、検出処理時間が 12.9 ms、縮小と合わせた 1 フレームあたりの処理時間が 35 ms で、30 fps に必要な 33.3 ms を超えました。
+
+次の例は、YOLO11n を 640 × 640 で変換し、camera_detect で使います。`models/build.sh fetch` は、最初に 1 回だけ実行します。
 
 ```bash
+models/build.sh fetch                            # 1 回だけ
+models/build.sh yolo models/dl/yolo11n.pt 640    # models/out/yolo11n-640-npu2.axmodel
+
 llm630 cmake -S apps/camera_detect -B build/camera_detect -DMODEL=models/out/yolo11n-640-npu2.axmodel
 llm630 cmake --build build/camera_detect --target run
 ```
