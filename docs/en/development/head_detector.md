@@ -90,4 +90,4 @@ MinMax, KL, MSE and Percentile are calibration methods of Pulsar2. Quantization-
 | Quantization-aware training (QAT) + KL | 41.2 | Lower (below the baseline) |
 | MSE | 42.6 | Lower than KL |
 | Percentile | 40.2 | Lower than KL |
-| Pulsar2's AdaRound (`--quant.enable_adaround`) | Not measured | Not run: it processes one image at a time on the CPU and was estimated to take about 90 hours |
+| Pulsar2's AdaRound (`--quant.enable_adaround`) | Not measured | It processes one image at a time on the CPU. We stopped it after the start, because its speed indicated about 90 hours to finish |

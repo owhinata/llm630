@@ -90,4 +90,4 @@ MinMax、KL、MSE、Percentile は、Pulsar2 のキャリブレーション方�
 | 量子化対応学習（QAT）+ KL | 41.2 | 下がった（基準より低い） |
 | MSE | 42.6 | KL より低い |
 | Percentile | 40.2 | KL より低い |
-| Pulsar2 の AdaRound（`--quant.enable_adaround`） | 未測定 | CPU で 1 枚ずつ処理し、約 90 時間かかる見込みのため、実行していない |
+| Pulsar2 の AdaRound（`--quant.enable_adaround`） | 未測定 | CPU で 1 枚ずつ処理する。開始後の速度から、完了まで約 90 時間かかる見込みだったため、中止した |

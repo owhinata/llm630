@@ -96,8 +96,8 @@ detector, MSE gave 42.6 and Percentile 40.2. The speed is the same.
 
 Training with simulated 8-bit numbers (quantization-aware training, 2 epochs, 1.5 hours) did not help it: it
 raised MinMax from 41.8 to 44.5, no better than KL alone, and KL after it gave 41.2. Pulsar2's
-`--quant.enable_adaround` was not run: it works on the CPU, one picture at a time, and would have taken about
-90 hours.
+`--quant.enable_adaround` was stopped soon after its start: it works on the CPU, one picture at a time, and
+would have taken about 90 hours.
 
 ### YOLO11n
 
