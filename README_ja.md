@@ -72,7 +72,8 @@ rootfs/build.sh        # ドライバーと GStreamer の要素を含む Debian
 
 インストールが終わったら、[Wi-Fi と microSD カード](rootfs/README.md)を設定してください。
 
-`./install.sh restore backups/日時` で、バックアップのカーネルに戻せます。再起動すると、`/debian13` が残る以外は元の状態に戻ります。
+`./install.sh restore backups/日時` は、バックアップのカーネルとデバイスツリーをスロット A に書き戻します。最初のバックアップを指定すると、
+再起動の後に純正のシステムが起動します。スロット B とルートファイルシステムは元に戻しません。`/debian13` と `/debian13.old` は残ります。
 
 ## アプリのビルドと実行
 

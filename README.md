@@ -72,8 +72,9 @@ until it is done.** It asks before it writes, and:
 
 After the installation, set up [Wi-Fi and the microSD card](rootfs/README.md).
 
-`./install.sh restore backups/DATE` writes the kernel of a backup back. After a restart, the board is as before,
-apart from the directory `/debian13`.
+`./install.sh restore backups/DATE` writes the kernel and the device tree of a backup back to slot A. With the
+first backup, the stock system starts after a restart. Slot B and the root file system are not restored:
+`/debian13` and `/debian13.old` stay.
 
 ## Build and run an app
 
