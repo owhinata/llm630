@@ -59,7 +59,7 @@ Measured on 2026-12-20 with a light source that blinked at 298 Hz. Before the fi
 
 An app can draw shapes and text into the frame between the camera and the encoder. In the measurement, drawing ten bounding boxes with text into a 4K frame with OpenCV took 6 to 9 ms. Synchronizing the CPU cache (invalidating it on map and flushing it on unmap) took another 2 to 5 ms.
 
-There are two ways to draw without copying the frame. Whether a copy occurs depends on whether anything else holds a reference to the buffer and its memory.
+There are two ways to draw without copying the frame. Whether a copy occurs depends on factors such as the references to the buffer and whether its memory is writable.
 
 ### Pad probe
 
@@ -77,7 +77,7 @@ On a pad after a `tee`, the other branches hold a reference to the same buffer. 
 
 This method receives the buffers with appsink, draws in the app and sends the buffers to the encoder with appsrc.
 
-A buffer received from appsink is not writable, because appsink holds a reference to it as well. In the measurement, this was the same with `enable-last-sample=false` (2026-12-20). Calling `gst_buffer_make_writable()` on this buffer duplicates only the buffer structure, and the memory stays shared. Calling `gst_video_frame_map()` for writing after that copies the frame.
+In our measurements on the board (GStreamer 1.26.2) and on a computer (GStreamer 1.24.2), a buffer received from appsink was not writable, because appsink holds a reference to it as well. This was the same with `enable-last-sample=false` (board: 2026-12-20, computer: 2026-12-23). Calling `gst_buffer_make_writable()` on this buffer duplicates only the buffer structure, and the memory stays shared. Calling `gst_video_frame_map()` for writing after that copies the frame.
 
 To avoid the copy, map the memory of the buffer directly. Do the following in order.
 
