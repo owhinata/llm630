@@ -3,7 +3,7 @@
 Linux 6.18 and Debian 13 for the [M5Stack LLM630 Compute Kit](https://docs.m5stack.com/en/core/LLM630%20Compute%20Kit)
 (Axera AX630C), with the camera, the NPU and the video encoder working.
 
-[日本語版はこちら](README_ja.md)
+[日本語版はこちら](README_ja.md) | [Documentation](https://owhinata.github.io/llm630/en/)
 
 The board comes with Linux 4.19 and Ubuntu 22.04, and Axera's drivers exist only for that kernel. This
 repository links them again for 6.18, and has apps and GStreamer elements that use them.

@@ -3,7 +3,7 @@
 [M5Stack LLM630 Compute Kit](https://docs.m5stack.com/en/core/LLM630%20Compute%20Kit)（Axera AX630C）で
 Linux 6.18 と Debian 13 を動かすための開発環境です。カメラ、NPU、動画エンコーダーが使えます。
 
-[English](README.md)
+[English](README.md) | [ドキュメント](https://owhinata.github.io/llm630/)
 
 出荷時のボードは Linux 4.19 と Ubuntu 22.04 で動き、Axera のドライバーもそのカーネル用しかありません。
 このリポジトリでは、そのドライバーを 6.18 向けにつなぎ直し、それを使うアプリと GStreamer の要素を用意しています。
