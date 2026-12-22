@@ -1,0 +1,1642 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Development guide for running Linux 6.18 and Debian 13 on the M5Stack LLM630 Compute Kit">
+      
+      
+      
+        <link rel="canonical" href="https://owhinata.github.io/llm630/en/technical/gstreamer_elements/">
+      
+      
+        <link rel="prev" href="../rootfs/">
+      
+      
+        <link rel="next" href="../quantization/">
+      
+      
+        
+          <link rel="alternate" href="../../../technical/gstreamer_elements/" hreflang="ja">
+        
+          <link rel="alternate" href="./" hreflang="en">
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>GStreamer element internals - LLM630 Compute Kit Development Guide</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#gstreamer-element-internals" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../" title="LLM630 Compute Kit Development Guide" class="md-header__button md-logo" aria-label="LLM630 Compute Kit Development Guide" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            LLM630 Compute Kit Development Guide
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              GStreamer element internals
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="ダークモードに切り替え"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="ダークモードに切り替え" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="ライトモードに切り替え"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="ライトモードに切り替え" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="../../../technical/gstreamer_elements/" hreflang="ja" class="md-select__link">
+              日本語
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/owhinata/llm630" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../" class="md-tabs__link">
+        
+  
+  
+    
+  
+  LLM630 Compute Kit Development Guide
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../setup/getting_started/" class="md-tabs__link">
+          
+  
+  
+  Setup
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../development/app_basics/" class="md-tabs__link">
+          
+  
+  
+  Development
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../board/" class="md-tabs__link">
+          
+  
+  
+  Technical
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+  
+
+<nav class="md-nav md-nav--primary md-nav--lifted md-nav--integrated" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../" title="LLM630 Compute Kit Development Guide" class="md-nav__button md-logo" aria-label="LLM630 Compute Kit Development Guide" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    LLM630 Compute Kit Development Guide
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/owhinata/llm630" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LLM630 Compute Kit Development Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Setup
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Setup
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/getting_started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build and install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/connections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Connecting to the board
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/wifi_sd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wi-Fi and microSD
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/boot_slots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Boot slots and recovery
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Development
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/app_basics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build and run an app
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/camera_detect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    camera_detect
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/webrtc_detect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    webrtc_detect
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/npu_llm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    npu_llm
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/gstreamer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GStreamer elements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/model_conversion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Model conversion
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/head_detector/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Train and convert a head detection model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Technical
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Technical
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../board/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Board overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../boot_flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Boot flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../kernel_6.18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The Linux 6.18 kernel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../axera_osal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using Axera's drivers on Linux 6.18 (OSAL)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../thermal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Thermal throttling
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rootfs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The Debian root file system
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GStreamer element internals
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GStreamer element internals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#structure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Structure
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#data-flow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Data flow
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#wrapping-a-frame-in-a-gstbuffer-libaxbuffer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Wrapping a frame in a GstBuffer (libaxbuffer)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Wrapping a frame in a GstBuffer (libaxbuffer)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#access-from-the-cpu" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Access from the CPU
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#duplicated-buffers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Duplicated buffers
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#axcamerasrc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        axcamerasrc
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#axh264enc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        axh264enc
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="axh264enc">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#frames-made-by-other-elements" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Frames made by other elements
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#flicker-suppression-banding-from-lamps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Flicker suppression (banding from lamps)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#measurement-results" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Measurement results
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#implementation-findings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Implementation findings
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#unverified-items" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unverified items
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quantization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quantization and accuracy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../yolo26_double_boxes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Duplicate detections in YOLO26
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../super_resolution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Super-resolution study
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="gstreamer-element-internals">GStreamer element internals<a class="headerlink" href="#gstreamer-element-internals" title="Permanent link">&para;</a></h1>
+<p><code>axcamerasrc</code> and <code>axh264enc</code> are the elements that give GStreamer access to the camera and the encoder of this board. This page explains their implementation. The key point is zero-copy: a camera frame stays in hardware memory, is wrapped in a GStreamer buffer and reaches the encoder without being copied. In the measurement on 2026-12-20, the elements processed 600 frames in 4K with no copies and no dropped frames.</p>
+<p><a href="../../development/gstreamer/">GStreamer elements</a> explains how to use the elements and lists their properties.</p>
+<h2 id="structure">Structure<a class="headerlink" href="#structure" title="Permanent link">&para;</a></h2>
+<p>The source is in <code>rootfs/gst_axera/src/</code>.</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Build output</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>axbuffer.cc</code>, <code>axbuffer.h</code></td>
+<td><code>libaxbuffer.so</code></td>
+<td>Wraps Axera frames in GStreamer buffers. Also contains the SDK initialization</td>
+</tr>
+<tr>
+<td><code>camerasrc.cc</code></td>
+<td>The plugin <code>libgstaxera.so</code></td>
+<td><code>axcamerasrc</code></td>
+</tr>
+<tr>
+<td><code>h264enc.cc</code></td>
+<td>Same as above</td>
+<td><code>axh264enc</code></td>
+</tr>
+<tr>
+<td><code>plugin.cc</code></td>
+<td>Same as above</td>
+<td>Registration of the two elements</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><code>libaxbuffer.so</code> is installed in <code>/usr/local/lib</code>, and the plugin in the GStreamer plugin directory. <code>rootfs/build.sh</code> builds them and installs them into the Debian root file system.</li>
+<li>The code that opens the camera is the source of <a href="../../development/camera_detect/">camera_detect</a> (<code>camera.cc</code>, <code>sdk.cc</code>), compiled into <code>libaxbuffer.so</code> unchanged. The SDK memory is allocated to fit the camera frames, so the camera code is in this library, too.</li>
+<li>Apps can link to <code>libaxbuffer.so</code>, too. This lets the elements and the app share one SDK.</li>
+</ul>
+<h2 id="data-flow">Data flow<a class="headerlink" href="#data-flow" title="Permanent link">&para;</a></h2>
+<pre class="mermaid"><code>flowchart LR
+  SRC["axcamerasrc&lt;br&gt;Wraps the frame that the ISP wrote&lt;br&gt;in a GstBuffer"] -- "only a reference to the frame" --&gt; MID["App, tee, etc.&lt;br&gt;Maps the frame from the CPU to draw"]
+  MID --&gt; ENC["axh264enc&lt;br&gt;Passes the physical address of the frame&lt;br&gt;to the encoder"]
+  OTHER["Frames made by other elements&lt;br&gt;Ordinary memory"] -- "copied and passed" --&gt; ENC
+  ENC -- "H.264 data" --&gt; OUT["h264parse, etc."]</code></pre>
+<p>The frames are in memory that the drivers manage (2.5 GiB outside the memory that Linux manages). The ISP, the scaler, the NPU and the encoder pass frames to each other by physical addresses in this memory. A <code>GstBuffer</code> that flows between the elements only refers to the frame. When the last reference is released, the frame returns to the camera.</p>
+<h2 id="wrapping-a-frame-in-a-gstbuffer-libaxbuffer">Wrapping a frame in a GstBuffer (libaxbuffer)<a class="headerlink" href="#wrapping-a-frame-in-a-gstbuffer-libaxbuffer" title="Permanent link">&para;</a></h2>
+<p><a href="https://github.com/owhinata/llm630/blob/6848d7b22a5ef6ac91f1debbe7335fe1b392810f/rootfs/gst_axera/src/axbuffer.cc">axbuffer.cc</a> implements its own allocator. The name of the memory type is <code>AxeraMemory</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/owhinata/llm630/blob/6848d7b22a5ef6ac91f1debbe7335fe1b392810f/rootfs/gst_axera/src/axbuffer.cc#L133">ax::Wrap()</a></td>
+<td>Makes a <code>GstBuffer</code> with one <code>GstMemory</code> from one NV12 frame. Sets the stride (the number of bytes per row) and the plane offsets in the <code>GstVideoMeta</code>. Also takes a release function to call when the frame is no longer needed</td>
+</tr>
+<tr>
+<td><a href="https://github.com/owhinata/llm630/blob/6848d7b22a5ef6ac91f1debbe7335fe1b392810f/rootfs/gst_axera/src/axbuffer.cc#L155">ax::GetPicture()</a></td>
+<td>Gets the SDK structure (<code>AX_VIDEO_FRAME_T</code>) that describes the frame from a buffer. Returns a null pointer for a buffer that is not Axera memory and for a buffer that holds only part of a frame</td>
+</tr>
+<tr>
+<td><a href="https://github.com/owhinata/llm630/blob/6848d7b22a5ef6ac91f1debbe7335fe1b392810f/rootfs/gst_axera/src/axbuffer.cc#L121">ax::GetSdk()</a></td>
+<td>Returns the SDK of the process. Initializes it on the first call and shuts it down when no reference remains</td>
+</tr>
+</tbody>
+</table>
+<h3 id="access-from-the-cpu">Access from the CPU<a class="headerlink" href="#access-from-the-cpu" title="Permanent link">&para;</a></h3>
+<p>Other elements can map this buffer as ordinary memory. The allocator then behaves as follows.</p>
+<ul>
+<li><strong>It maps the memory with the CPU cache enabled.</strong> Reading this memory from the CPU took 9.3 ms per MB without the cache and 0.65 ms with the cache (measured on 2026-12-20). A 4K frame is about 12 MB, so access without the cache is too slow for 30 fps (frames per second).</li>
+<li><strong>On map</strong>, it invalidates the CPU cache. The CPU may already have read the content from before the hardware wrote the frame.</li>
+<li><strong>On unmap after a map for writing</strong>, it writes the content of the CPU cache out to memory (flush). Without the flush, what was drawn does not reach the encoder.</li>
+<li>The hardware reuses a small number of blocks. The allocator maps each block only once and keeps the mapping.</li>
+</ul>
+<p>Drawing into a 4K frame with OpenCV took the following times (measured on 2026-12-20).</p>
+<table>
+<thead>
+<tr>
+<th>Processing</th>
+<th>Time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Map (cache invalidation)</td>
+<td>1.1 to 2.1 ms</td>
+</tr>
+<tr>
+<td>Drawing 10 bounding boxes with text</td>
+<td>5.4 to 9.4 ms</td>
+</tr>
+<tr>
+<td>Unmap (cache flush)</td>
+<td>1.0 to 2.4 ms</td>
+</tr>
+<tr>
+<td>For reference: copying one 4K frame</td>
+<td>about 33 ms</td>
+</tr>
+</tbody>
+</table>
+<h3 id="duplicated-buffers">Duplicated buffers<a class="headerlink" href="#duplicated-buffers" title="Permanent link">&para;</a></h3>
+<p>GStreamer sometimes duplicates a buffer to make one that differs only in its timestamps or flags. To keep the frame itself from being copied, the allocator returns a read-only memory that refers to the same frame (<a href="https://github.com/owhinata/llm630/blob/6848d7b22a5ef6ac91f1debbe7335fe1b392810f/rootfs/gst_axera/src/axbuffer.cc#L66">Share()</a>). On an attempt to write to a frame that has other references, GStreamer copies the frame at that moment (copy-on-write).</p>
+<h2 id="axcamerasrc">axcamerasrc<a class="headerlink" href="#axcamerasrc" title="Permanent link">&para;</a></h2>
+<p><a href="https://github.com/owhinata/llm630/blob/787183788ec3fea89220798f775ba91c1a890dce/rootfs/gst_axera/src/camerasrc.cc">camerasrc.cc</a> is a live source element derived from <code>GstPushSrc</code>.</p>
+<ul>
+<li><strong>Start and stop</strong>: The element opens the camera on start and closes it on stop. Each buffer also holds a reference to the camera, so the camera stays open until the last frame has been returned.</li>
+<li><strong>Frame acquisition</strong>: The element waits 100 ms at a time. If no frame arrives in 31 consecutive waits (about 3.1 seconds), it reports an error. When the pipeline stops, the element leaves the acquisition loop between these waits.</li>
+<li><strong>Timestamps</strong>: A camera frame carries its capture time on the SDK clock. The element computes the difference from the current time (the time elapsed since capture), subtracts it from the time on the GStreamer clock and uses the result as the buffer timestamp.</li>
+<li><strong>Missing frames</strong>: If the frame numbers are not consecutive, the element logs a warning and sets the discontinuity flag (<code>GST_BUFFER_FLAG_DISCONT</code>) on the buffer.</li>
+<li><strong>Latency</strong>: The element reports about 66 ms downstream, as the time from the middle of the exposure until the frame is complete.</li>
+<li><strong>Memory</strong>: The camera pool holds 6 frames. If downstream keeps holding many frames, the camera has fewer frames to use.</li>
+</ul>
+<p>The output format is fixed at NV12, 3840 × 2160, 30 fps. In a dark place, the automatic exposure lengthens the exposure time, so the actual frame rate is lower than 30 fps.</p>
+<h2 id="axh264enc">axh264enc<a class="headerlink" href="#axh264enc" title="Permanent link">&para;</a></h2>
+<p><a href="https://github.com/owhinata/llm630/blob/6848d7b22a5ef6ac91f1debbe7335fe1b392810f/rootfs/gst_axera/src/h264enc.cc">h264enc.cc</a> is an element derived from <code>GstVideoEncoder</code>.</p>
+<pre class="mermaid"><code>flowchart LR
+  U["Upstream thread&lt;br&gt;Sends frames"] -- "physical address of the frame" --&gt; E["Hardware encoder&lt;br&gt;At most 4 frames in the encoder"]
+  E -- "H.264 data" --&gt; R["Receiving thread&lt;br&gt;Matches the data to the original frame by timestamp"]
+  R --&gt; D["Downstream"]
+  R -- "signals a free slot" --&gt; U</code></pre>
+<ul>
+<li><strong>When the input format is set</strong>, the element creates the encoder channel. It uses the High profile and a constant bitrate (CBR). For the level, it selects the lowest one that fits the resolution and the frame rate. For the channel number, it uses a free one.</li>
+<li><strong>Sending</strong> (<a href="https://github.com/owhinata/llm630/blob/6848d7b22a5ef6ac91f1debbe7335fe1b392810f/rootfs/gst_axera/src/h264enc.cc#L349">HandleFrame()</a>): The encoder processes several frames at the same time. The element keeps at most 4 frames in the encoder and, when no slot is free, waits until one becomes free. If no slot is free after 2 seconds of waiting, it reports an error.</li>
+<li><strong>Receiving</strong> (<a href="https://github.com/owhinata/llm630/blob/6848d7b22a5ef6ac91f1debbe7335fe1b392810f/rootfs/gst_axera/src/h264enc.cc#L166">Receive()</a>): A dedicated thread gets the encoded data and passes it downstream. The data is small, so the thread copies it into an ordinary buffer.</li>
+<li><strong>Matching input and output</strong>: The element puts a timestamp on the frame when it sends it, and matches the output data to the original frame by this timestamp. It does not match by counting frames, because the encoder sometimes drops a frame. For a dropped frame, it logs a warning and finishes the frame without output.</li>
+<li><strong>Frame lifetime</strong>: GStreamer holds the input frame until its encoding is finished. Until then, the frame does not return to the camera.</li>
+<li><strong>Keyframe requests</strong>: The element passes a request from downstream to the encoder unchanged. WebRTC uses this when a new browser connects.</li>
+</ul>
+<h3 id="frames-made-by-other-elements">Frames made by other elements<a class="headerlink" href="#frames-made-by-other-elements" title="Permanent link">&para;</a></h3>
+<p>When the input is not Axera memory (when <code>ax::GetPicture()</code> returns a null pointer), the element copies the frame into a pool of 6 frames allocated for the encoder and then sends it (<a href="https://github.com/owhinata/llm630/blob/6848d7b22a5ef6ac91f1debbe7335fe1b392810f/rootfs/gst_axera/src/h264enc.cc#L323">SendCopy()</a>). Ordinary elements such as <code>videotestsrc</code> can therefore be connected, too.</p>
+<p>A frame passed to the encoder must be in a block of an SDK pool. When memory allocated with a different SDK function is passed, the send function succeeds, but no data comes out (verified on the board).</p>
+<p>With <code>GST_DEBUG=axh264enc:6</code>, the log shows <code>copied</code> for the frames that were copied.</p>
+<h2 id="flicker-suppression-banding-from-lamps">Flicker suppression (banding from lamps)<a class="headerlink" href="#flicker-suppression-banding-from-lamps" title="Permanent link">&para;</a></h2>
+<p>Under lamps that blink, horizontal bands (flicker) appear in the frame unless the exposure time is a multiple of the blinking period. The code that opens the camera (<a href="https://github.com/owhinata/llm630/blob/787183788ec3fea89220798f775ba91c1a890dce/apps/camera_detect/src/camera.cc#L219">camera.cc</a>) sets the SDK's automatic exposure as follows.</p>
+<ul>
+<li>It keeps the exposure time at a multiple of the period (10 ms for 50 Hz mains, 8.3 ms for 60 Hz). Gain makes up for the missing brightness. The SDK's default settings do this only at the shortest exposure time.</li>
+<li>It checks the brightness every 15 frames. When the frame is more than 2.5 times brighter than the target even at an exposure of 10 ms, it allows shorter exposure times, because a frame with flicker is better than an overexposed frame. When the exposure time becomes longer than 6 ms, it restores the original setting.</li>
+</ul>
+<p>Measured on 2026-12-20 with a light that blinked at 298 Hz. Before the fix, the bands had 1.9 % of the brightness at an exposure time of 8.4 ms. After the fix, they had 0.05 to 0.2 %. The source of this light was not identified.</p>
+<h2 id="measurement-results">Measurement results<a class="headerlink" href="#measurement-results" title="Permanent link">&para;</a></h2>
+<p>Measured on 2026-12-20 in a dark room.</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>From the camera to the encoder, 600 frames in 4K</td>
+<td>0 copies, 0 dropped frames</td>
+</tr>
+<tr>
+<td>Time elapsed since capture when the frame reached the element</td>
+<td>24 to 28 ms</td>
+</tr>
+<tr>
+<td>CPU usage of the process</td>
+<td>18 % of one CPU</td>
+</tr>
+<tr>
+<td>Encoding while drawing into 4K, 300 frames</td>
+<td>29.1 fps</td>
+</tr>
+</tbody>
+</table>
+<p>Some runs of the measurement with drawing had 22 to 28 fps. This was not separated from the effect of the camera's frame rate dropping in the dark.</p>
+<h2 id="implementation-findings">Implementation findings<a class="headerlink" href="#implementation-findings" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>A no-share flag causes more copies.</strong> With <code>GST_MEMORY_FLAG_NO_SHARE</code> set on the memory, the 4K frame was copied even when a buffer was duplicated only to change its timestamp. Implementing the <code>Share()</code> function above fixed this.</li>
+<li><strong>The sensor library does not declare its dependency.</strong> <code>libsns_sc850sl.so</code> uses functions of <code>libax_sys.so</code> but does not declare it as a dependency. To use the sensor library from a plugin, the code first reopens <code>libax_sys.so</code> so that other libraries can resolve its symbols (<code>RTLD_GLOBAL</code>).</li>
+<li><strong>A buffer received from appsink was not writable in the environments that we measured.</strong> These are the board (GStreamer 1.26.2, 2026-12-20) and a computer (GStreamer 1.24.2, 2026-12-23). The reason is that appsink holds a reference to the buffer as well, and this was the same with <code>enable-last-sample=false</code>. <code>gst_buffer_make_writable()</code> duplicates only the buffer structure, so mapping the frame for writing with <code>gst_video_frame_map()</code> after that copies the frame. Mapping the memory of the buffer directly does not copy it. However, write through a direct map only when nothing else, such as another branch of a <code>tee</code>, uses the same frame (<a href="../../development/gstreamer/">GStreamer elements</a>).</li>
+<li><strong>When appsink and appsrc are in one pipeline, set <code>async=false</code> on the sink elements.</strong> Without it, the pipeline stays in preroll at start (the state in which a sink element waits for its first buffer) and does not proceed.</li>
+<li><strong>The caps of appsrc need <code>interlace-mode=progressive</code>.</strong> The input caps of <code>axh264enc</code> require it.</li>
+<li><strong>An SDK function returns an error when a signal interrupts it.</strong> <code>camera_detect</code> blocks the termination signals (<code>SIGINT</code>, <code>SIGTERM</code>) and checks for them in its loop.</li>
+<li><strong>When idle, the encoder checks for the next frame every 20 ms.</strong> Sending one frame at a time and waiting for the result took about 24 ms per frame (measured on the board).</li>
+</ul>
+<h2 id="unverified-items">Unverified items<a class="headerlink" href="#unverified-items" title="Permanent link">&para;</a></h2>
+<ul>
+<li>When frames are sent to the encoder much faster than 30 fps, 1 to 2 frames are occasionally lost without notice. The cause is unknown. It has not happened with the camera input at 30 fps.</li>
+<li>The cause of the runs in which the frame rate of encoding while drawing dropped to 22 to 28 fps was not isolated.</li>
+<li>The behaviour when downstream of <code>axcamerasrc</code> keeps holding more than 6 frames is untested.</li>
+<li>Elements for H.265 and JPEG are not implemented. The hardware encoders work when they are used directly from the SDK (<a href="../axera_osal/">Using Axera's drivers on Linux 6.18 (OSAL)</a>).</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.tabs", "navigation.top", "navigation.sections", "toc.integrate", "search.suggest", "search.highlight", "content.code.copy"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

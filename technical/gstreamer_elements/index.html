@@ -1,0 +1,1642 @@
+
+<!doctype html>
+<html lang="ja" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="M5Stack LLM630 Compute Kit で Linux 6.18 と Debian 13 を動作させる開発環境のガイド">
+      
+      
+      
+        <link rel="canonical" href="https://owhinata.github.io/llm630/technical/gstreamer_elements/">
+      
+      
+        <link rel="prev" href="../rootfs/">
+      
+      
+        <link rel="next" href="../quantization/">
+      
+      
+        
+          <link rel="alternate" href="./" hreflang="ja">
+        
+          <link rel="alternate" href="../../en/technical/gstreamer_elements/" hreflang="en">
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>GStreamer エレメントの実装 - LLM630 Compute Kit 開発ガイド</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#gstreamer-エレメントの実装" class="md-skip">
+          コンテンツにスキップ
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="ヘッダー">
+    <a href="../.." title="LLM630 Compute Kit 開発ガイド" class="md-header__button md-logo" aria-label="LLM630 Compute Kit 開発ガイド" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            LLM630 Compute Kit 開発ガイド
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              GStreamer エレメントの実装
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="ダークモードに切り替え"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="ダークモードに切り替え" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="ライトモードに切り替え"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="ライトモードに切り替え" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="言語切り替え">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="ja" class="md-select__link">
+              日本語
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="../../en/technical/gstreamer_elements/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="検索" placeholder="検索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="検索">
+        
+        <button type="reset" class="md-search__icon md-icon" title="クリア" aria-label="クリア" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            検索を初期化
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/owhinata/llm630" title="リポジトリへ" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="タブ" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  LLM630 Compute Kit 開発ガイド
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../setup/getting_started/" class="md-tabs__link">
+          
+  
+  
+  セットアップ
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../development/app_basics/" class="md-tabs__link">
+          
+  
+  
+  開発
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../board/" class="md-tabs__link">
+          
+  
+  
+  技術情報
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+  
+
+<nav class="md-nav md-nav--primary md-nav--lifted md-nav--integrated" aria-label="ナビゲーション" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="LLM630 Compute Kit 開発ガイド" class="md-nav__button md-logo" aria-label="LLM630 Compute Kit 開発ガイド" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    LLM630 Compute Kit 開発ガイド
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/owhinata/llm630" title="リポジトリへ" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LLM630 Compute Kit 開発ガイド
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    セットアップ
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    セットアップ
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/getting_started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ビルドとインストール
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/connections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ボードへの接続
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/wifi_sd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wi-Fi と microSD
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/boot_slots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    起動スロットと復旧
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    開発
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    開発
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/app_basics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    アプリのビルドと実行
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/camera_detect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    camera_detect
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/webrtc_detect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    webrtc_detect
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/npu_llm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    npu_llm
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/gstreamer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GStreamer エレメント
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/model_conversion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    モデルの変換
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/head_detector/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    頭部検出モデルの学習と変換
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    技術情報
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    技術情報
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../board/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ボードの構成
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../boot_flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    起動の流れ
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../kernel_6.18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Linux 6.18 カーネル
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../axera_osal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Axera のドライバーを Linux 6.18 で使う（OSAL）
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../thermal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    温度による周波数制限（サーマルスロットリング）
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rootfs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Debian のルートファイルシステム
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GStreamer エレメントの実装
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GStreamer エレメントの実装
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="目次">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目次
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#構成" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        構成
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#データの流れ" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        データの流れ
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#画像を-gstbuffer-でラップするlibaxbuffer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        画像を GstBuffer でラップする（libaxbuffer）
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="画像を GstBuffer でラップする（libaxbuffer）">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#cpu-からのアクセス" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CPU からのアクセス
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#複製されたバッファー" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        複製されたバッファー
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#axcamerasrc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        axcamerasrc
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#axh264enc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        axh264enc
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="axh264enc">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#ほかのエレメントが作った画像" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ほかのエレメントが作った画像
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#フリッカー照明の点滅による縞の抑制" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        フリッカー（照明の点滅による縞）の抑制
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#測定結果" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        測定結果
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#実装で分かったこと" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        実装で分かったこと
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#未確認事項" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        未確認事項
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quantization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    量子化と精度
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../yolo26_double_boxes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    YOLO26 の重複検出
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../super_resolution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    超解像の検討
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="gstreamer-エレメントの実装">GStreamer エレメントの実装<a class="headerlink" href="#gstreamer-エレメントの実装" title="Permanent link">&para;</a></h1>
+<p><code>axcamerasrc</code> と <code>axh264enc</code> は、このボードのカメラとエンコーダーを GStreamer から使うためのエレメントです。このページでは、その内部の実装を説明します。要点は、カメラの画像をハードウェア用のメモリーに置いたまま GStreamer のバッファーでラップし、エンコーダーまでコピーせずに渡すこと（ゼロコピー）です。2026-12-20 の測定では、4K の 600 フレームを、コピーもフレームドロップもなく処理しました。</p>
+<p>使い方とプロパティは <a href="../../development/gstreamer/">GStreamer エレメント</a> にあります。</p>
+<h2 id="構成">構成<a class="headerlink" href="#構成" title="Permanent link">&para;</a></h2>
+<p>ソースは <code>rootfs/gst_axera/src/</code> にあります。</p>
+<table>
+<thead>
+<tr>
+<th>ファイル</th>
+<th>ビルド成果物</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>axbuffer.cc</code>、<code>axbuffer.h</code></td>
+<td><code>libaxbuffer.so</code></td>
+<td>Axera の画像を GStreamer のバッファーでラップする。SDK の初期化も含む</td>
+</tr>
+<tr>
+<td><code>camerasrc.cc</code></td>
+<td>プラグイン <code>libgstaxera.so</code></td>
+<td><code>axcamerasrc</code></td>
+</tr>
+<tr>
+<td><code>h264enc.cc</code></td>
+<td>同上</td>
+<td><code>axh264enc</code></td>
+</tr>
+<tr>
+<td><code>plugin.cc</code></td>
+<td>同上</td>
+<td>2 つのエレメントの登録</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><code>libaxbuffer.so</code> は <code>/usr/local/lib</code> に、プラグインは GStreamer のプラグインディレクトリにインストールされます。<code>rootfs/build.sh</code> がビルドし、Debian のルートファイルシステムに組み込みます。</li>
+<li>カメラを開く処理は、<a href="../../development/camera_detect/">camera_detect</a> のソース（<code>camera.cc</code>、<code>sdk.cc</code>）を、そのまま <code>libaxbuffer.so</code> に組み込んでいます。SDK のメモリーはカメラの画像に合わせて確保するので、カメラの処理もこのライブラリに含めています。</li>
+<li>アプリも <code>libaxbuffer.so</code> をリンクできます。エレメントとアプリが、同じ 1 つの SDK を共有するためです。</li>
+</ul>
+<h2 id="データの流れ">データの流れ<a class="headerlink" href="#データの流れ" title="Permanent link">&para;</a></h2>
+<pre class="mermaid"><code>flowchart LR
+  SRC["axcamerasrc&lt;br&gt;ISP が書き込んだ画像を&lt;br&gt;GstBuffer でラップする"] -- "画像への参照だけ" --&gt; MID["アプリ、tee など&lt;br&gt;描画するときは CPU からマップする"]
+  MID --&gt; ENC["axh264enc&lt;br&gt;画像の物理アドレスを&lt;br&gt;エンコーダーに渡す"]
+  OTHER["ほかのエレメントが作った画像&lt;br&gt;通常のメモリー"] -- "コピーして渡す" --&gt; ENC
+  ENC -- "H.264 のデータ" --&gt; OUT["h264parse など"]</code></pre>
+<p>画像は、ドライバーが管理するメモリー（Linux の管理外にある 2.5 GiB）にあります。ISP、縮小、NPU、エンコーダーは、このメモリーの物理アドレスで画像を受け渡します。エレメントの間を流れる <code>GstBuffer</code> は、その画像を参照しているだけです。最後の参照が解放されると、画像はカメラに返却されます。</p>
+<h2 id="画像を-gstbuffer-でラップするlibaxbuffer">画像を GstBuffer でラップする（libaxbuffer）<a class="headerlink" href="#画像を-gstbuffer-でラップするlibaxbuffer" title="Permanent link">&para;</a></h2>
+<p><a href="https://github.com/owhinata/llm630/blob/6848d7b22a5ef6ac91f1debbe7335fe1b392810f/rootfs/gst_axera/src/axbuffer.cc">axbuffer.cc</a> は、専用のアロケーターを実装しています。メモリータイプの名前は <code>AxeraMemory</code> です。</p>
+<table>
+<thead>
+<tr>
+<th>関数</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/owhinata/llm630/blob/6848d7b22a5ef6ac91f1debbe7335fe1b392810f/rootfs/gst_axera/src/axbuffer.cc#L133">ax::Wrap()</a></td>
+<td>NV12 の画像 1 フレームを、1 つの <code>GstMemory</code> を持つ <code>GstBuffer</code> にする。ストライド（1 行のバイト数）とプレーンのオフセットは <code>GstVideoMeta</code> に設定する。画像が不要になったときに呼び出す解放用の関数も受け取る</td>
+</tr>
+<tr>
+<td><a href="https://github.com/owhinata/llm630/blob/6848d7b22a5ef6ac91f1debbe7335fe1b392810f/rootfs/gst_axera/src/axbuffer.cc#L155">ax::GetPicture()</a></td>
+<td>バッファーから、画像を表す SDK の構造体（<code>AX_VIDEO_FRAME_T</code>）を取得する。Axera のメモリーでないバッファーと、画像の一部だけを持つバッファーには、ヌルポインターを返す</td>
+</tr>
+<tr>
+<td><a href="https://github.com/owhinata/llm630/blob/6848d7b22a5ef6ac91f1debbe7335fe1b392810f/rootfs/gst_axera/src/axbuffer.cc#L121">ax::GetSdk()</a></td>
+<td>そのプロセスの SDK を返す。最初の呼び出しで初期化し、参照がなくなると終了する</td>
+</tr>
+</tbody>
+</table>
+<h3 id="cpu-からのアクセス">CPU からのアクセス<a class="headerlink" href="#cpu-からのアクセス" title="Permanent link">&para;</a></h3>
+<p>ほかのエレメントは、このバッファーを通常のメモリーとしてマップできます。そのときのアロケーターの動作は、次のとおりです。</p>
+<ul>
+<li><strong>CPU キャッシュを有効にしてマップします。</strong> このメモリーを CPU から読み出す時間は、キャッシュなしで 1 MB あたり 9.3 ms、キャッシュありで 0.65 ms でした（2026-12-20 に測定）。4K の画像は約 12 MB あるので、キャッシュなしでは 30 fps に間に合いません。</li>
+<li><strong>マップ時</strong>に、CPU キャッシュを無効化します。ハードウェアが画像を書き込む前の内容を、CPU がすでに読み込んでいることがあるためです。</li>
+<li><strong>書き込み用のマップをアンマップするとき</strong>に、CPU キャッシュの内容をメモリーに書き出します（フラッシュ）。書き出さないと、描画した内容がエンコーダーに届きません。</li>
+<li>ハードウェアは、少数のブロックを繰り返し使います。マップはブロックごとに 1 回だけ行い、そのマッピングを保持します。</li>
+</ul>
+<p>4K の画像に OpenCV で描画したときの時間は、次のとおりでした（2026-12-20 に測定）。</p>
+<table>
+<thead>
+<tr>
+<th>処理</th>
+<th>時間</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>マップ（キャッシュの無効化）</td>
+<td>1.1〜2.1 ms</td>
+</tr>
+<tr>
+<td>10 個の検出枠と文字の描画</td>
+<td>5.4〜9.4 ms</td>
+</tr>
+<tr>
+<td>アンマップ（キャッシュのフラッシュ）</td>
+<td>1.0〜2.4 ms</td>
+</tr>
+<tr>
+<td>参考: 4K の画像 1 フレームのコピー</td>
+<td>約 33 ms</td>
+</tr>
+</tbody>
+</table>
+<h3 id="複製されたバッファー">複製されたバッファー<a class="headerlink" href="#複製されたバッファー" title="Permanent link">&para;</a></h3>
+<p>GStreamer は、タイムスタンプやフラグだけが違うバッファーを作るために、バッファーを複製することがあります。このとき画像までコピーされないように、アロケーターは、同じ画像を参照する読み取り専用のメモリーを返します（<a href="https://github.com/owhinata/llm630/blob/6848d7b22a5ef6ac91f1debbe7335fe1b392810f/rootfs/gst_axera/src/axbuffer.cc#L66">Share()</a>）。ほかからも参照されている画像に書き込もうとすると、GStreamer がその時点で画像をコピーします（コピーオンライト）。</p>
+<h2 id="axcamerasrc">axcamerasrc<a class="headerlink" href="#axcamerasrc" title="Permanent link">&para;</a></h2>
+<p><a href="https://github.com/owhinata/llm630/blob/787183788ec3fea89220798f775ba91c1a890dce/rootfs/gst_axera/src/camerasrc.cc">camerasrc.cc</a> は、<code>GstPushSrc</code> を継承したライブソースのエレメントです。</p>
+<ul>
+<li><strong>開始と停止</strong>: 開始時にカメラを開き、停止時に閉じます。各バッファーもカメラへの参照を持つので、最後の画像が返却されるまで、カメラは開いたままです。</li>
+<li><strong>画像の取得</strong>: 100 ms ずつ待ちます。31 回続けて画像が届かなければ（約 3.1 秒）、エラーにします。パイプラインの停止時は、この待機の合間に取得のループを抜けます。</li>
+<li><strong>タイムスタンプ</strong>: カメラの画像には、SDK のクロックでの撮影時刻が付いています。現在時刻との差（撮影からの経過時間）を求め、GStreamer のクロックでの時刻からその分を引いて、バッファーのタイムスタンプにします。</li>
+<li><strong>フレームの欠落</strong>: フレーム番号が連続していないときは、警告を出力し、バッファーに不連続フラグ（<code>GST_BUFFER_FLAG_DISCONT</code>）を設定します。</li>
+<li><strong>レイテンシー</strong>: 露光の中央から画像が完成するまでの時間として、約 66 ms を下流に通知します。</li>
+<li><strong>メモリー</strong>: カメラ用のプールは 6 フレーム分です。下流が多くのフレームを保持し続けると、カメラが使えるフレームが減ります。</li>
+</ul>
+<p>出力フォーマットは、NV12、3840 × 2160、30 fps に固定です。暗い場所では、自動露出が露光時間を延ばすので、実際のフレームレートは 30 fps より低くなります。</p>
+<h2 id="axh264enc">axh264enc<a class="headerlink" href="#axh264enc" title="Permanent link">&para;</a></h2>
+<p><a href="https://github.com/owhinata/llm630/blob/6848d7b22a5ef6ac91f1debbe7335fe1b392810f/rootfs/gst_axera/src/h264enc.cc">h264enc.cc</a> は、<code>GstVideoEncoder</code> を継承したエレメントです。</p>
+<pre class="mermaid"><code>flowchart LR
+  U["上流のスレッド&lt;br&gt;画像を送信する"] -- "画像の物理アドレス" --&gt; E["ハードウェアのエンコーダー&lt;br&gt;エンコーダー内は 4 フレームまで"]
+  E -- "H.264 のデータ" --&gt; R["受信スレッド&lt;br&gt;タイムスタンプで元のフレームと対応付ける"]
+  R --&gt; D["下流"]
+  R -- "空きを通知する" --&gt; U</code></pre>
+<ul>
+<li><strong>入力フォーマットが決まったとき</strong>に、エンコーダーのチャンネルを作成します。High プロファイル、固定ビットレート（CBR）です。レベルは、解像度とフレームレートに合う最も低いものを選びます。チャンネル番号は、空いているものを使います。</li>
+<li><strong>送信</strong>（<a href="https://github.com/owhinata/llm630/blob/6848d7b22a5ef6ac91f1debbe7335fe1b392810f/rootfs/gst_axera/src/h264enc.cc#L349">HandleFrame()</a>）: エンコーダーは、複数のフレームを同時に処理します。エレメントは、エンコーダー内のフレームを 4 フレームまでに制限し、空きがないときは空くまで待ちます。2 秒待っても空かなければ、エラーにします。</li>
+<li><strong>受信</strong>（<a href="https://github.com/owhinata/llm630/blob/6848d7b22a5ef6ac91f1debbe7335fe1b392810f/rootfs/gst_axera/src/h264enc.cc#L166">Receive()</a>）: 専用のスレッドが、エンコード済みのデータを取得して下流に渡します。データは小さいので、通常のバッファーにコピーします。</li>
+<li><strong>入力と出力の対応付け</strong>: 送信時に画像にタイムスタンプを付け、出力されたデータのタイムスタンプで元のフレームと対応付けます。フレーム数で対応付けないのは、エンコーダーがフレームをドロップすることがあるためです。ドロップされたフレームは、警告を出力し、出力なしで完了させます。</li>
+<li><strong>画像の寿命</strong>: GStreamer は、エンコードが完了するまで入力の画像を保持します。それまで、画像はカメラに返却されません。</li>
+<li><strong>キーフレームの要求</strong>: 下流からの要求は、そのままエンコーダーに伝えます。WebRTC で、新しいブラウザーが接続したときに使われます。</li>
+</ul>
+<h3 id="ほかのエレメントが作った画像">ほかのエレメントが作った画像<a class="headerlink" href="#ほかのエレメントが作った画像" title="Permanent link">&para;</a></h3>
+<p>入力が Axera のメモリーでないとき（<code>ax::GetPicture()</code> がヌルポインターを返すとき）は、エンコーダー用に確保した 6 フレーム分のプールに画像をコピーしてから送信します（<a href="https://github.com/owhinata/llm630/blob/6848d7b22a5ef6ac91f1debbe7335fe1b392810f/rootfs/gst_axera/src/h264enc.cc#L323">SendCopy()</a>）。そのため、<code>videotestsrc</code> などの通常のエレメントも接続できます。</p>
+<p>エンコーダーに渡す画像は、SDK のプールのブロックに置く必要があります。SDK の別の関数で確保したメモリーを渡すと、送信の関数は成功しますが、データが出力されません（実機で確認）。</p>
+<p><code>GST_DEBUG=axh264enc:6</code> を指定すると、コピーしたフレームのログに <code>copied</code> と表示されます。</p>
+<h2 id="フリッカー照明の点滅による縞の抑制">フリッカー（照明の点滅による縞）の抑制<a class="headerlink" href="#フリッカー照明の点滅による縞の抑制" title="Permanent link">&para;</a></h2>
+<p>点滅する照明の下では、露光時間が点滅の周期の倍数でないと、画像に横縞（フリッカー）が出ます。カメラを開く処理（<a href="https://github.com/owhinata/llm630/blob/787183788ec3fea89220798f775ba91c1a890dce/apps/camera_detect/src/camera.cc#L219">camera.cc</a>）は、SDK の自動露出を次のように設定します。</p>
+<ul>
+<li>露光時間を、周期（50 Hz の商用電源で 10 ms、60 Hz で 8.3 ms）の倍数に保ちます。不足する明るさは、ゲインで補います。SDK の既定の設定は、最も短い露光時間のときにだけ、この処理を行います。</li>
+<li>15 フレームごとに明るさを確認します。10 ms の露光でも目標の 2.5 倍より明るいときは、短い露光時間を許可します。フリッカーのある画像のほうが、白飛びした画像よりよいためです。露光時間が 6 ms より長くなったら、元の設定に戻します。</li>
+</ul>
+<p>2026-12-20 に、298 Hz で点滅する光で測定しました。対策前は、露光時間 8.4 ms で、明るさの 1.9 % の縞がありました。対策後は 0.05〜0.2 % でした。この光の光源は特定していません。</p>
+<h2 id="測定結果">測定結果<a class="headerlink" href="#測定結果" title="Permanent link">&para;</a></h2>
+<p>2026-12-20 に、暗い部屋で測定しました。</p>
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>結果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>カメラからエンコーダーへ、4K を 600 フレーム</td>
+<td>コピー 0、フレームドロップ 0</td>
+</tr>
+<tr>
+<td>エレメントに届いた時点での、撮影からの経過時間</td>
+<td>24〜28 ms</td>
+</tr>
+<tr>
+<td>プロセスの CPU 使用率</td>
+<td>1 つの CPU の 18 %</td>
+</tr>
+<tr>
+<td>4K に描画しながらエンコード、300 フレーム</td>
+<td>29.1 fps</td>
+</tr>
+</tbody>
+</table>
+<p>描画しながらの測定では、22〜28 fps の回もありました。暗さでカメラのフレームレートが下がった影響とは、切り分けていません。</p>
+<h2 id="実装で分かったこと">実装で分かったこと<a class="headerlink" href="#実装で分かったこと" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>共有不可のフラグを設定すると、コピーが増えます。</strong> メモリーに <code>GST_MEMORY_FLAG_NO_SHARE</code> を設定すると、タイムスタンプを変えるだけのバッファーの複製でも、4K の画像がコピーされました。上の <code>Share()</code> を実装して解決しました。</li>
+<li><strong>センサーのライブラリは、依存関係を宣言していません。</strong> <code>libsns_sc850sl.so</code> は <code>libax_sys.so</code> の関数を使いますが、依存ライブラリとして宣言していません。プラグインから使うときは、先に <code>libax_sys.so</code> を、ほかのライブラリからシンボルを参照できる形（<code>RTLD_GLOBAL</code>）で開き直します。</li>
+<li><strong>appsink から受け取ったバッファーは、測定した環境では書き込み可能ではありませんでした。</strong> 測定した環境は、実機（GStreamer 1.26.2、2026-12-20）と PC（GStreamer 1.24.2、2026-12-23）です。appsink もそのバッファーを参照しているためで、<code>enable-last-sample=false</code> を指定しても同じでした。<code>gst_buffer_make_writable()</code> はバッファーの構造体だけを複製するので、その後に <code>gst_video_frame_map()</code> で書き込み用にマップすると、画像がコピーされます。バッファーのメモリーを直接マップすれば、コピーされません。ただし、直接マップして書き込んでよいのは、ほかの処理（<code>tee</code> の別の枝など）が同じ画像を使っていない場合だけです（<a href="../../development/gstreamer/">GStreamer エレメント</a>）。</li>
+<li><strong>appsink と appsrc を 1 つのパイプラインに入れるときは、sink エレメントに <code>async=false</code> を指定します。</strong> 指定しないと、パイプラインは開始時のプリロール待ち（sink エレメントが最初のバッファーを待つ状態）のまま進みません。</li>
+<li><strong>appsrc の caps には <code>interlace-mode=progressive</code> が必要です。</strong> <code>axh264enc</code> の入力の caps が、それを要求するためです。</li>
+<li><strong>SDK の関数は、シグナルで中断されるとエラーを返します。</strong> <code>camera_detect</code> は、終了のシグナル（<code>SIGINT</code>、<code>SIGTERM</code>）をブロックしておき、ループの中でシグナルの有無を確認します。</li>
+<li><strong>エンコーダーは、アイドル状態のときは 20 ms 間隔で次の画像の有無を確認します。</strong> 1 フレームずつ送信して結果を待つと、1 フレームに約 24 ms かかりました（実機で測定）。</li>
+</ul>
+<h2 id="未確認事項">未確認事項<a class="headerlink" href="#未確認事項" title="Permanent link">&para;</a></h2>
+<ul>
+<li>エンコーダーに 30 fps を大きく超える速さでフレームを送信すると、まれに 1〜2 フレームが通知なしに失われます。原因は分かっていません。30 fps のカメラ入力では、発生していません。</li>
+<li>描画しながらのエンコードでフレームレートが 22〜28 fps に下がった回の原因は、切り分けていません。</li>
+<li><code>axcamerasrc</code> の下流が 6 フレームより多くの画像を保持し続けたときの動作は、未確認です。</li>
+<li>H.265 と JPEG のエレメントは、実装していません。ハードウェアのエンコーダーは、SDK から直接使えば動作します（<a href="../axera_osal/">Axera のドライバーを Linux 6.18 で使う（OSAL）</a>）。</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  ページトップへ戻る
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.top", "navigation.sections", "toc.integrate", "search.suggest", "search.highlight", "content.code.copy"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u30b3\u30d4\u30fc\u3057\u307e\u3057\u305f", "clipboard.copy": "\u30af\u30ea\u30c3\u30d7\u30dc\u30fc\u30c9\u3078\u30b3\u30d4\u30fc", "search.result.more.one": "\u3053\u306e\u30da\u30fc\u30b8\u5185\u306b\u3082\u30461\u4ef6\u898b\u3064\u304b\u308a\u307e\u3057\u305f", "search.result.more.other": "\u3053\u306e\u30da\u30fc\u30b8\u5185\u306b\u3042\u3068#\u4ef6\u898b\u3064\u304b\u308a\u307e\u3057\u305f", "search.result.none": "\u4f55\u3082\u898b\u3064\u304b\u308a\u307e\u305b\u3093\u3067\u3057\u305f", "search.result.one": "1\u4ef6\u898b\u3064\u304b\u308a\u307e\u3057\u305f", "search.result.other": "#\u4ef6\u898b\u3064\u304b\u308a\u307e\u3057\u305f", "search.result.placeholder": "\u691c\u7d22\u30ad\u30fc\u30ef\u30fc\u30c9\u3092\u5165\u529b\u3057\u3066\u304f\u3060\u3055\u3044", "search.result.term.missing": "\u691c\u7d22\u306b\u542b\u307e\u308c\u306a\u3044", "select.version": "\u30d0\u30fc\u30b8\u30e7\u30f3\u5207\u308a\u66ff\u3048"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
