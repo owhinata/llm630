@@ -38,7 +38,7 @@ static void message(const char *format, ...)
 	close(fd);
 }
 
-/* The kernel panics when this program ends, and the board resets to slot A. */
+/* The kernel panics when this program ends, and the board resets to the other slot. */
 static int fail(const char *what)
 {
 	message("%s: %s", what, strerror(errno));

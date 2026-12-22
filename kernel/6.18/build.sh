@@ -10,7 +10,7 @@
 #   axera    Build Axera's drivers for this kernel from the objects in their SDK
 #            (dl/AX620E_SDK_V3.0.0_*.tgz, see README.md)
 #   install  Collect the results in build/kernel-6.18
-#   sign     Compress and sign Image and DTB for the kernel_b and dtb_b partitions
+#   sign     Compress and sign Image and DTB for the kernel and dtb partitions
 #   all      Everything above (default)
 #   shell    Open a shell in the build container
 set -euo pipefail
