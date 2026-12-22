@@ -64,6 +64,17 @@ nav:
       - development/gstreamer.md
       - development/model_conversion.md
       - development/head_detector.md
+  - 技術情報:
+      - technical/board.md
+      - technical/boot_flow.md
+      - technical/kernel_6.18.md
+      - technical/axera_osal.md
+      - technical/thermal.md
+      - technical/rootfs.md
+      - technical/gstreamer_elements.md
+      - technical/quantization.md
+      - technical/yolo26_double_boxes.md
+      - technical/super_resolution.md
 
 markdown_extensions:
   - admonition
