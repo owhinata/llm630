@@ -131,7 +131,7 @@ Measured on 2026-12-19 with the 6.18.57 kernel. After the kernel was updated to 
 | Camera → scaling → NPU → JPEG → browser | 195 seconds, 5,828 frames with no dropped frames, 29.9 fps |
 | Repeated scaling (VPP) | 45,006 times without the camera and 3,884 times in 4K with the camera, with no failures |
 | H.264, H.265 (4K from the camera) | Both 29.7 fps with no dropped frames. The longest run was 80 seconds, 2,400 frames |
-| Continuous operation (2026-12-21) | Camera, NPU, H.264 and sending over WebRTC for 15 minutes. It kept 30 fps and dropped 7 of 28,003 frames |
+| Continuous operation (2026-12-21) | Camera, NPU, H.264 and sending over WebRTC for about 15.5 minutes. It kept 30 fps; 28,003 frames were detected and 7 frames were dropped (counted by the app) |
 
 During long runs, a rising temperature can throttle the frequencies, and the frame rate can drop ([Thermal throttling](thermal.md)).
 

@@ -124,7 +124,7 @@ Measured on 2026-12-20. With a test module, the tuning succeeded 7 times out of 
 ## Differences from the stock kernel
 
 - The **command line** is built into the kernel. U-Boot's command line is not used.
-- The **root file system** is selected by `init` in the initramfs that is built into the kernel. If `/debian13` exists, it boots Debian read-write; if not, it boots the stock system read-only.
+- The **root file system** is selected by `init` in the initramfs that is built into the kernel. If `/debian13/usr/lib/systemd/systemd` exists, it remounts the partition read-write and boots Debian. If not, it boots the stock system, still read-only.
 - The **watchdog** resets the board if no process has opened `/dev/watchdog` about 5 minutes after boot (`watchdog.open_timeout=300`). On Debian, `systemd` opens `/dev/watchdog`.
 - **`/dev/mem`** does not exist until `ax_osal` is loaded. The boot scripts of the stock system write to registers of the NPU and other blocks with `devmem`. On 6.18, the clocks of those blocks may be stopped, and a write in that state may hang the bus. For this reason, the kernel's `/dev/mem` is disabled.
 - The **log** is saved in the same `ramoops` as with the stock kernel. After the other kernel has booted, it can be read in `/sys/fs/pstore` or `/var/lib/systemd/pstore`.

@@ -11,8 +11,8 @@ flowchart TB
   FW -- "Slot A" --> KA["Loads dtb, kernel<br>Linux 6.18"]
   FW -- "Slot B" --> KB["Loads dtb_b, kernel_b<br>stock Linux 4.19"]
   KA --> INIT["init in the initramfs<br>mounts the rootfs partition"]
-  INIT -- "/debian13 exists" --> DEB["Debian 13 (systemd)"]
-  INIT -- "/debian13 does not exist" --> STK2["Stock system<br>read-only"]
+  INIT -- "systemd exists in /debian13" --> DEB["Debian 13 (systemd)"]
+  INIT -- "no systemd in /debian13" --> STK2["Stock system<br>read-only"]
   DEB --> GOOD["boot-good.service<br>sets the boot-success flag"]
   KB --> STK["Stock system<br>sets the slot selection bits to A"]
 ```

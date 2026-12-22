@@ -2,7 +2,7 @@
 
 YOLO26 is a model trained to output one bounding box per object. Even so, it sometimes produces duplicate detections (two bounding boxes for the same object). This page records what we found about the rate, the cause and the countermeasures (2026-12-22).
 
-The cause lies in the structure and the training of the head. Neither quantization nor the conversion steps cause it. When two boxes of the same class have an IoU (overlap ratio) of more than 0.6, the apps remove the one with the lower confidence score. We also studied ways to suppress duplicate detections in the model architecture, but adopted none of them.
+Duplicate detections occurred to about the same extent with the ONNX before quantization, and with the official `ultralytics` without any conversion. Neither quantization nor the conversion steps therefore cause them. We think that the main factors are the structure of the head and the way it is trained. The mechanism, however, is a **guess**. When two boxes of the same class have an IoU (overlap ratio) of more than 0.6, the apps remove the one with the lower confidence score. We also studied ways to suppress duplicate detections in the model architecture, but adopted none of them.
 
 ## Symptom
 
@@ -26,7 +26,7 @@ We measured the rate of duplicate detections with 500 images. Here, a box counts
 - **The conversion steps are not the cause either.** The official `ultralytics` 8.4.239, run with `nms=False`, produced the same number of duplicate detections on 250 images as the ONNX model before quantization (with a score of 0.25 or more: 47 for the official COCO model and 17 for the head detection model).
 - The lower the score of a box, the higher the rate of duplicate detections. For the head detection model before quantization, 28 % of the boxes with a score of 0.1 or more and less than 0.2 were duplicate detections, and 0.1 % of the boxes with a score of 0.7 or more.
 
-## Cause: structure and training of the head
+## Likely factors: structure and training of the head
 
 YOLO26 has two heads. The conversion in this repository uses the one-to-one head, which outputs one bounding box per object ([export_yolo.py](https://github.com/owhinata/llm630/blob/ad99340e164311a752ed431e42fb1d65cd0d65f4/models/export_yolo.py#L35-L38)).
 

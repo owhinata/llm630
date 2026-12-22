@@ -110,19 +110,20 @@ All measurements were made on 2026-12-21 with a heat sink attached. The room tem
 | 10 minutes | 98 °C |
 | 10 to 15 minutes | Almost constant at 97 to 98.6 °C |
 
-The frame rate stayed at 30 fps, and 7 of 28003 frames were dropped.
+The temperature was recorded every 30 seconds for 15 minutes from the start. By the count of the app, 28,003 frames were detected and 7 frames were dropped. The total of 28,010 frames corresponds to about 15.5 minutes at 30 fps. The frame rate in the browser (calculated from the frames decoded in about the last second, and recorded every 30 seconds) was also 30 fps.
 
 With detection only (no browser) for 3 minutes, the temperature went from 47.6 °C to 66.5 °C in 1 minute and to 74.5 °C in 3 minutes, and was still rising.
 
 ### Throttling from 95 °C
 
-At first, we tried settings that throttle from 95 °C (at 95 °C, the CPU down to 800 MHz and the NPU down to 500 MHz; at 105 °C, the CPU down to 208 MHz and the NPU down to 416 MHz). The results of the same load for 15 minutes are as follows (the temperature at the start was 63.7 °C).
+At first, we tried settings that throttle from 95 °C (at 95 °C, the CPU down to 800 MHz and the NPU down to 500 MHz; at 105 °C, the CPU down to 208 MHz and the NPU down to 416 MHz). The results of the same load for the same time (about 15.5 minutes) are as follows (the temperature at the start was 63.7 °C). The detection time, the detected frames and the dropped frames are counted by the app over the whole run. The frame rate in the browser is calculated from the frames decoded in about the last second, and was recorded every 60 seconds in this test.
 
 | Item | No throttling | Throttling from 95 °C |
 |---|---|---|
 | Stable temperature | 97 to 98.6 °C | 97 to 98.6 °C |
 | Detection time including preprocessing (mean) | About 28 ms | 33.9 ms |
-| Dropped frames | 7 of 28003 frames | 2873 of 28015 frames |
+| Detected frames | 28,003 frames | 25,142 frames |
+| Dropped frames | 7 frames | 2,873 frames |
 | Frame rate in the browser | 30 fps | 24 to 26 fps |
 
 The temperature exceeded 95 °C after 5.5 minutes. The CPU went down to 800 MHz, and the NPU switched between 500 MHz and 594 MHz. The temperature did not fall, and only the frame rate of the video dropped. For about 50 seconds right after the frequencies began to fall, the video stalled several times.

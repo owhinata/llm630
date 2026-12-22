@@ -42,7 +42,7 @@ flowchart LR
     STOCK["Stock system<br>Ubuntu 22.04, root of the partition"]
   end
   SD["microSD<br>ext4 with the label home"]
-  KA -- "when /debian13 exists" --> DEB
+  KA -- "when systemd exists in /debian13" --> DEB
   KA -- "when it does not, read-only" --> STOCK
   KB --> STOCK
   DEB -- "mounted as /home" --> SD

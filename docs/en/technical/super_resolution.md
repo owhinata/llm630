@@ -7,7 +7,7 @@ The conclusions are as follows. The most effective method is not AI but cropping
 ## Conclusions
 
 - **Cropping the region of interest from the original 4K frame** is the most effective method. Without AI, it gives real detail up to 3 times the width and height of the streamed video (1280 × 720).
-- QuickSRNet ran in 0.6 to 9 ms up to an output of 640 × 640, with small at 2x and large at 4x. With the weights for 8-bit quantization (weights that the distributor retrained for 8 bits), small and large lost no image quality when quantized to 8 bits. However, when applied to the 4K frames of this camera, the result looked almost the same as bicubic upscaling.
+- QuickSRNet ran in 0.6 to 9 ms up to an output of 640 × 640, with small at 2x and large at 4x. With the weights for 8-bit quantization (weights that the distributor retrained for 8 bits), quantization to 8 bits lowered the luma PSNR of small and large by 0.01 to 0.38 dB. However, when applied to the 4K frames of this camera, the result looked almost the same as bicubic upscaling.
 - realesr-general-x4v3 changes how the image looks. The noise pattern disappears and the edges become sharper. However, the model generates the detail, and false edges appear in blurred parts. The processing time was 9 ms for 80 × 80 to 320 × 320 and 38 ms for 160 × 160 to 640 × 640.
 - With models that run DepthToSpace (the operator that rearranges channel data into pixels) on the NPU, the NPU of the board timed out at some input sizes. In the configuration where the CPU does the rearrangement (0.2 to 0.8 ms), all 10 models that we tried ran.
 
@@ -122,7 +122,7 @@ Measured on 2026-12-22. The condition is `NPU2`. The values are the NPU inferenc
 
 - **Symptom**: The inference function (`AX_ENGINE_RunSync`) returns the error `0x8006008a` after about 31 seconds. The kernel log shows `Timeout waiting for NPU to finish running` and `npu hard error, please reset npu`.
 - The same model times out every time. After a timeout, the next model still runs normally without a reboot.
-- There is no simple rule for how the timeout depends on the input size. It does not correspond to the size of `max_cycle` either. Of 28 combinations of input size and model type, 10 timed out.
+- There is no simple rule for how the timeout depends on the input size. It does not correspond to the size of `max_cycle` either. We tried 28 combinations of input size and model type, and 10 of them timed out: 9 of the 27 in the tables above, and one that is not in the tables (small at 2x with input 320, with NV12 output and DepthToSpace on the NPU).
 - DepthToSpace has two orders (DCR and CRD). The tables above show the results with DCR. With the order of PyTorch's `pixel_shuffle` (CRD) left unchanged, 8 of the combinations that timed out with DCR ran. However, small at 2x with 192 times out with CRD, too. CRD is therefore not a workaround.
 - **Of the models without DepthToSpace, all 10 that we tried ran.** The CPU does the rearrangement (next section).
 
@@ -175,7 +175,7 @@ This proposal is not implemented. We keep it as a starting point for resuming th
 1. Determine the region of interest from the tracking result up to the previous frame (or from a selection made in the browser). This does not wait for the detection on the current frame, so the 4K frame need not be kept.
 2. In the step that scales 4K down to 720p, also crop the region of interest from the same 4K frame. Without AI, copying the cropped region into the inset of the 720p frame completes the processing.
 3. With AI, input the cropped NV12 frame to the NPU. The CPU writes the output `y` and `uv` directly into the inset while it rearranges them.
-4. Use the NPU alternately with the detection. The detection time including preprocessing of the head detection (YOLO26s, 640 × 640) is 20.6 ms, so about 12 ms remain if 30 fps (frames per second) is to be kept. Large at 4x with 160 (640) and realesr with 80 (320) can be applied to every frame.
+4. Use the NPU alternately with the detection. The detection time including preprocessing of the head detection (YOLO26s, 640 × 640) is 20.6 ms, so about 12 ms remain if 30 fps (frames per second) is to be kept. Judging from the inference times of the models alone, large at 4x with 160 (640) and realesr with 80 (320) should fit into every frame. They are not built into the app, so whether 30 fps holds after integration is unverified.
 
 ## Information for reproducing the study
 
@@ -199,5 +199,6 @@ state[key] = (state[key] / step).round().clamp(-128, 127) * step
 - The cause of the NPU timeout. It looks like a problem in the instruction sequence that the conversion tool generates, but this is **a guess**. It is unverified on the stock 4.19.
 - With NV12 input and output, the luma PSNR of QuickSRNet on the board was about 0.5 dB lower than before quantization. This is a larger loss than with the RGB models (about 0.4 dB for small 2x and 0.01 dB for large 4x). We think this is because the chroma of the input has half the resolution, but this is **a guess**, and we have not isolated the cause.
 - The time that cropping from a 4K frame takes is not measured.
+- Whether 30 fps holds with super-resolution built into the app is unverified. The estimate that it fits into every frame comes from the inference times of the models alone.
 - The current ISP settings for edge enhancement and noise reduction are unverified. These settings may change the image quality before super-resolution does.
 - The placement of the inset and the method for determining the region of interest are undecided.

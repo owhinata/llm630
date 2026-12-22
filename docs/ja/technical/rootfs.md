@@ -42,7 +42,7 @@ flowchart LR
     STOCK["出荷時のシステム<br>Ubuntu 22.04、パーティションのルート"]
   end
   SD["microSD<br>ラベルが home の ext4"]
-  KA -- "/debian13 があるとき" --> DEB
+  KA -- "/debian13 に systemd があるとき" --> DEB
   KA -- "ないとき、読み取り専用で" --> STOCK
   KB --> STOCK
   DEB -- "/home としてマウント" --> SD

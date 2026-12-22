@@ -29,8 +29,8 @@ here. Their drivers for the camera, the ISP, the NPU and the video and JPEG enco
 
 - The command line is built in, because U-Boot's stored one hides the console.
 - A small program in the kernel, `initramfs/init.c`, chooses the root file system: our
-  [Debian](../../rootfs/README.md) in `/debian13` of the rootfs partition, writable, or without that
-  directory the stock system, read-only.
+  [Debian](../../rootfs/README.md) in `/debian13` of the rootfs partition, writable, or, when there is no
+  `/debian13/usr/lib/systemd/systemd`, the stock system, read-only.
 - The watchdog resets the board about 5 minutes after the start unless something opens
   `/dev/watchdog`. Debian does. After a reset, the [boot slots](../../rootfs/README.md#boot-slots) decide
   which kernel starts.

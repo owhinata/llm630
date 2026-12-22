@@ -132,7 +132,7 @@ This is the system installed on the board as shipped. It was examined on 2026-12
 | Apps | M5Stack's StackFlow. The models are in `/opt/m5stack/data` |
 
 - On the stock system, both `adb shell` and SSH log in as root ([Connecting to the board](../setup/connections.md)).
-- Without `/debian13`, the 6.18 kernel boots the stock system read-only. The stock drivers, however, cannot be loaded on 6.18.
+- Without Debian in `/debian13` (`/debian13/usr/lib/systemd/systemd`), the 6.18 kernel boots the stock system read-only. The stock drivers, however, cannot be loaded on 6.18.
 - The stock kernel [can be rebuilt and reproduced from source](boot_flow.md).
 
 ## Unverified items

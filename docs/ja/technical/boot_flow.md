@@ -11,8 +11,8 @@ flowchart TB
   FW -- "スロット A" --> KA["dtb、kernel を読み込む<br>Linux 6.18"]
   FW -- "スロット B" --> KB["dtb_b、kernel_b を読み込む<br>出荷時の Linux 4.19"]
   KA --> INIT["initramfs の init<br>rootfs のパーティションをマウントする"]
-  INIT -- "/debian13 がある" --> DEB["Debian 13（systemd）"]
-  INIT -- "/debian13 がない" --> STK2["出荷時のシステム<br>読み取り専用"]
+  INIT -- "/debian13 に systemd がある" --> DEB["Debian 13（systemd）"]
+  INIT -- "/debian13 に systemd がない" --> STK2["出荷時のシステム<br>読み取り専用"]
   DEB --> GOOD["boot-good.service<br>起動成功フラグを設定する"]
   KB --> STK["出荷時のシステム<br>起動スロットの選択情報を A に設定する"]
 ```
