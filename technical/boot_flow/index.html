@@ -1,0 +1,1634 @@
+
+<!doctype html>
+<html lang="ja" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="M5Stack LLM630 Compute Kit で Linux 6.18 と Debian 13 を動作させる開発環境のガイド">
+      
+      
+      
+        <link rel="canonical" href="https://owhinata.github.io/llm630/technical/boot_flow/">
+      
+      
+        <link rel="prev" href="../board/">
+      
+      
+        <link rel="next" href="../kernel_6.18/">
+      
+      
+        
+          <link rel="alternate" href="./" hreflang="ja">
+        
+          <link rel="alternate" href="../../en/technical/boot_flow/" hreflang="en">
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>起動の流れ - LLM630 Compute Kit 開発ガイド</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#起動の流れ" class="md-skip">
+          コンテンツにスキップ
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="ヘッダー">
+    <a href="../.." title="LLM630 Compute Kit 開発ガイド" class="md-header__button md-logo" aria-label="LLM630 Compute Kit 開発ガイド" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            LLM630 Compute Kit 開発ガイド
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              起動の流れ
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="ダークモードに切り替え"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="ダークモードに切り替え" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="ライトモードに切り替え"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="ライトモードに切り替え" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="言語切り替え">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="ja" class="md-select__link">
+              日本語
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="../../en/technical/boot_flow/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="検索" placeholder="検索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="検索">
+        
+        <button type="reset" class="md-search__icon md-icon" title="クリア" aria-label="クリア" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            検索を初期化
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/owhinata/llm630" title="リポジトリへ" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="タブ" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  LLM630 Compute Kit 開発ガイド
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../setup/getting_started/" class="md-tabs__link">
+          
+  
+  
+  セットアップ
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../development/app_basics/" class="md-tabs__link">
+          
+  
+  
+  開発
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../board/" class="md-tabs__link">
+          
+  
+  
+  技術情報
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+  
+
+<nav class="md-nav md-nav--primary md-nav--lifted md-nav--integrated" aria-label="ナビゲーション" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="LLM630 Compute Kit 開発ガイド" class="md-nav__button md-logo" aria-label="LLM630 Compute Kit 開発ガイド" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    LLM630 Compute Kit 開発ガイド
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/owhinata/llm630" title="リポジトリへ" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LLM630 Compute Kit 開発ガイド
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    セットアップ
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    セットアップ
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/getting_started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ビルドとインストール
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/connections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ボードへの接続
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/wifi_sd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wi-Fi と microSD
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/boot_slots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    起動スロットと復旧
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    開発
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    開発
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/app_basics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    アプリのビルドと実行
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/camera_detect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    camera_detect
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/webrtc_detect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    webrtc_detect
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/npu_llm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    npu_llm
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/gstreamer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GStreamer エレメント
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/model_conversion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    モデルの変換
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/head_detector/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    頭部検出モデルの学習と変換
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    技術情報
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    技術情報
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../board/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ボードの構成
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    起動の流れ
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    起動の流れ
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="目次">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目次
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#起動の順序" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        起動の順序
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#起動スロットの選択" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        起動スロットの選択
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="起動スロットの選択">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#出荷時のシステムの動作" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        出荷時のシステムの動作
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#起動に失敗したときの動作" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        起動に失敗したときの動作
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#イメージの形式" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        イメージの形式
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#出荷時のカーネルの再現" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        出荷時のカーネルの再現
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#debian-の起動" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Debian の起動
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#安全策" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        安全策
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#未確認事項" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        未確認事項
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../kernel_6.18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Linux 6.18 カーネル
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../axera_osal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Axera のドライバーを Linux 6.18 で使う（OSAL）
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../thermal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    温度による周波数制限（サーマルスロットリング）
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rootfs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Debian のルートファイルシステム
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gstreamer_elements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GStreamer エレメントの実装
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quantization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    量子化と精度
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../yolo26_double_boxes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    YOLO26 の重複検出
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../super_resolution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    超解像の検討
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="起動の流れ">起動の流れ<a class="headerlink" href="#起動の流れ" title="Permanent link">&para;</a></h1>
+<p>電源を入れてから Debian が起動するまでの処理、起動スロット（A と B）の選択方法、起動に失敗したときに復旧する仕組みを説明します。起動スロットは、最初のブートローダー（SPL）が、SoC の 1 つのレジスターを読んで選択します。Debian は、起動処理の最後に起動成功フラグを設定します。このフラグが設定される前にボードがリセットされると、SPL は次の起動でもう一方のスロットに切り替えます。</p>
+<p>操作方法（起動スロットの確認と切り替え、失敗した起動のログの確認、出荷時のカーネルに戻す手順）は、<a href="../../setup/boot_slots/">起動スロットと復旧</a>で説明しています。このページでは、その仕組みを説明します。</p>
+<pre class="mermaid"><code>flowchart TB
+  ROM["ROM"] --&gt; SPL["SPL&lt;br&gt;起動スロットを選択する"]
+  SPL --&gt; FW["ATF、OP-TEE、U-Boot"]
+  FW -- "スロット A" --&gt; KA["dtb、kernel を読み込む&lt;br&gt;Linux 6.18"]
+  FW -- "スロット B" --&gt; KB["dtb_b、kernel_b を読み込む&lt;br&gt;出荷時の Linux 4.19"]
+  KA --&gt; INIT["initramfs の init&lt;br&gt;rootfs のパーティションをマウントする"]
+  INIT -- "/debian13 がある" --&gt; DEB["Debian 13（systemd）"]
+  INIT -- "/debian13 がない" --&gt; STK2["出荷時のシステム&lt;br&gt;読み取り専用"]
+  DEB --&gt; GOOD["boot-good.service&lt;br&gt;起動成功フラグを設定する"]
+  KB --&gt; STK["出荷時のシステム&lt;br&gt;起動スロットの選択情報を A に設定する"]</code></pre>
+<h2 id="起動の順序">起動の順序<a class="headerlink" href="#起動の順序" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>ROM、SPL</strong>: SoC の ROM が、eMMC の <code>spl</code> のパーティションから SPL を読み込みます。SPL が起動スロットを選択します。</li>
+<li><strong>ATF、OP-TEE、U-Boot</strong>: SPL の後に、この 3 つが実行されます。</li>
+<li><strong>U-Boot</strong>: スロット A のときは <code>dtb</code> と <code>kernel</code>、スロット B のときは <code>dtb_b</code> と <code>kernel_b</code> のパーティションを読み込みます。ヘッダーを検証し、イメージを展開して、カーネルを起動します。U-Boot は、選択されたスロットを環境変数 <code>bootsystem</code> に保存します。</li>
+<li><strong>カーネル</strong>: 6.18 のカーネルは、<a href="../kernel_6.18/">組み込みのコマンドライン</a>で起動します。ルートファイルシステムは、カーネルに組み込んだ initramfs のプログラム <code>init</code> が選択します。</li>
+<li><strong>init</strong>: <code>rootfs</code> のパーティションをマウントします。<code>/debian13</code> に Debian があれば、<code>/debian13</code> をルートファイルシステムにして、<code>systemd</code> を起動します。</li>
+<li><strong>Debian</strong>: <code>systemd</code> がドライバーを読み込み、<code>/dev/watchdog</code> を開きます。最後に、<code>boot-good.service</code> が起動成功フラグを設定します。</li>
+</ol>
+<p>2026 年 12 月の測定では、起動に約 20 秒かかりました。</p>
+<h2 id="起動スロットの選択">起動スロットの選択<a class="headerlink" href="#起動スロットの選択" title="Permanent link">&para;</a></h2>
+<p>起動スロットの選択に使う情報は、SoC の 1 つのレジスターにあります。このレジスターの値は、リセットでは消えず、電源を切ると消えます。Debian の <a href="https://github.com/owhinata/llm630/blob/9974aeb2fad14b09d38c1cff1c8d6eb253037b38/rootfs/files/usr/local/sbin/boot-slot"><code>boot-slot</code></a> は、このレジスターを読み書きします。</p>
+<table>
+<thead>
+<tr>
+<th>ビット（値）</th>
+<th>意味</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x04</code></td>
+<td>起動スロットの選択情報「次は A」。次に A を起動する</td>
+</tr>
+<tr>
+<td><code>0x08</code></td>
+<td>起動スロットの選択情報「次は B」。次に B を起動する</td>
+</tr>
+<tr>
+<td><code>0x10</code></td>
+<td>A の起動成功フラグ。A を起動できることを示す</td>
+</tr>
+<tr>
+<td><code>0x20</code></td>
+<td>B の起動成功フラグ。B を起動できることを示す</td>
+</tr>
+</tbody>
+</table>
+<p>SPL は、次の手順で起動スロットを選択します。</p>
+<pre class="mermaid"><code>flowchart TB
+  S["SPL がレジスターを読む"] --&gt; Q1{"「次は A」も「次は B」も設定されていない"}
+  Q1 -- "はい（電源を入れた直後）" --&gt; A["スロット A"]
+  Q1 -- "いいえ" --&gt; Q2{"選択されたスロットの&lt;br&gt;起動成功フラグが設定されている"}
+  Q2 -- "はい" --&gt; SAME["そのフラグをクリアして&lt;br&gt;同じスロットを起動する"]
+  Q2 -- "いいえ" --&gt; OTHER["もう一方のスロットに&lt;br&gt;切り替える"]</code></pre>
+<p>SPL は、起動成功フラグを <strong>クリアしてから</strong> スロットを起動します。起動したシステムがフラグを再び設定しなければ、次のリセットで、SPL はもう一方のスロットに切り替えます。</p>
+<table>
+<thead>
+<tr>
+<th>操作</th>
+<th>レジスターへの書き込み</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>boot-slot good</code>（<code>boot-good.service</code> が実行する）</td>
+<td>現在のスロットの起動成功フラグを設定する</td>
+</tr>
+<tr>
+<td><code>boot-slot B</code></td>
+<td>「次は B」と B の起動成功フラグを設定し、「次は A」をクリアする</td>
+</tr>
+<tr>
+<td><code>boot-slot A</code></td>
+<td>「次は A」と A の起動成功フラグを設定し、「次は B」をクリアする</td>
+</tr>
+</tbody>
+</table>
+<p><a href="https://github.com/owhinata/llm630/blob/9974aeb2fad14b09d38c1cff1c8d6eb253037b38/rootfs/files/etc/systemd/system/boot-good.service"><code>boot-good.service</code></a> は、ドライバーの読み込み、SSH、adb、NetworkManager の後に実行されます。起動処理がここまで進まなかった場合、その起動は失敗として扱われます。</p>
+<h3 id="出荷時のシステムの動作">出荷時のシステムの動作<a class="headerlink" href="#出荷時のシステムの動作" title="Permanent link">&para;</a></h3>
+<p>出荷時のシステムは、起動のたびに、起動スロットの選択情報を A に設定します（<code>/soc/scripts/S99checkboot systemA</code>）。そのため、スロット B から出荷時のシステムを起動しても、次の再起動ではスロット A が起動します。</p>
+<p>この動作のため、出荷時のシステムの実行中は、レジスターの値から現在の起動スロットを判定できません。出荷時のシステムでは、<code>install.sh</code> は U-Boot の環境変数 <code>bootsystem</code> で現在の起動スロットを<a href="https://github.com/owhinata/llm630/blob/b2646df4a8af2cc94930046953b35200576a0ddd/install.sh#L83-L92">判定します</a>。</p>
+<p>U-Boot のソース（<a href="https://github.com/dianjixz/module_kit_uboot">dianjixz/module_kit_uboot</a>）では、U-Boot はこのレジスターの値から <code>bootsystem</code> を設定します。環境変数を書き換えても、起動スロットは切り替わりません。</p>
+<h2 id="起動に失敗したときの動作">起動に失敗したときの動作<a class="headerlink" href="#起動に失敗したときの動作" title="Permanent link">&para;</a></h2>
+<p>スロット A に 6.18、スロット B に出荷時のカーネルを書き込んだ構成で、2026-12-20 に測定しました（カーネルは 6.18.57）。</p>
+<table>
+<thead>
+<tr>
+<th>操作、事象</th>
+<th>動作</th>
+<th>結果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>起動成功フラグが設定される前に、カーネルパニックが発生する</td>
+<td>カーネルが 10 秒後にリセットする（<code>panic=10</code>）</td>
+<td>26 秒後に出荷時のシステムに接続できた</td>
+</tr>
+<tr>
+<td>起動成功フラグが設定される前に、カーネルがハングする</td>
+<td>ウォッチドッグがリセットする</td>
+<td>44 秒後に出荷時のシステムに接続できた</td>
+</tr>
+<tr>
+<td><code>sudo boot-slot B</code> の後に再起動する</td>
+<td>SPL が B を選択する</td>
+<td>出荷時のシステムが起動した</td>
+</tr>
+<tr>
+<td>出荷時のシステムから再起動する</td>
+<td>SPL が A を選択する</td>
+<td>Debian が起動した</td>
+</tr>
+<tr>
+<td>電源を切って入れ直す</td>
+<td>レジスターの値が消える</td>
+<td>Debian が起動した</td>
+</tr>
+</tbody>
+</table>
+<p>カーネルパニックとハングは、<code>boot-good.service</code> を無効にして起動成功フラグを設定しない状態で、試験用のカーネルモジュールを読み込んで発生させました。</p>
+<p>2026-12-19 には、6.18 をスロット B から起動して試しました。このときは、どのプロセスも <code>/dev/watchdog</code> を開かなかったため、起動の約 5 分後にウォッチドッグがボードをリセットし、スロット A に切り替わりました。</p>
+<p><code>init</code> がエラーで終了した場合（パーティションをマウントできないなど）は、カーネルパニックが発生し、上の表の 1 行目と同じ経路になります。これはコードから読み取った動作で、測定はしていません。</p>
+<h2 id="イメージの形式">イメージの形式<a class="headerlink" href="#イメージの形式" title="Permanent link">&para;</a></h2>
+<p><code>kernel</code> と <code>dtb</code> のパーティションには、圧縮して署名したイメージを書き込みます。<code>Image</code> や <code>.dtb</code> をそのまま書き込んでも、起動しません。</p>
+<table>
+<thead>
+<tr>
+<th>部分</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ヘッダー（1024 バイト）</td>
+<td>マジックナンバー <code>0x55543322</code>、本体のサイズとチェックサム、RSA-2048 の署名など</td>
+</tr>
+<tr>
+<td>本体</td>
+<td><code>ax_gzip -9</code> で圧縮した <code>Image</code> または DTB</td>
+</tr>
+</tbody>
+</table>
+<p>6.18.70 のビルドでは、13.8 MB の <code>Image</code> が 6.4 MB に、29 KB の DTB が 9 KB になりました。</p>
+<ul>
+<li>イメージは <code>build.sh sign</code> が作成します（<a href="https://github.com/owhinata/llm630/blob/3c2efe7728e1c56338ac6211d5bdbdb998be2d02/kernel/6.18/build.sh#L48-L57">6.18</a>、<a href="https://github.com/owhinata/llm630/blob/a9d50d9e4601a9c758a13028c6d91fe1258296a4/kernel/4.19/build.sh#L42-L50">4.19</a>）。圧縮プログラム <code>ax_gzip</code>、署名スクリプト、テスト用の鍵は、M5Stack が <a href="https://github.com/dianjixz/module_kit_linux">dianjixz/module_kit_linux</a> で公開しているものを使用します。</li>
+<li><code>install.sh</code> は、書き込む前にマジックナンバーを確認し、この形式でないファイルは<a href="https://github.com/owhinata/llm630/blob/b2646df4a8af2cc94930046953b35200576a0ddd/install.sh#L56-L61">書き込みません</a>。</li>
+<li>U-Boot のソースによると、U-Boot はヘッダーにある本体のチェックサムを常に検証し、署名はセキュアブートが有効なときだけ検証します。</li>
+</ul>
+<h2 id="出荷時のカーネルの再現">出荷時のカーネルの再現<a class="headerlink" href="#出荷時のカーネルの再現" title="Permanent link">&para;</a></h2>
+<p>6.18 を書き込む前に、出荷時の 4.19.125 のカーネルをソースから再ビルドし、ビルド方法とイメージの形式を確認しました。手順は <code>kernel/4.19/build.sh</code> にあります。6.18 を使うだけであれば、この手順は不要です。</p>
+<p>入力は、kernel.org の 4.19.125、M5Stack のパッチ（<a href="https://github.com/dianjixz/module_kit_linux">dianjixz/module_kit_linux</a> の <code>071d313</code>）、Arm の GCC 10.3-2021.07 です。2026-12-19 に、ボードの内容（2025-03-26 のビルド）と比較しました。</p>
+<table>
+<thead>
+<tr>
+<th>比較対象</th>
+<th>結果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>.config</code></td>
+<td>ボードの <code>/proc/config.gz</code> と一致</td>
+</tr>
+<tr>
+<td><code>Image</code></td>
+<td>ビルドのユーザー名、ホスト名、日時を合わせると、ビルド ID 以外は一致</td>
+</tr>
+<tr>
+<td>デバイスツリー</td>
+<td><code>dtb</code> のパーティションと一致</td>
+</tr>
+<tr>
+<td>圧縮して署名したイメージ</td>
+<td>ボードの <code>Image</code> と DTB から作成すると、パーティションの内容とバイト単位で一致</td>
+</tr>
+<tr>
+<td>モジュール</td>
+<td>同じ 35 個。<code>esp32_sdio.ko</code> と <code>dtbocfg.ko</code> は別のビルドで、比較の対象外</td>
+</tr>
+<tr>
+<td>出荷時のドライバー（<code>/soc/ko/*.ko</code>）が参照するシンボル</td>
+<td>420 個すべてが存在する</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>コンパイラーには、<code>-mcpu=cortex-a53</code> を指定する必要があります。これは Buildroot のコンパイラーラッパーが追加するオプションで、カーネルの Makefile にはありません。指定しないビルドでは、カーネルが 128 KB 小さくなりました。</li>
+<li>再ビルドしたカーネルを <code>kernel_b</code> に書き込み、スロット B から起動しました（2026-12-19）。Wi-Fi、読み込まれた 29 個のモジュール、NPU のモデルは、出荷時のカーネルと同じように動作しました。</li>
+</ul>
+<h2 id="debian-の起動">Debian の起動<a class="headerlink" href="#debian-の起動" title="Permanent link">&para;</a></h2>
+<p>eMMC のパーティションは作り直せないため、Debian は専用のパーティションではなく、<code>rootfs</code> のパーティションのディレクトリ <code>/debian13</code> にインストールします。出荷時のシステムは、同じパーティションにそのまま残ります。</p>
+<p>6.18 のカーネルには、initramfs として 1 つのプログラム <a href="https://github.com/owhinata/llm630/blob/3c2efe7728e1c56338ac6211d5bdbdb998be2d02/kernel/6.18/initramfs/init.c"><code>init</code></a> を組み込んでいます。<code>init</code> は、次の順に処理します。</p>
+<ol>
+<li><code>/dev/mmcblk0p16</code> が現れるのを待ち（最長 20 秒）、読み取り専用でマウントします。</li>
+<li><code>/debian13/usr/lib/systemd/systemd</code> があれば、パーティションを読み書き可能で再マウントし、<code>/debian13</code> をルートファイルシステムにします。</li>
+<li>なければ、パーティションのルートディレクトリ（出荷時のシステム）を、読み取り専用のままルートファイルシステムにします。</li>
+<li><code>/sbin/init</code> を実行します。</li>
+</ol>
+<p><code>init</code> は、どちらを選択したかをカーネルのログに出力します。出荷時のカーネル（スロット B）は、これまでどおり、パーティションのルートディレクトリをルートファイルシステムにします。そのため、<code>/debian13</code> があっても、出荷時のシステムが起動します。</p>
+<h2 id="安全策">安全策<a class="headerlink" href="#安全策" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>スロット B に出荷時のカーネルを残す</strong>: 出荷時のシステムがスロット A から起動している最初のインストールでは、<code>install.sh</code> は、スロット A に書き込む前に、スロット A のカーネルとデバイスツリーをスロット B にコピーします。それ以外のとき（Debian の更新など）は、スロット A に書き込む前に、スロット B のカーネルのパーティションを<a href="https://github.com/owhinata/llm630/blob/b2646df4a8af2cc94930046953b35200576a0ddd/install.sh#L135-L148">確認します</a>。確認するのは、イメージのヘッダー（マジックナンバー）があることと、内容が今回書き込む 6.18 のイメージと同じでないことの 2 つです。出荷時のカーネルであることまでは確認しません（別のビルドの 6.18 が入っていても、この確認を通ります）。</li>
+<li><strong>バックアップと検証</strong>: 書き込む前に、起動に関わる 15 個のパーティションを PC にバックアップします。書き込んだ後は、パーティションを読み戻してハッシュを検証します。</li>
+<li><strong>起動成功フラグは起動処理の最後に設定する</strong>: 起動が完了する前にボードがリセットされると、次の起動で出荷時のシステムに切り替わります。</li>
+<li><strong>ウォッチドッグ</strong>: カーネルは、起動から約 5 分たってもどのプロセスも <code>/dev/watchdog</code> を開かない場合、ボードをリセットします。Debian では、<code>systemd</code> が <code>/dev/watchdog</code> を開きます。<code>systemd</code> がハングしたときは 30 秒でリセットされるように<a href="https://github.com/owhinata/llm630/blob/4b595862fa4e460ab3724305b320ac6eacd7c754/rootfs/files/etc/systemd/system.conf.d/watchdog.conf">設定しています</a>。</li>
+<li><strong>ログの保存</strong>: 6.18 のカーネルは、コンソールのログを、出荷時のカーネルと同じメモリー領域（<code>ramoops</code>）に保存します。切り替わった後のシステムから、失敗した起動のログを読めます。</li>
+</ul>
+<p>起動スロットで復旧できるのは、カーネルとデバイスツリーの問題だけです。<code>spl</code>、<code>ddrinit</code>、<code>env</code>、<code>rootfs</code> には、予備のパーティションがありません。出荷時のシステムと Debian は同じ <code>rootfs</code> のパーティションにあるため、このパーティションが壊れると、どちらも起動しません。</p>
+<h2 id="未確認事項">未確認事項<a class="headerlink" href="#未確認事項" title="Permanent link">&para;</a></h2>
+<ul>
+<li>自動の切り替え（カーネルパニック、ハング）を測定したのは、2026-12-20 の 6.18.57 です。その後にカーネルとデバイスツリーを更新してからは、再測定していません。</li>
+<li>チェックサムが一致しないイメージを書き込んだ場合の動作。</li>
+<li>電源を入れた直後（レジスターの情報が設定されていない状態）の最初の起動が失敗した場合の動作。上の表の測定とは分けて記録していません。</li>
+<li>Debian が起動成功フラグを設定した後に、カーネルパニックまたはハングでリセットが発生した場合。SPL の選択条件では、再び A から起動しますが、測定していません。</li>
+<li>Debian が起動成功フラグを設定した後に、実行は続いているが使用できない状態になった場合。リセットが発生しないため、自動では切り替わりません。</li>
+<li>このボードでセキュアブートが有効かどうか。公開されているテスト用の鍵で署名したイメージは起動します。</li>
+<li><code>atf_b</code>、<code>uboot_b</code>、<code>optee_b</code> が、スロット B からの起動で使われるかどうか。</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  ページトップへ戻る
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.top", "navigation.sections", "toc.integrate", "search.suggest", "search.highlight", "content.code.copy"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u30b3\u30d4\u30fc\u3057\u307e\u3057\u305f", "clipboard.copy": "\u30af\u30ea\u30c3\u30d7\u30dc\u30fc\u30c9\u3078\u30b3\u30d4\u30fc", "search.result.more.one": "\u3053\u306e\u30da\u30fc\u30b8\u5185\u306b\u3082\u30461\u4ef6\u898b\u3064\u304b\u308a\u307e\u3057\u305f", "search.result.more.other": "\u3053\u306e\u30da\u30fc\u30b8\u5185\u306b\u3042\u3068#\u4ef6\u898b\u3064\u304b\u308a\u307e\u3057\u305f", "search.result.none": "\u4f55\u3082\u898b\u3064\u304b\u308a\u307e\u305b\u3093\u3067\u3057\u305f", "search.result.one": "1\u4ef6\u898b\u3064\u304b\u308a\u307e\u3057\u305f", "search.result.other": "#\u4ef6\u898b\u3064\u304b\u308a\u307e\u3057\u305f", "search.result.placeholder": "\u691c\u7d22\u30ad\u30fc\u30ef\u30fc\u30c9\u3092\u5165\u529b\u3057\u3066\u304f\u3060\u3055\u3044", "search.result.term.missing": "\u691c\u7d22\u306b\u542b\u307e\u308c\u306a\u3044", "select.version": "\u30d0\u30fc\u30b8\u30e7\u30f3\u5207\u308a\u66ff\u3048"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

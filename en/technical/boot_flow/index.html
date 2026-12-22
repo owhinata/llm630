@@ -1,0 +1,1634 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Development guide for running Linux 6.18 and Debian 13 on the M5Stack LLM630 Compute Kit">
+      
+      
+      
+        <link rel="canonical" href="https://owhinata.github.io/llm630/en/technical/boot_flow/">
+      
+      
+        <link rel="prev" href="../board/">
+      
+      
+        <link rel="next" href="../kernel_6.18/">
+      
+      
+        
+          <link rel="alternate" href="../../../technical/boot_flow/" hreflang="ja">
+        
+          <link rel="alternate" href="./" hreflang="en">
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Boot flow - LLM630 Compute Kit Development Guide</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#boot-flow" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../" title="LLM630 Compute Kit Development Guide" class="md-header__button md-logo" aria-label="LLM630 Compute Kit Development Guide" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            LLM630 Compute Kit Development Guide
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Boot flow
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="ダークモードに切り替え"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="ダークモードに切り替え" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="ライトモードに切り替え"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="ライトモードに切り替え" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="../../../technical/boot_flow/" hreflang="ja" class="md-select__link">
+              日本語
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/owhinata/llm630" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../" class="md-tabs__link">
+        
+  
+  
+    
+  
+  LLM630 Compute Kit Development Guide
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../setup/getting_started/" class="md-tabs__link">
+          
+  
+  
+  Setup
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../development/app_basics/" class="md-tabs__link">
+          
+  
+  
+  Development
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../board/" class="md-tabs__link">
+          
+  
+  
+  Technical
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+  
+
+<nav class="md-nav md-nav--primary md-nav--lifted md-nav--integrated" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../" title="LLM630 Compute Kit Development Guide" class="md-nav__button md-logo" aria-label="LLM630 Compute Kit Development Guide" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    LLM630 Compute Kit Development Guide
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/owhinata/llm630" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LLM630 Compute Kit Development Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Setup
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Setup
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/getting_started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build and install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/connections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Connecting to the board
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/wifi_sd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wi-Fi and microSD
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/boot_slots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Boot slots and recovery
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Development
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/app_basics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build and run an app
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/camera_detect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    camera_detect
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/webrtc_detect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    webrtc_detect
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/npu_llm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    npu_llm
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/gstreamer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GStreamer elements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/model_conversion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Model conversion
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/head_detector/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Train and convert a head detection model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Technical
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Technical
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../board/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Board overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Boot flow
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Boot flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#boot-sequence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Boot sequence
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#boot-slot-selection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Boot slot selection
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Boot slot selection">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#behaviour-of-the-stock-system" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Behaviour of the stock system
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#behaviour-when-a-boot-fails" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Behaviour when a boot fails
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#image-format" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Image format
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reproducing-the-stock-kernel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reproducing the stock kernel
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-debian-boots" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How Debian boots
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#safety-measures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Safety measures
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#unverified-items" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unverified items
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../kernel_6.18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The Linux 6.18 kernel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../axera_osal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using Axera's drivers on Linux 6.18 (OSAL)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../thermal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Thermal throttling
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rootfs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The Debian root file system
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gstreamer_elements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GStreamer element internals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quantization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quantization and accuracy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../yolo26_double_boxes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Duplicate detections in YOLO26
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../super_resolution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Super-resolution study
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="boot-flow">Boot flow<a class="headerlink" href="#boot-flow" title="Permanent link">&para;</a></h1>
+<p>This page explains what happens from power-on until Debian has booted, how boot slot A or B is selected, and how the board recovers from a failed boot. The first boot loader (SPL) selects the boot slot by reading one register of the SoC. Debian sets the boot-success flag at the end of its boot process. If the board is reset before this flag is set, the SPL switches to the other slot at the next boot.</p>
+<p>For the operating procedures (checking and switching the boot slot, reading the log of a failed boot, restoring the stock kernel), see <a href="../../setup/boot_slots/">Boot slots and recovery</a>. This page explains the mechanism behind them.</p>
+<pre class="mermaid"><code>flowchart TB
+  ROM["ROM"] --&gt; SPL["SPL&lt;br&gt;selects the boot slot"]
+  SPL --&gt; FW["ATF, OP-TEE, U-Boot"]
+  FW -- "Slot A" --&gt; KA["Loads dtb, kernel&lt;br&gt;Linux 6.18"]
+  FW -- "Slot B" --&gt; KB["Loads dtb_b, kernel_b&lt;br&gt;stock Linux 4.19"]
+  KA --&gt; INIT["init in the initramfs&lt;br&gt;mounts the rootfs partition"]
+  INIT -- "/debian13 exists" --&gt; DEB["Debian 13 (systemd)"]
+  INIT -- "/debian13 does not exist" --&gt; STK2["Stock system&lt;br&gt;read-only"]
+  DEB --&gt; GOOD["boot-good.service&lt;br&gt;sets the boot-success flag"]
+  KB --&gt; STK["Stock system&lt;br&gt;sets the slot selection bits to A"]</code></pre>
+<h2 id="boot-sequence">Boot sequence<a class="headerlink" href="#boot-sequence" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>ROM, SPL</strong>: The SoC's ROM loads the SPL from the <code>spl</code> partition of the eMMC. The SPL selects the boot slot.</li>
+<li><strong>ATF, OP-TEE, U-Boot</strong>: These 3 run after the SPL.</li>
+<li><strong>U-Boot</strong>: It loads the <code>dtb</code> and <code>kernel</code> partitions for slot A, or <code>dtb_b</code> and <code>kernel_b</code> for slot B. It verifies the headers, decompresses the images and boots the kernel. U-Boot saves the selected slot in the environment variable <code>bootsystem</code>.</li>
+<li><strong>Kernel</strong>: The 6.18 kernel boots with its <a href="../kernel_6.18/">built-in command line</a>. <code>init</code>, a program in the initramfs that is built into the kernel, selects the root file system.</li>
+<li><strong>init</strong>: It mounts the <code>rootfs</code> partition. If Debian is in <code>/debian13</code>, it makes <code>/debian13</code> the root file system and starts <code>systemd</code>.</li>
+<li><strong>Debian</strong>: <code>systemd</code> loads the drivers and opens <code>/dev/watchdog</code>. At the end, <code>boot-good.service</code> sets the boot-success flag.</li>
+</ol>
+<p>In a measurement in December 2026, booting took about 20 seconds.</p>
+<h2 id="boot-slot-selection">Boot slot selection<a class="headerlink" href="#boot-slot-selection" title="Permanent link">&para;</a></h2>
+<p>The information used to select the boot slot is in one register of the SoC. The register keeps its value across a reset and loses it when the power is switched off. <a href="https://github.com/owhinata/llm630/blob/9974aeb2fad14b09d38c1cff1c8d6eb253037b38/rootfs/files/usr/local/sbin/boot-slot"><code>boot-slot</code></a> on Debian reads and writes this register.</p>
+<table>
+<thead>
+<tr>
+<th>Bit (value)</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x04</code></td>
+<td>Slot selection bit "A next": boot A next</td>
+</tr>
+<tr>
+<td><code>0x08</code></td>
+<td>Slot selection bit "B next": boot B next</td>
+</tr>
+<tr>
+<td><code>0x10</code></td>
+<td>Boot-success flag of A: indicates that A can be booted</td>
+</tr>
+<tr>
+<td><code>0x20</code></td>
+<td>Boot-success flag of B: indicates that B can be booted</td>
+</tr>
+</tbody>
+</table>
+<p>The SPL selects the boot slot as follows.</p>
+<pre class="mermaid"><code>flowchart TB
+  S["The SPL reads the register"] --&gt; Q1{"Neither 'A next' nor 'B next' is set"}
+  Q1 -- "Yes (right after power-on)" --&gt; A["Slot A"]
+  Q1 -- "No" --&gt; Q2{"The boot-success flag of&lt;br&gt;the selected slot is set"}
+  Q2 -- "Yes" --&gt; SAME["Clears that flag and&lt;br&gt;boots the same slot"]
+  Q2 -- "No" --&gt; OTHER["Switches to&lt;br&gt;the other slot"]</code></pre>
+<p>The SPL boots the slot only <strong>after it clears</strong> the boot-success flag. Unless the booted system sets the flag again, the SPL switches to the other slot at the next reset.</p>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Write to the register</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>boot-slot good</code> (run by <code>boot-good.service</code>)</td>
+<td>Sets the boot-success flag of the current slot</td>
+</tr>
+<tr>
+<td><code>boot-slot B</code></td>
+<td>Sets "B next" and the boot-success flag of B, and clears "A next"</td>
+</tr>
+<tr>
+<td><code>boot-slot A</code></td>
+<td>Sets "A next" and the boot-success flag of A, and clears "B next"</td>
+</tr>
+</tbody>
+</table>
+<p><a href="https://github.com/owhinata/llm630/blob/9974aeb2fad14b09d38c1cff1c8d6eb253037b38/rootfs/files/etc/systemd/system/boot-good.service"><code>boot-good.service</code></a> runs after the drivers are loaded and after SSH, adb and NetworkManager. A boot that does not get this far is treated as failed.</p>
+<h3 id="behaviour-of-the-stock-system">Behaviour of the stock system<a class="headerlink" href="#behaviour-of-the-stock-system" title="Permanent link">&para;</a></h3>
+<p>The stock system sets the slot selection bits to A at every boot (<code>/soc/scripts/S99checkboot systemA</code>). Therefore, even when the stock system is booted from slot B, the next reboot boots slot A.</p>
+<p>Because of this behaviour, the register value does not identify the current boot slot while the stock system is running. On the stock system, <code>install.sh</code> <a href="https://github.com/owhinata/llm630/blob/b2646df4a8af2cc94930046953b35200576a0ddd/install.sh#L83-L92">determines</a> the current boot slot from U-Boot's environment variable <code>bootsystem</code>.</p>
+<p>According to the U-Boot source (<a href="https://github.com/dianjixz/module_kit_uboot">dianjixz/module_kit_uboot</a>), U-Boot sets <code>bootsystem</code> from the value of this register. Changing the environment variable does not switch the boot slot.</p>
+<h2 id="behaviour-when-a-boot-fails">Behaviour when a boot fails<a class="headerlink" href="#behaviour-when-a-boot-fails" title="Permanent link">&para;</a></h2>
+<p>Measured on 2026-12-20 with 6.18 written to slot A and the stock kernel written to slot B (the kernel was 6.18.57).</p>
+<table>
+<thead>
+<tr>
+<th>Operation or event</th>
+<th>Behaviour</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The kernel panics before the boot-success flag is set</td>
+<td>The kernel resets the board after 10 seconds (<code>panic=10</code>)</td>
+<td>The stock system became reachable after 26 seconds</td>
+</tr>
+<tr>
+<td>The kernel hangs before the boot-success flag is set</td>
+<td>The watchdog resets the board</td>
+<td>The stock system became reachable after 44 seconds</td>
+</tr>
+<tr>
+<td>Reboot after <code>sudo boot-slot B</code></td>
+<td>The SPL selects B</td>
+<td>The stock system booted</td>
+</tr>
+<tr>
+<td>Reboot from the stock system</td>
+<td>The SPL selects A</td>
+<td>Debian booted</td>
+</tr>
+<tr>
+<td>Power off and on again</td>
+<td>The register value is lost</td>
+<td>Debian booted</td>
+</tr>
+</tbody>
+</table>
+<p>The kernel panic and the hang were caused by loading a test kernel module, with <code>boot-good.service</code> disabled so that the boot-success flag was not set.</p>
+<p>On 2026-12-19, 6.18 was tried by booting it from slot B. At that time no process opened <code>/dev/watchdog</code>, so the watchdog reset the board about 5 minutes after boot, and the board switched to slot A.</p>
+<p>If <code>init</code> exits with an error (for example, when it cannot mount the partition), the kernel panics, and the path is the same as in row 1 of the table above. This behaviour was read from the code; it was not measured.</p>
+<h2 id="image-format">Image format<a class="headerlink" href="#image-format" title="Permanent link">&para;</a></h2>
+<p>Compressed and signed images are written to the <code>kernel</code> and <code>dtb</code> partitions. The board does not boot if <code>Image</code> or a <code>.dtb</code> is written as is.</p>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Header (1024 bytes)</td>
+<td>Magic number <code>0x55543322</code>, size and checksum of the body, RSA-2048 signature and so on</td>
+</tr>
+<tr>
+<td>Body</td>
+<td><code>Image</code> or the DTB, compressed with <code>ax_gzip -9</code></td>
+</tr>
+</tbody>
+</table>
+<p>In the 6.18.70 build, the 13.8 MB <code>Image</code> became 6.4 MB, and the 29 KB DTB became 9 KB.</p>
+<ul>
+<li><code>build.sh sign</code> creates the images (<a href="https://github.com/owhinata/llm630/blob/3c2efe7728e1c56338ac6211d5bdbdb998be2d02/kernel/6.18/build.sh#L48-L57">6.18</a>, <a href="https://github.com/owhinata/llm630/blob/a9d50d9e4601a9c758a13028c6d91fe1258296a4/kernel/4.19/build.sh#L42-L50">4.19</a>). The compression program <code>ax_gzip</code>, the signing script and the test key are the ones that M5Stack publishes in <a href="https://github.com/dianjixz/module_kit_linux">dianjixz/module_kit_linux</a>.</li>
+<li>Before it writes, <code>install.sh</code> checks the magic number and <a href="https://github.com/owhinata/llm630/blob/b2646df4a8af2cc94930046953b35200576a0ddd/install.sh#L56-L61">does not write</a> a file that is not in this format.</li>
+<li>According to the U-Boot source, U-Boot always verifies the checksum in the header, and verifies the signature only when secure boot is enabled.</li>
+</ul>
+<h2 id="reproducing-the-stock-kernel">Reproducing the stock kernel<a class="headerlink" href="#reproducing-the-stock-kernel" title="Permanent link">&para;</a></h2>
+<p>Before 6.18 was written to the board, the stock 4.19.125 kernel was rebuilt from source to verify the build method and the image format. The procedure is in <code>kernel/4.19/build.sh</code>. You do not need it if you only use 6.18.</p>
+<p>The inputs are kernel.org's 4.19.125, M5Stack's patches (<a href="https://github.com/dianjixz/module_kit_linux">dianjixz/module_kit_linux</a> at <code>071d313</code>) and Arm's GCC 10.3-2021.07. On 2026-12-19, the result was compared with the contents of the board (built 2025-03-26).</p>
+<table>
+<thead>
+<tr>
+<th>Compared item</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>.config</code></td>
+<td>Identical to the board's <code>/proc/config.gz</code></td>
+</tr>
+<tr>
+<td><code>Image</code></td>
+<td>Identical except for the build ID, when the build user name, host name and date are set to the same values</td>
+</tr>
+<tr>
+<td>Device tree</td>
+<td>Identical to the <code>dtb</code> partition</td>
+</tr>
+<tr>
+<td>Compressed and signed images</td>
+<td>Byte-for-byte identical to the partition contents, when created from the board's <code>Image</code> and DTB</td>
+</tr>
+<tr>
+<td>Modules</td>
+<td>The same 35. <code>esp32_sdio.ko</code> and <code>dtbocfg.ko</code> are separate builds and were not compared</td>
+</tr>
+<tr>
+<td>Symbols referenced by the stock drivers (<code>/soc/ko/*.ko</code>)</td>
+<td>All 420 exist</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>The compiler needs the <code>-mcpu=cortex-a53</code> option. Buildroot's compiler wrapper adds this option, and it is not in the kernel's Makefile. A build without it produced a kernel that was 128 KB smaller.</li>
+<li>The rebuilt kernel was written to <code>kernel_b</code> and booted from slot B (2026-12-19). Wi-Fi, the 29 loaded modules and an NPU model worked in the same way as with the stock kernel.</li>
+</ul>
+<h2 id="how-debian-boots">How Debian boots<a class="headerlink" href="#how-debian-boots" title="Permanent link">&para;</a></h2>
+<p>The eMMC cannot be repartitioned, so Debian is installed not in a partition of its own but in the directory <code>/debian13</code> of the <code>rootfs</code> partition. The stock system stays in the same partition unchanged.</p>
+<p>The 6.18 kernel has one program, <a href="https://github.com/owhinata/llm630/blob/3c2efe7728e1c56338ac6211d5bdbdb998be2d02/kernel/6.18/initramfs/init.c"><code>init</code></a>, built in as its initramfs. <code>init</code> does the following in order.</p>
+<ol>
+<li>It waits for <code>/dev/mmcblk0p16</code> to appear (up to 20 seconds) and mounts it read-only.</li>
+<li>If <code>/debian13/usr/lib/systemd/systemd</code> exists, it remounts the partition read-write and makes <code>/debian13</code> the root file system.</li>
+<li>If not, it makes the root directory of the partition (the stock system) the root file system, still read-only.</li>
+<li>It executes <code>/sbin/init</code>.</li>
+</ol>
+<p><code>init</code> writes which one it selected to the kernel log. The stock kernel (slot B) uses the root directory of the partition as the root file system, as before. The stock system therefore boots even when <code>/debian13</code> exists.</p>
+<h2 id="safety-measures">Safety measures<a class="headerlink" href="#safety-measures" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>The stock kernel stays in slot B</strong>: In the first installation, where the stock system is running from slot A, <code>install.sh</code> copies the kernel and the device tree from slot A to slot B before it writes to slot A. Otherwise (for example, when it updates Debian), it <a href="https://github.com/owhinata/llm630/blob/b2646df4a8af2cc94930046953b35200576a0ddd/install.sh#L135-L148">checks</a> the kernel partition of slot B before it writes to slot A. It checks 2 things: that the partition has an image header (magic number), and that its contents are not the same as the 6.18 image that it is about to write. It does not check that the kernel is the stock one (a 6.18 kernel from another build also passes).</li>
+<li><strong>Backup and verification</strong>: Before it writes, it backs up the 15 boot-related partitions to the computer. After it writes, it reads the partitions back and verifies the hashes.</li>
+<li><strong>The boot-success flag is set at the end of the boot process</strong>: If the board is reset before the boot is complete, the board switches to the stock system at the next boot.</li>
+<li><strong>Watchdog</strong>: The kernel resets the board if no process has opened <code>/dev/watchdog</code> about 5 minutes after boot. On Debian, <code>systemd</code> opens <code>/dev/watchdog</code>. It is <a href="https://github.com/owhinata/llm630/blob/4b595862fa4e460ab3724305b320ac6eacd7c754/rootfs/files/etc/systemd/system.conf.d/watchdog.conf">configured</a> so that the board is reset in 30 seconds when <code>systemd</code> hangs.</li>
+<li><strong>Log retention</strong>: The 6.18 kernel saves its console log in the same memory area as the stock kernel (<code>ramoops</code>). The system that runs after the switch can read the log of the failed boot.</li>
+</ul>
+<p>The boot slots can recover only from problems with the kernel and the device tree. <code>spl</code>, <code>ddrinit</code>, <code>env</code> and <code>rootfs</code> have no spare partition. The stock system and Debian are in the same <code>rootfs</code> partition, so if this partition is damaged, neither boots.</p>
+<h2 id="unverified-items">Unverified items<a class="headerlink" href="#unverified-items" title="Permanent link">&para;</a></h2>
+<ul>
+<li>The automatic switch (after a kernel panic or a hang) was measured on 2026-12-20 with 6.18.57. It has not been measured again since the kernel and the device tree were updated.</li>
+<li>The behaviour when an image with a mismatched checksum is written.</li>
+<li>The behaviour when the first boot right after power-on (with no information set in the register) fails. It was not recorded separately from the measurements in the table above.</li>
+<li>The case where a kernel panic or a hang resets the board after Debian has set the boot-success flag. The selection logic of the SPL boots from A again, but this was not measured.</li>
+<li>The case where Debian, after it has set the boot-success flag, keeps running but becomes unusable. No reset occurs, so the board does not switch automatically.</li>
+<li>Whether secure boot is enabled on this board. Images signed with the published test key boot.</li>
+<li>Whether <code>atf_b</code>, <code>uboot_b</code> and <code>optee_b</code> are used when the board boots from slot B.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.tabs", "navigation.top", "navigation.sections", "toc.integrate", "search.suggest", "search.highlight", "content.code.copy"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

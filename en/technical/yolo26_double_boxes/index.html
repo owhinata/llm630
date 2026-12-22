@@ -1,0 +1,1827 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Development guide for running Linux 6.18 and Debian 13 on the M5Stack LLM630 Compute Kit">
+      
+      
+      
+        <link rel="canonical" href="https://owhinata.github.io/llm630/en/technical/yolo26_double_boxes/">
+      
+      
+        <link rel="prev" href="../quantization/">
+      
+      
+        <link rel="next" href="../super_resolution/">
+      
+      
+        
+          <link rel="alternate" href="../../../technical/yolo26_double_boxes/" hreflang="ja">
+        
+          <link rel="alternate" href="./" hreflang="en">
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Duplicate detections in YOLO26 - LLM630 Compute Kit Development Guide</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#duplicate-detections-in-yolo26" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../" title="LLM630 Compute Kit Development Guide" class="md-header__button md-logo" aria-label="LLM630 Compute Kit Development Guide" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            LLM630 Compute Kit Development Guide
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Duplicate detections in YOLO26
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="ダークモードに切り替え"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="ダークモードに切り替え" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="ライトモードに切り替え"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="ライトモードに切り替え" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="../../../technical/yolo26_double_boxes/" hreflang="ja" class="md-select__link">
+              日本語
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/owhinata/llm630" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../" class="md-tabs__link">
+        
+  
+  
+    
+  
+  LLM630 Compute Kit Development Guide
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../setup/getting_started/" class="md-tabs__link">
+          
+  
+  
+  Setup
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../development/app_basics/" class="md-tabs__link">
+          
+  
+  
+  Development
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../board/" class="md-tabs__link">
+          
+  
+  
+  Technical
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+  
+
+<nav class="md-nav md-nav--primary md-nav--lifted md-nav--integrated" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../" title="LLM630 Compute Kit Development Guide" class="md-nav__button md-logo" aria-label="LLM630 Compute Kit Development Guide" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    LLM630 Compute Kit Development Guide
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/owhinata/llm630" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LLM630 Compute Kit Development Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Setup
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Setup
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/getting_started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build and install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/connections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Connecting to the board
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/wifi_sd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wi-Fi and microSD
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/boot_slots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Boot slots and recovery
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Development
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/app_basics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build and run an app
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/camera_detect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    camera_detect
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/webrtc_detect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    webrtc_detect
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/npu_llm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    npu_llm
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/gstreamer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GStreamer elements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/model_conversion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Model conversion
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/head_detector/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Train and convert a head detection model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Technical
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Technical
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../board/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Board overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../boot_flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Boot flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../kernel_6.18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The Linux 6.18 kernel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../axera_osal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using Axera's drivers on Linux 6.18 (OSAL)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../thermal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Thermal throttling
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rootfs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The Debian root file system
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gstreamer_elements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GStreamer element internals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quantization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quantization and accuracy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Duplicate detections in YOLO26
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Duplicate detections in YOLO26
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#symptom" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Symptom
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rate-of-duplicate-detections" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rate of duplicate detections
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cause-structure-and-training-of-the-head" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cause: structure and training of the head
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-duplicate-detections-occur" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where duplicate detections occur
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#adopted-countermeasure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Adopted countermeasure
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#suppressing-duplicate-detections-in-the-model-architecture" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Suppressing duplicate detections in the model architecture
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Suppressing duplicate detections in the model architecture">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#fixed-filter-not-adopted" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fixed filter (not adopted)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#trainable-selector-branch-not-tested" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trainable selector branch (not tested)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#comparison-of-countermeasure-options" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Comparison of countermeasure options
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#detr-style-models" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DETR-style models
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#unverified-items" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unverified items
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../super_resolution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Super-resolution study
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="duplicate-detections-in-yolo26">Duplicate detections in YOLO26<a class="headerlink" href="#duplicate-detections-in-yolo26" title="Permanent link">&para;</a></h1>
+<p>YOLO26 is a model trained to output one bounding box per object. Even so, it sometimes produces duplicate detections (two bounding boxes for the same object). This page records what we found about the rate, the cause and the countermeasures (2026-12-22).</p>
+<p>The cause lies in the structure and the training of the head. Neither quantization nor the conversion steps cause it. When two boxes of the same class have an IoU (overlap ratio) of more than 0.6, the apps remove the one with the lower confidence score. We also studied ways to suppress duplicate detections in the model architecture, but adopted none of them.</p>
+<h2 id="symptom">Symptom<a class="headerlink" href="#symptom" title="Permanent link">&para;</a></h2>
+<p>When <a href="../../development/webrtc_detect/">webrtc_detect</a> overlaid cartoon faces on heads, the cartoon face shown for the same person sometimes changed frequently. In these cases, the model output two boxes for one head, so that two tracks (tracked objects) and two cartoon faces overlapped. A slight difference in size between the two cartoon faces changed which one was drawn on top.</p>
+<ul>
+<li>With the head detection model (YOLO26s, 640 × 640), we recorded the detections with a score of 0.1 or more. 64 of 1855 frames had duplicate detections. The IoU of every pair of duplicate boxes was 0.6 or more.</li>
+<li>When we fed this recording to the tracking code on the computer, the cartoon faces swapped 5 times between consecutive frames. With the duplicate detections removed, they swapped 0 times.</li>
+</ul>
+<h2 id="rate-of-duplicate-detections">Rate of duplicate detections<a class="headerlink" href="#rate-of-duplicate-detections" title="Permanent link">&para;</a></h2>
+<p>We measured the rate of duplicate detections with 500 images. Here, a box counts as a duplicate detection when its IoU with a higher-scoring box of the same class is more than 0.6.</p>
+<table>
+<thead>
+<tr>
+<th>Model</th>
+<th>Quantization</th>
+<th>Score 0.1 or more</th>
+<th>Score 0.25 or more</th>
+<th>Score 0.45 or more</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Head detection model (YOLO26s, 640 × 640)</td>
+<td>Before quantization (floating point)</td>
+<td>6.5 %</td>
+<td>2.1 %</td>
+<td>0.8 %</td>
+</tr>
+<tr>
+<td>Head detection model (YOLO26s, 640 × 640)</td>
+<td>After quantization</td>
+<td>6.8 %</td>
+<td>2.2 %</td>
+<td>0.8 %</td>
+</tr>
+<tr>
+<td>Official COCO model</td>
+<td>Before quantization (floating point)</td>
+<td>10.2 %</td>
+<td>3.8 %</td>
+<td>1.0 %</td>
+</tr>
+<tr>
+<td>Official COCO model</td>
+<td>After quantization</td>
+<td>10.7 %</td>
+<td>3.9 %</td>
+<td>1.2 %</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Quantization is not the cause.</strong> The ONNX model before quantization produces duplicate detections at about the same rate.</li>
+<li><strong>The conversion steps are not the cause either.</strong> The official <code>ultralytics</code> 8.4.239, run with <code>nms=False</code>, produced the same number of duplicate detections on 250 images as the ONNX model before quantization (with a score of 0.25 or more: 47 for the official COCO model and 17 for the head detection model).</li>
+<li>The lower the score of a box, the higher the rate of duplicate detections. For the head detection model before quantization, 28 % of the boxes with a score of 0.1 or more and less than 0.2 were duplicate detections, and 0.1 % of the boxes with a score of 0.7 or more.</li>
+</ul>
+<h2 id="cause-structure-and-training-of-the-head">Cause: structure and training of the head<a class="headerlink" href="#cause-structure-and-training-of-the-head" title="Permanent link">&para;</a></h2>
+<p>YOLO26 has two heads. The conversion in this repository uses the one-to-one head, which outputs one bounding box per object (<a href="https://github.com/owhinata/llm630/blob/ad99340e164311a752ed431e42fb1d65cd0d65f4/models/export_yolo.py#L35-L38">export_yolo.py</a>).</p>
+<pre class="mermaid"><code>flowchart LR
+  B["Backbone and neck&lt;br&gt;feature maps at 3 scales"] --&gt; M["One-to-many head&lt;br&gt;several cells per object"]
+  B -- "gradient stopped during training" --&gt; O["One-to-one head&lt;br&gt;one cell per object"]
+  M --&gt; N["NMS removes the duplicates"]
+  O --&gt; X["Used directly as boxes&lt;br&gt;the conversion in this repository"]</code></pre>
+<p>We confirmed the following by reading the source code of <code>ultralytics</code> 8.4.239 (<code>nn/modules/head.py</code>, <code>utils/loss.py</code>, <code>utils/tal.py</code>).</p>
+<ul>
+<li>The one-to-one head is a copy of the one-to-many head. It consists of separate small convolution layers for each scale (the resolution of a feature map; at the 3 scales, one cell of the feature map corresponds to 8, 16 and 32 pixels of the input), and no path connects the scales. The receptive field of the branch that outputs the scores (the score branch below) covers only 5 × 5 cells of the same scale.</li>
+<li>During training, the one-to-one head receives feature maps with the gradient stopped. The backbone and the neck are trained only by the loss of the one-to-many head. Only the one-to-one head decides which cell represents an object.</li>
+<li>In the head detection model (YOLO26s), the score branch of the one-to-one head has about 0.18 M parameters, 1.8 % of the whole model (9.95 M).</li>
+<li>In the training of the one-to-one head, one cell per object becomes the positive sample (the cell assigned as the target for that object). This cell is selected from the top 7 candidate cells. The selection criterion is the score of the prediction at that moment and the IoU between the predicted box and the ground-truth box.</li>
+</ul>
+<p>So, by its structure, the one-to-one head cannot refer to the outputs of another scale. Even when the same object is detected at another scale, the head cannot lower the score in response.</p>
+<p>We think that, when 2 cells are nearly tied under the selection criterion, the cell that becomes the positive sample changes with the image and with the stage of training, and as a result the 2 cells come to share the score. This is <strong>a guess</strong>, but it agrees with the measurement results below.</p>
+<p>The literature contains similar statements.</p>
+<ul>
+<li>The DeFCN paper states that, in a convolutional detector trained with one-to-one assignment, duplicate predictions appear near the most confident prediction, across adjacent scales. As the reason, it gives that a convolution returns similar outputs for similar patterns even at different positions (<a href="https://arxiv.org/abs/2012.03544">End-to-End Object Detection with Fully Convolutional Network</a>).</li>
+<li>The YOLOv10 paper states that training without NMS still leaves an accuracy gap to one-to-many assignment combined with NMS (<a href="https://arxiv.org/abs/2405.14458">YOLOv10: Real-Time End-to-End Object Detection</a>, section 4.3).</li>
+</ul>
+<h2 id="where-duplicate-detections-occur">Where duplicate detections occur<a class="headerlink" href="#where-duplicate-detections-occur" title="Permanent link">&para;</a></h2>
+<p>With the ONNX model before quantization (640 × 640), 500 images and a score of 0.1 or more, we examined the positional relation between the cell that output the box of a duplicate detection and the cell that output its counterpart box.</p>
+<table>
+<thead>
+<tr>
+<th>Relation between the two cells</th>
+<th>Head detection model (YOLO26s), 117 duplicates</th>
+<th>Official COCO YOLO26s, 467 duplicates</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Adjacent cell at the same scale</td>
+<td>56 (48 %)</td>
+<td>163 (35 %)</td>
+</tr>
+<tr>
+<td>2 or more cells apart at the same scale</td>
+<td>6 (5 %)</td>
+<td>100 (21 %)</td>
+</tr>
+<tr>
+<td>Cell at the same position at the adjacent scale</td>
+<td>17 (15 %)</td>
+<td>126 (27 %)</td>
+</tr>
+<tr>
+<td>Adjacent cell at the adjacent scale</td>
+<td>37 (32 %)</td>
+<td>73 (16 %)</td>
+</tr>
+<tr>
+<td>2 or more cells apart at the adjacent scale</td>
+<td>1 (1 %)</td>
+<td>5 (1 %)</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>About half (47 % for the head detection model, 44 % for the COCO model) are duplicates between outputs of different scales.</li>
+<li>Neither model had a duplicate detection between the scale with 8 pixels per cell and the scale with 32 pixels per cell.</li>
+<li>Both boxes had a score of 0.5 or more in 7 of 117 pairs for the head detection model and in 14 of 467 pairs for the COCO model. The median of the sum of the 2 scores was 0.69 and 0.59, respectively. In most pairs, 2 cells share the score of a single detection.</li>
+</ul>
+<h2 id="adopted-countermeasure">Adopted countermeasure<a class="headerlink" href="#adopted-countermeasure" title="Permanent link">&para;</a></h2>
+<p>After decoding the bounding boxes, <code>camera_detect</code> and <code>webrtc_detect</code> keep only the higher-scoring box when two boxes of the same class have an IoU of more than 0.6 (<a href="https://github.com/owhinata/llm630/blob/db6f4298d88bc307f993d9fe0f8ca60ee12b1e6b/apps/camera_detect/src/yolo.cc#L224-L238">yolo.cc</a>).</p>
+<p>A lower IoU threshold also removes the boxes of other objects nearby and lowers the accuracy. We measured and compared the mAP50-95 / mAP50 over 500 images on the board.</p>
+<table>
+<thead>
+<tr>
+<th>IoU threshold</th>
+<th>mAP50-95 / mAP50 (%) of the head detection model (YOLO26s, 640 × 640, KL)</th>
+<th>mAP50-95 / mAP50 (%) of <code>yolo26s-640-npu2</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No removal</td>
+<td>44.6 / 75.0</td>
+<td>47.1 / 63.8</td>
+</tr>
+<tr>
+<td>0.45 (the value for YOLO11)</td>
+<td>43.8 / 75.1</td>
+<td>45.9 / 64.5</td>
+</tr>
+<tr>
+<td>0.6 (adopted)</td>
+<td>44.5 / 75.8</td>
+<td>46.9 / 64.9</td>
+</tr>
+<tr>
+<td>0.7</td>
+<td>44.7 / 75.6</td>
+<td>47.3 / 64.8</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>When the version with this countermeasure ran on the board, 0 of 812 frames had a duplicate detection. The cartoon faces also swapped 0 times between consecutive frames. The frame rate was 29.5 fps with no dropped frames (the scene differs from that of the 1855 frames above).</li>
+<li>Tracking still uses the detections with a score of 0.1 or more. When we removed the duplicate detections and also raised this confidence threshold to 0.25, the number of times a cartoon face changed to a different one after the track was lost rose from 1 to 36.</li>
+</ul>
+<h2 id="suppressing-duplicate-detections-in-the-model-architecture">Suppressing duplicate detections in the model architecture<a class="headerlink" href="#suppressing-duplicate-detections-in-the-model-architecture" title="Permanent link">&para;</a></h2>
+<h3 id="fixed-filter-not-adopted">Fixed filter (not adopted)<a class="headerlink" href="#fixed-filter-not-adopted" title="Permanent link">&para;</a></h3>
+<p>This method removes the cells of the score map (the scores of all cells) that are not the maximum of their neighbourhood. It consists only of MaxPool and a comparison, so it can be added to the output side of the model without training. We tried it with the ONNX model before quantization and the same 500 images. The remaining duplicate detections were counted among the boxes with a score of 0.25 or more. The mAP columns show mAP50-95 / mAP50 (%).</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Head detection model: remaining duplicate detections</th>
+<th>Head detection model: mAP50-95 / mAP50 (%)</th>
+<th>COCO model: remaining duplicate detections</th>
+<th>COCO model: mAP50-95 / mAP50 (%)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No processing</td>
+<td>31</td>
+<td>48.20 / 78.06</td>
+<td>108</td>
+<td>49.67 / 66.09</td>
+</tr>
+<tr>
+<td>Removal of boxes with an IoU of more than 0.6 (adopted)</td>
+<td>0</td>
+<td>48.06 / 78.46</td>
+<td>0</td>
+<td>49.27 / 67.08</td>
+</tr>
+<tr>
+<td>Keep only the maximum of 3 × 3 cells at the same scale</td>
+<td>17</td>
+<td>48.13 / 78.07</td>
+<td>72</td>
+<td>49.35 / 66.03</td>
+</tr>
+<tr>
+<td>In addition to the above, compare with the cell at the same position at the adjacent scales</td>
+<td>12</td>
+<td>48.00 / 78.03</td>
+<td>42</td>
+<td>49.15 / 65.99</td>
+</tr>
+<tr>
+<td>Compare with 3 × 3 cells at the adjacent scales as well</td>
+<td>3</td>
+<td>47.62 / 77.42</td>
+<td>24</td>
+<td>48.49 / 65.19</td>
+</tr>
+</tbody>
+</table>
+<p>Even the strongest filter leaves duplicate detections, and it also removes boxes that are not duplicate detections (with a score of 0.25 or more: 4 of the 32 removed boxes for the head detection model, 81 of 164 for the COCO model). It has no advantage over the removal by IoU.</p>
+<h3 id="trainable-selector-branch-not-tested">Trainable selector branch (not tested)<a class="headerlink" href="#trainable-selector-branch-not-tested" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>3D Max Filtering</strong> (DeFCN): A trainable module that is added to the head. It resizes the feature maps of the adjacent scales to the same size and takes the maximum along the scale dimension and over the 3 × 3 neighbourhood. It then passes the result through convolution layers to refine the scores. The mAP (%) on COCO (ResNet-50) reported in the paper, without / with NMS, is 38.0 / 38.6 with one-to-one assignment alone and 39.8 / 40.0 with 3D Max Filtering added. The gap to the result with NMS narrows but does not become 0. An <a href="https://github.com/Megvii-BaseDetection/DeFCN">implementation</a> is also public.</li>
+<li><strong>PSS</strong> (<a href="https://arxiv.org/abs/2101.11782">Object Detection Made Simpler by Eliminating Heuristic NMS</a>): It adds a selector branch of 2 convolution layers and multiplies the scores by its output. The paper states that it is better not to propagate the gradient of this branch into the original network. The one-to-one head of YOLO26 has a similar structure.</li>
+</ul>
+<p>We think that what YOLO26 lacks is the part that passes information about neighbouring cells and adjacent scales to the one-to-one head (the counterpart of 3D Max Filtering) (<strong>a guess</strong>).</p>
+<h3 id="comparison-of-countermeasure-options">Comparison of countermeasure options<a class="headerlink" href="#comparison-of-countermeasure-options" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Required training</th>
+<th>Result or expectation</th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Remove boxes with an IoU of more than 0.6 in post-processing</td>
+<td>None</td>
+<td>0 duplicate detections. The mAP50-95 dropped by 0.1 to 0.4 points and the mAP50 rose by 0.4 to 1.1 points (the two tables above)</td>
+<td>Adopted</td>
+</tr>
+<tr>
+<td>Fixed maximum filter</td>
+<td>None</td>
+<td>Duplicate detections remained, and the accuracy also dropped</td>
+<td>Not adopted</td>
+</tr>
+<tr>
+<td>Add a trainable selector branch (3D Max Filtering) to the score branch of the one-to-one head</td>
+<td>Train only the branch</td>
+<td>In the DeFCN paper, the gap to the result with NMS narrows from 0.6 points to 0.2 points. Not tested with YOLO26</td>
+<td>Worth trying, but we expect that duplicate detections do not become 0</td>
+</tr>
+<tr>
+<td>Propagate the gradient of the one-to-one head into the backbone as well</td>
+<td>Retrain the whole model</td>
+<td>In the PSS paper, stopping the gradient is better</td>
+<td>Not adopted</td>
+</tr>
+<tr>
+<td>Train longer</td>
+<td>Retrain</td>
+<td>The official models, which were trained for a long time, produce duplicate detections in the same way, so we expect no effect</td>
+<td>Not adopted</td>
+</tr>
+<tr>
+<td>Replace the model with a DETR-style model</td>
+<td>Replace the model</td>
+<td>Tested with DEIMv2 Nano. The rate of duplicate detections was about the same as with YOLO26s</td>
+<td>Not adopted</td>
+</tr>
+</tbody>
+</table>
+<p>The outlook for trying 3D Max Filtering is as follows.</p>
+<ul>
+<li>The intermediate feature maps of the score branch have 128 channels at all 3 scales (head detection model, YOLO26s). Taking the maximum across the scales therefore needs no layer to match the number of channels.</li>
+<li>The one-to-one head is originally trained with gradient-stopped feature maps. Training only the branch with the other parts frozen therefore gives the same conditions as the original training.</li>
+<li>Of the required operators, MaxPool and Resize (nearest) are already in the current model and run on the NPU. The element-wise Max is in the <a href="https://pulsar2-docs.readthedocs.io/en/latest/appendix/op_support_list_ax620e.html">list of supported operators</a> for the AX620E.</li>
+<li>It requires changes to the export code (<code>export_yolo.py</code>) and to <code>yolo.cc</code>, and the model then departs from standard Ultralytics.</li>
+</ul>
+<h2 id="detr-style-models">DETR-style models<a class="headerlink" href="#detr-style-models" title="Permanent link">&para;</a></h2>
+<p>In DETR-style models, the predictions attend to each other through the self-attention of the decoder. Training uses one-to-one assignment. This structure suppresses duplicate detections, but there is no guarantee that they become 0.</p>
+<p>The following are examples of real-time models. The values are taken from the tables of the respective papers.</p>
+<table>
+<thead>
+<tr>
+<th>Model</th>
+<th>Parameters</th>
+<th>Input size</th>
+<th>AP (%) on COCO</th>
+<th>Backbone</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://arxiv.org/abs/2509.20787">DEIMv2</a> Atto</td>
+<td>0.49 M</td>
+<td>320</td>
+<td>23.8</td>
+<td>HGNetv2 (CNN)</td>
+</tr>
+<tr>
+<td>DEIMv2 Femto</td>
+<td>0.96 M</td>
+<td>416</td>
+<td>31.0</td>
+<td>HGNetv2</td>
+</tr>
+<tr>
+<td>DEIMv2 Pico</td>
+<td>1.51 M</td>
+<td>640</td>
+<td>38.5</td>
+<td>HGNetv2</td>
+</tr>
+<tr>
+<td>DEIMv2 Nano</td>
+<td>3.57 M</td>
+<td>640</td>
+<td>43.0</td>
+<td>HGNetv2</td>
+</tr>
+<tr>
+<td>DEIMv2 S</td>
+<td>9.71 M</td>
+<td>640</td>
+<td>50.9</td>
+<td>ViT-T</td>
+</tr>
+<tr>
+<td><a href="https://arxiv.org/abs/2511.09554">RF-DETR</a> N</td>
+<td>30.5 M</td>
+<td>384</td>
+<td>48.0</td>
+<td>DINOv2-S (ViT)</td>
+</tr>
+<tr>
+<td>RF-DETR S</td>
+<td>32.1 M</td>
+<td>512</td>
+<td>52.9</td>
+<td>DINOv2-S</td>
+</tr>
+</tbody>
+</table>
+<p>Axera <a href="https://huggingface.co/AXERA-TECH/rf-detr-small">has converted</a> RF-DETR S for the higher-end chip AX650. That page reports 37.3 ms at 512 × 512, and an AP that drops from 52.3 before quantization to 49.0. On the AX630C, we expect that the same model does not reach 30 fps (<strong>a guess</strong>).</p>
+<p>On this board, we converted the Nano model of DEIMv2 and measured it (<a href="../quantization/">Quantization and accuracy</a>). The following table shows the share of duplicate detections among the K top-scoring boxes, obtained with the models before quantization and the same 500 images (3552 objects). The score scales differ between the models, so we compared at the same number of boxes, not at the same confidence threshold.</p>
+<table>
+<thead>
+<tr>
+<th>K top-scoring boxes</th>
+<th>DEIMv2 Nano</th>
+<th>YOLO26s</th>
+<th>YOLO26n</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1000</td>
+<td>0.0 %</td>
+<td>0.2 %</td>
+<td>0.1 %</td>
+</tr>
+<tr>
+<td>2000</td>
+<td>1.1 %</td>
+<td>0.9 %</td>
+<td>3.7 %</td>
+</tr>
+<tr>
+<td>3000</td>
+<td>3.9 %</td>
+<td>4.5 %</td>
+<td>8.2 %</td>
+</tr>
+<tr>
+<td>4000</td>
+<td>7.3 %</td>
+<td>8.3 %</td>
+<td>12.1 %</td>
+</tr>
+<tr>
+<td>6000</td>
+<td>12.4 %</td>
+<td>13.9 %</td>
+<td>17.7 %</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>The rate of duplicate detections of DEIMv2 Nano (3.6 M parameters) was about half that of YOLO26n (2.4 M) and almost the same as that of YOLO26s (9.9 M). It did not become 0.</li>
+<li>Quantization to 8 bits increased the duplicate detections instead (16.5 % among the top 2000).</li>
+<li>On the board it is slower and less accurate than YOLO26s, so we did not replace YOLO26 with DEIMv2 Nano.</li>
+</ul>
+<h2 id="unverified-items">Unverified items<a class="headerlink" href="#unverified-items" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Why 2 cells share the score (the guess above).</li>
+<li>How much 3D Max Filtering reduces the duplicate detections of YOLO26. We have also not tested whether the model converts and runs on the NPU, or how much the inference time increases.</li>
+<li>We have not tried the one-to-many head combined with NMS.</li>
+<li>We have not found literature that describes duplicate detections in YOLO26 itself. We have not looked at the GitHub issues.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.tabs", "navigation.top", "navigation.sections", "toc.integrate", "search.suggest", "search.highlight", "content.code.copy"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

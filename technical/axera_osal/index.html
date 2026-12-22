@@ -1,0 +1,1752 @@
+
+<!doctype html>
+<html lang="ja" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="M5Stack LLM630 Compute Kit で Linux 6.18 と Debian 13 を動作させる開発環境のガイド">
+      
+      
+      
+        <link rel="canonical" href="https://owhinata.github.io/llm630/technical/axera_osal/">
+      
+      
+        <link rel="prev" href="../kernel_6.18/">
+      
+      
+        <link rel="next" href="../thermal/">
+      
+      
+        
+          <link rel="alternate" href="./" hreflang="ja">
+        
+          <link rel="alternate" href="../../en/technical/axera_osal/" hreflang="en">
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Axera のドライバーを Linux 6.18 で使う（OSAL） - LLM630 Compute Kit 開発ガイド</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#axera-のドライバーを-linux-618-で使うosal" class="md-skip">
+          コンテンツにスキップ
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="ヘッダー">
+    <a href="../.." title="LLM630 Compute Kit 開発ガイド" class="md-header__button md-logo" aria-label="LLM630 Compute Kit 開発ガイド" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            LLM630 Compute Kit 開発ガイド
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Axera のドライバーを Linux 6.18 で使う（OSAL）
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="ダークモードに切り替え"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="ダークモードに切り替え" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="ライトモードに切り替え"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="ライトモードに切り替え" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="言語切り替え">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="ja" class="md-select__link">
+              日本語
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="../../en/technical/axera_osal/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="検索" placeholder="検索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="検索">
+        
+        <button type="reset" class="md-search__icon md-icon" title="クリア" aria-label="クリア" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            検索を初期化
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/owhinata/llm630" title="リポジトリへ" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="タブ" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  LLM630 Compute Kit 開発ガイド
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../setup/getting_started/" class="md-tabs__link">
+          
+  
+  
+  セットアップ
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../development/app_basics/" class="md-tabs__link">
+          
+  
+  
+  開発
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../board/" class="md-tabs__link">
+          
+  
+  
+  技術情報
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+  
+
+<nav class="md-nav md-nav--primary md-nav--lifted md-nav--integrated" aria-label="ナビゲーション" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="LLM630 Compute Kit 開発ガイド" class="md-nav__button md-logo" aria-label="LLM630 Compute Kit 開発ガイド" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    LLM630 Compute Kit 開発ガイド
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/owhinata/llm630" title="リポジトリへ" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LLM630 Compute Kit 開発ガイド
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    セットアップ
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    セットアップ
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/getting_started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ビルドとインストール
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/connections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ボードへの接続
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/wifi_sd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wi-Fi と microSD
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/boot_slots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    起動スロットと復旧
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    開発
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    開発
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/app_basics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    アプリのビルドと実行
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/camera_detect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    camera_detect
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/webrtc_detect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    webrtc_detect
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/npu_llm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    npu_llm
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/gstreamer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GStreamer エレメント
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/model_conversion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    モデルの変換
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/head_detector/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    頭部検出モデルの学習と変換
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    技術情報
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    技術情報
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../board/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ボードの構成
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../boot_flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    起動の流れ
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../kernel_6.18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Linux 6.18 カーネル
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Axera のドライバーを Linux 6.18 で使う（OSAL）
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Axera のドライバーを Linux 6.18 で使う（OSAL）
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="目次">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目次
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#課題" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        課題
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#方針-公式の-sdk-と自作の-osal" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        方針: 公式の SDK と自作の OSAL
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#仕組み" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        仕組み
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="仕組み">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#osal-が提供する機能" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OSAL が提供する機能
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#オブジェクトを-618-用に変換する" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        オブジェクトを 6.18 用に変換する
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ビルドと読み込み" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ビルドと読み込み
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#動作確認済みの機能" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        動作確認済みの機能
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#root-権限なしで使う" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        root 権限なしで使う
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ログ" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ログ
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#419-にあって-618-にない機能" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.19 にあって 6.18 にない機能
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#制限事項" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        制限事項
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#未確認事項" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        未確認事項
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../thermal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    温度による周波数制限（サーマルスロットリング）
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rootfs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Debian のルートファイルシステム
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gstreamer_elements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GStreamer エレメントの実装
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quantization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    量子化と精度
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../yolo26_double_boxes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    YOLO26 の重複検出
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../super_resolution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    超解像の検討
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="axera-のドライバーを-linux-618-で使うosal">Axera のドライバーを Linux 6.18 で使う（OSAL）<a class="headerlink" href="#axera-のドライバーを-linux-618-で使うosal" title="Permanent link">&para;</a></h1>
+<p>カメラ（ISP）、NPU、エンコーダーのドライバーは、Axera が Linux 4.19 用に開発したもので、ソースは公開されていません。このリポジトリは、Axera の SDK に含まれるドライバーのオブジェクトを、自作の OS 抽象化層（OSAL）を介して、Linux 6.18 向けに再リンクしています。この方法で、4K のカメラ、NPU、H.264 エンコーダーが、出荷時のカーネルと同じ結果で動作しました（2026-12-19 に確認）。</p>
+<h2 id="課題">課題<a class="headerlink" href="#課題" title="Permanent link">&para;</a></h2>
+<ul>
+<li>ボードにインストールされているドライバー（<code>ax_*.ko</code>）は、Linux 4.19.125 専用です。6.18 では読み込めません。</li>
+<li>ドライバーのソースは公開されていません。</li>
+<li>画質の計算、自動露出、ホワイトバランスの処理は、SDK のライブラリ（ユーザー空間）にあります。しかし、ISP のレジスターの設定と割り込みの処理はドライバーにあるので、ライブラリだけでは動作しません。</li>
+</ul>
+<p>一方、SDK（V3.0.0_C3）には、カーネルにリンクする前のドライバーのオブジェクト（<code>.o</code>）が含まれています。ドライバーは、カーネルの関数のほとんどを <strong>OSAL</strong>（OS abstraction layer、OS 抽象化層）という薄い層を介して呼び出します。そのため、OSAL を 6.18 用に実装し、オブジェクトを再リンクすれば、ドライバーの本体はそのまま使えます。</p>
+<h2 id="方針-公式の-sdk-と自作の-osal">方針: 公式の SDK と自作の OSAL<a class="headerlink" href="#方針-公式の-sdk-と自作の-osal" title="Permanent link">&para;</a></h2>
+<p>NPU、カメラ、エンコーダーには、ソース付きの公開ドライバー（<a href="https://github.com/onekvm/osdrv-ax620e">onekvm/osdrv-ax620e</a> など）もあります。このリポジトリも、コミット <code>594c740</code> までは、NPU とカメラに公開ドライバーを使っていました。2026-12-19 に、Axera のドライバーを再リンクする方法に切り替えました。</p>
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>公開ドライバー</th>
+<th>Axera のドライバー + 自作の OSAL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ISP（色、露出、ノイズ）</td>
+<td>ドライバーがない。色変換と自動露出は CPU で処理する</td>
+<td>ハードウェアの ISP を使える</td>
+</tr>
+<tr>
+<td>SDK のライブラリ</td>
+<td>使えない。専用のランタイムが必要</td>
+<td>出荷時のシステムと同じ API をそのまま使える</td>
+</tr>
+<tr>
+<td>カメラの映像を取得するプログラムの CPU 使用量（4K、30 fps）</td>
+<td>全体で約 0.9 コア</td>
+<td>約 0.19 コア</td>
+</tr>
+<tr>
+<td>ドライバーのソース</td>
+<td>ある</td>
+<td>ない（自作したのは OSAL と変換スクリプトだけ）</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>CPU 使用量は 2026-12-19 の測定値で、<code>top</code> の 1 回の表示値です。</li>
+<li>カーネル本体は、現在も kernel.org の 6.18 に onekvm の AX630C 用の変更を適用したものです（<a href="../kernel_6.18/">Linux 6.18 カーネル</a>）。使っていないのは、NPU、カメラ、エンコーダーの公開ドライバーです。</li>
+</ul>
+<h2 id="仕組み">仕組み<a class="headerlink" href="#仕組み" title="Permanent link">&para;</a></h2>
+<pre class="mermaid"><code>flowchart TB
+  APP["アプリ、GStreamer エレメント"]
+  LIB["Axera SDK V3 のライブラリ&lt;br&gt;/opt/axera/lib"]
+  KO["ax_*.ko&lt;br&gt;Axera のドライバーのオブジェクトを変換したものと&lt;br&gt;prepare.py が生成するグルーコード"]
+  OSAL["ax_osal.ko&lt;br&gt;自作の OSAL"]
+  K["Linux 6.18"]
+  HW["AX630C: ISP、NPU、エンコーダー"]
+  APP --&gt; LIB
+  LIB -- "ioctl、mmap" --&gt; KO
+  KO -- "OSAL の関数" --&gt; OSAL
+  KO -- "変わっていない関数は直接呼び出す" --&gt; K
+  OSAL --&gt; K
+  K --&gt; HW</code></pre>
+<p>自作したのは、<code>kernel/6.18/axera_osal/</code> にある次の 2 つです。Axera のソースは使っていません。</p>
+<ul>
+<li><strong>OSAL</strong>（<code>osal_*.c</code>）: ドライバーが呼び出す関数を、6.18 のカーネルの関数で実装したものです。ビルドすると <code>ax_osal.ko</code> になります。</li>
+<li><strong>変換スクリプト</strong>（<a href="https://github.com/owhinata/llm630/blob/528092698774ce892c6c54ff96a8bbcb22518878/kernel/6.18/axera_osal/prepare.py">prepare.py</a>）: SDK のオブジェクトを、6.18 のモジュールにリンクできるオブジェクトに変換します。</li>
+</ul>
+<h3 id="osal-が提供する機能">OSAL が提供する機能<a class="headerlink" href="#osal-が提供する機能" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>ファイル</th>
+<th>提供する機能</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>osal_sync.c</code></td>
+<td>ロック、セマフォ、ウェイトキュー、ワークキュー、タイマー、スレッド</td>
+</tr>
+<tr>
+<td><code>osal_dev.c</code></td>
+<td>デバイスファイル、プラットフォームデバイス、クロックとリセット、割り込み、メモリーの割り当てとマッピング、I2C、<code>/proc/ax_proc</code> のエントリー、周波数スケーリング（devfreq）</td>
+</tr>
+<tr>
+<td><code>osal_lib.c</code></td>
+<td>文字列と除算の関数。4.19 にあり、6.18 ではインターフェースが変わった関数の代替実装</td>
+</tr>
+<tr>
+<td><code>osal_file.c</code></td>
+<td>映像と JPEG のエンコーダー用のデバイスファイル。この 2 つのドライバーは、4.19 の構造体のレイアウトを直接参照する</td>
+</tr>
+<tr>
+<td><code>osal_log.c</code></td>
+<td>ログの出力を制御する <code>/proc/ax_proc/logctl</code></td>
+</tr>
+</tbody>
+</table>
+<p>Axera のカーネル本体にあり、6.18 にはないデバイスも、OSAL が作成します。</p>
+<ul>
+<li><code>/dev/ax_os_mem</code>: ライブラリのメモリー確保が使います。このデバイスがないと、メモリーの確保に失敗します。</li>
+<li><code>/dev/ax_hrtimer</code>: ライブラリの短時間のスリープが使います。このデバイスがないと、ライブラリはスリープせず、ビジーループになります。</li>
+<li><code>/dev/mem</code>: ライブラリが、レジスターとバッファーのマップに使います。6.18 のカーネルでは <code>/dev/mem</code> を無効にしているので、このデバイスは <code>ax_osal</code> を読み込んだときだけ作成されます。</li>
+</ul>
+<p>オブジェクトと OSAL が共有するデータ構造は、<a href="https://github.com/owhinata/llm630/blob/528092698774ce892c6c54ff96a8bbcb22518878/kernel/6.18/axera_osal/ax_osal.h">ax_osal.h</a> で定義しています。オブジェクトはこの定義に合わせてビルドされているので、定義は変更できません。</p>
+<h3 id="オブジェクトを-618-用に変換する">オブジェクトを 6.18 用に変換する<a class="headerlink" href="#オブジェクトを-618-用に変換する" title="Permanent link">&para;</a></h3>
+<p>オブジェクトは、4.19 のカーネルに組み込む形式でビルドされています。<code>prepare.py</code> は、ドライバーごとに次の処理をします。</p>
+<ol>
+<li>4.19 固有の形式のテーブル（初期化関数のテーブル、エクスポートシンボルのテーブルなど）を取り除きます。</li>
+<li>初期化関数とエクスポートシンボルを、生成した小さな C ファイル（グルーコード）から使えるようにします。モジュールパラメーターも、グルーコードが受け渡します。</li>
+<li>4.19 と 6.18 でインターフェースが変わった関数の呼び出しを、OSAL の <code>ax_compat_*</code> に置き換えます。</li>
+<li>4.19 の構造体のレイアウトに依存する機械語を書き換えます。対象は、実行中のタスクの <code>pid</code>、<code>tgid</code>、<code>preempt_count</code> などを読み出す命令です。SDK V3.0.0_C3 では、21 個のドライバーで合計 24 か所でした。</li>
+<li>想定していない形式の命令やテーブルが見つかった場合は、変換を中止します。誤ったモジュールが、エラーなしに生成されるのを防ぐためです。</li>
+</ol>
+<p>6.18 のカーネルでの <code>pid</code> などのオフセットは、<a href="https://github.com/owhinata/llm630/blob/7a60c44b607850e75e148e38848d8dd2788e0148/kernel/6.18/axera_osal/offsets.c">offsets.c</a> をそのカーネルでコンパイルして取得します。カーネルの設定を変えても、オフセットは自動で一致します。</p>
+<h2 id="ビルドと読み込み">ビルドと読み込み<a class="headerlink" href="#ビルドと読み込み" title="Permanent link">&para;</a></h2>
+<pre class="mermaid"><code>flowchart LR
+  SDK["Axera SDK V3.0.0_C3&lt;br&gt;ドライバーのオブジェクト&lt;br&gt;4.19.125 用"] --&gt; P["prepare.py&lt;br&gt;テーブルを取り除く、命令を書き換える&lt;br&gt;シンボル名を置き換える"]
+  OFF["offsets.c&lt;br&gt;6.18 でのオフセット"] --&gt; P
+  P -- "変換したオブジェクト、グルーコード" --&gt; KB["6.18 のモジュールとして&lt;br&gt;ビルド"]
+  SRC["osal_*.c&lt;br&gt;自作の OSAL"] --&gt; KB
+  KB --&gt; M["ax_osal.ko と ax_*.ko&lt;br&gt;Debian にインストール"]</code></pre>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>kernel/6.18/build.sh<span class="w">          </span><span class="c1"># カーネルを含めて、すべてをビルドする</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>kernel/6.18/build.sh<span class="w"> </span>axera<span class="w">    </span><span class="c1"># ドライバーだけを再ビルドする</span>
+</code></pre></div>
+<p>SDK のファイルは再配布できません。利用者が各自で入手して、<code>kernel/6.18/dl/</code> に置きます（<a href="../../setup/getting_started/">ビルドとインストール</a>）。ビルドしたモジュールも再配布できません。</p>
+<p>Debian は、起動時に次の 14 個のモジュールを、この順に読み込みます（<a href="https://github.com/owhinata/llm630/blob/4b595862fa4e460ab3724305b320ac6eacd7c754/rootfs/files/etc/modules-load.d/axera.conf">axera.conf</a>）。</p>
+<table>
+<thead>
+<tr>
+<th>モジュール</th>
+<th>役割</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ax_osal</code></td>
+<td>自作の OSAL</td>
+</tr>
+<tr>
+<td><code>ax_sys</code>、<code>ax_cmm</code>、<code>ax_pool</code>、<code>ax_base</code></td>
+<td>共通の部分と、映像用のメモリー</td>
+</tr>
+<tr>
+<td><code>ax_npu</code></td>
+<td>NPU</td>
+</tr>
+<tr>
+<td><code>ax_ivps</code>、<code>ax_vpp</code>、<code>ax_gdc</code>、<code>ax_tdp</code></td>
+<td>縮小、色変換、描画</td>
+</tr>
+<tr>
+<td><code>ax_mipi_rx</code>、<code>ax_proton</code></td>
+<td>カメラの受信と ISP</td>
+</tr>
+<tr>
+<td><code>ax_venc</code>、<code>ax_jenc</code></td>
+<td>映像と JPEG のエンコーダー</td>
+</tr>
+</tbody>
+</table>
+<p>メモリーの配分は、出荷時のカーネルと同じです。Linux が 1.5 GiB を使い、残りの 2.5 GiB（0xA0000000 から）をドライバーが映像とモデルのために使います。</p>
+<p>そのほかのモジュールの状態は、次のとおりです（2026-12-20 に確認）。</p>
+<table>
+<thead>
+<tr>
+<th>モジュール</th>
+<th>状態</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ax_vdec</code>、<code>ax_ive</code>、<code>ax_avs</code>、<code>ax_audio</code></td>
+<td>エラーなく読み込め、デバイスが作成される。機能は未確認。<code>sudo modprobe 名前</code> で読み込む</td>
+</tr>
+<tr>
+<td><code>ax_vo</code>、<code>ax_vfb</code>、<code>ax_mipi_switch</code>、<code>ax_ddr_dfs</code></td>
+<td>読み込めるが、デバイスツリーに対応するノードがないので、動作しない</td>
+</tr>
+<tr>
+<td><code>ax_perf_monitor</code></td>
+<td>ビルドできない。SDK には、4.19 用のビルド済みのモジュールしか含まれていない</td>
+</tr>
+</tbody>
+</table>
+<h2 id="動作確認済みの機能">動作確認済みの機能<a class="headerlink" href="#動作確認済みの機能" title="Permanent link">&para;</a></h2>
+<p>2026-12-19 に、6.18.57 のカーネルで測定しました。カーネルを 6.18.70 に更新した後も、カメラ、NPU、エンコーダーは動作しています（2026-12-22 に確認）。</p>
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>結果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>モジュールの読み込み</td>
+<td><code>ax_osal</code> と Axera の 13 個を、エラーなく読み込めた</td>
+</tr>
+<tr>
+<td>カメラ（SC850SL、3840 × 2160、NV12）</td>
+<td>900 フレームでフレームドロップなし、29.98 fps。ISP の処理時間は 22.7 ms</td>
+</tr>
+<tr>
+<td>ISP のテスト画像（2688 × 1520）</td>
+<td>処理時間は 11.5 ms。出荷時のカーネルと同じ</td>
+</tr>
+<tr>
+<td>自動露出、ホワイトバランス</td>
+<td>室内で自然な明るさと色</td>
+</tr>
+<tr>
+<td>NPU（YOLO11n）</td>
+<td>NPU の推論時間は平均 1.56〜1.68 ms。3 つの入力で、9 つの出力がすべて出荷時のカーネルと完全に一致</td>
+</tr>
+<tr>
+<td>NPU（Qwen2.5 0.5B）</td>
+<td>270 トークンが出荷時のカーネルでの結果と一致。生成速度も同じ（<a href="../../development/npu_llm/">npu_llm</a>）</td>
+</tr>
+<tr>
+<td>カメラ → 縮小 → NPU → JPEG → ブラウザー</td>
+<td>195 秒、5,828 フレームでフレームドロップなし、29.9 fps</td>
+</tr>
+<tr>
+<td>縮小（VPP）の繰り返し</td>
+<td>カメラなしで 45,006 回、カメラありの 4K で 3,884 回、失敗なし</td>
+</tr>
+<tr>
+<td>H.264、H.265（カメラの 4K）</td>
+<td>どちらも 29.7 fps、フレームドロップなし。最長 80 秒、2,400 フレーム</td>
+</tr>
+<tr>
+<td>連続動作（2026-12-21）</td>
+<td>カメラ、NPU、H.264、WebRTC での送信を 15 分。30 fps を保ち、フレームドロップは 28,003 フレームのうち 7 フレーム</td>
+</tr>
+</tbody>
+</table>
+<p>長時間動作させると、温度の上昇で周波数が制限され、フレームレートが下がることがあります（<a href="../thermal/">温度による周波数制限（サーマルスロットリング）</a>）。</p>
+<h2 id="root-権限なしで使う">root 権限なしで使う<a class="headerlink" href="#root-権限なしで使う" title="Permanent link">&para;</a></h2>
+<p>カメラ、NPU、エンコーダーは、グループ <code>axera</code> に属するユーザーであれば、root でなくても使えます。Debian のユーザー <code>debian</code> は、このグループに属しています。</p>
+<ul>
+<li>udev ルール（<a href="https://github.com/owhinata/llm630/blob/528092698774ce892c6c54ff96a8bbcb22518878/rootfs/files/etc/udev/rules.d/60-axera.rules">60-axera.rules</a>）が、デバイスファイルのグループを <code>axera</code> に設定します。</li>
+<li>Axera のドライバーの一部は、デバイスを開くときに root 権限を確認します。OSAL では、この確認の代わりに、デバイスファイルのパーミッションでアクセスを制御します。</li>
+<li>一方で、OSAL は、root でないプログラムが <code>/dev/mem</code> とドライバーを介してマップできる物理メモリーを、SDK が使う範囲だけに制限します（<a href="https://github.com/owhinata/llm630/blob/534cf3cd0c81fe465777978fa29e0dca8d784eb3/kernel/6.18/axera_osal/osal_dev.c#L224">ax_mem_allowed()</a>）。範囲は、ドライバー用の 2.5 GiB、レジスターの 2 ページ、<code>/dev/ax_os_mem</code> と <code>logctl</code> のページです。カーネルのメモリーはマップできません。</li>
+<li>カメラ、NPU、H.264 が使ったのは、この範囲だけでした（2026-12-20 に確認）。</li>
+</ul>
+<div class="admonition warning">
+<p class="admonition-title">グループ axera には、信頼できるユーザーだけを追加してください</p>
+<p>ドライバーの ioctl に渡す物理アドレスは、制限していません。グループ <code>axera</code> のユーザーは、ハードウェアを介してメモリーを読み書きできるものとして扱ってください。</p>
+</div>
+<h2 id="ログ">ログ<a class="headerlink" href="#ログ" title="Permanent link">&para;</a></h2>
+<p>出荷時のカーネルでは、ドライバーとライブラリのログの出力を <code>/proc/ax_proc/logctl</code> で制御します。OSAL は、同じインターフェースを提供します（<code>osal_log.c</code>）。</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>cat<span class="w"> </span>/proc/ax_proc/logctl<span class="w">                  </span><span class="c1"># 現在の設定を表示する</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nb">echo</span><span class="w"> </span>klog<span class="w"> </span>all<span class="w"> </span><span class="m">3</span><span class="w"> </span>&gt;<span class="w"> </span>/proc/ax_proc/logctl<span class="w">    </span><span class="c1"># ドライバーのログをエラーだけにする</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="nb">echo</span><span class="w"> </span>ulog<span class="w"> </span>console<span class="w"> </span>&gt;<span class="w"> </span>/proc/ax_proc/logctl<span class="w">  </span><span class="c1"># ライブラリのメッセージを端末に出力する</span>
+</code></pre></div>
+<ul>
+<li>起動後に最初に実行されたプログラムが、<a href="https://github.com/owhinata/llm630/blob/df5ddaf1f077ce389949ca715c49e547ccc91838/rootfs/files/etc/ax_syslog.conf">/etc/ax_syslog.conf</a> の設定を読み込みます。それまでは、<code>ax_osal</code> のモジュールパラメーター <code>log_level</code>（3〜7）の値が使われます。</li>
+<li>ライブラリのメッセージは、ジャーナルに記録されます（<code>journalctl _COMM=プログラム名</code>）。出荷時のシステムでは Axera の syslog が受信する <code>/dev/ax_log</code> を、Debian では journald に接続しています。</li>
+<li>ライブラリは、プログラムを起動するたびに、約 90 行のエラーと警告を出力します。動作には影響しないので、端末には表示していません。</li>
+</ul>
+<h2 id="419-にあって-618-にない機能">4.19 にあって 6.18 にない機能<a class="headerlink" href="#419-にあって-618-にない機能" title="Permanent link">&para;</a></h2>
+<p>Axera の 4.19 のカーネルには、Axera 独自の機能があります。そのうち 6.18 にない機能は、次のとおりです（2026-12-21 に、ライブラリが使うデバイスと照合して確認）。</p>
+<table>
+<thead>
+<tr>
+<th>ない機能</th>
+<th>影響</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>表示（Axera の DRM ドライバー）</td>
+<td><code>ax_vo</code> と <code>ax_vfb</code> を読み込んでも、画面には何も表示されない</td>
+</tr>
+<tr>
+<td>スリープなどの電源管理</td>
+<td>ライブラリが、電源管理の初期化の失敗をログに記録する。スリープを使わなければ影響はないと考えている（推測）</td>
+</tr>
+<tr>
+<td>Axera 独自の暗号化 API（<code>/dev/ax_cipher</code>）</td>
+<td>SDK の暗号化ライブラリは使えない</td>
+</tr>
+<tr>
+<td>NPU の帯域制限、DDR の周波数スケーリング、補助の RISC-V コア</td>
+<td>使っていない</td>
+</tr>
+<tr>
+<td>PWM、ADC、RTC、音声</td>
+<td>有効にしていない</td>
+</tr>
+</tbody>
+</table>
+<p>周波数スケーリング（devfreq）のデバイスがあるのは、NPU だけです。ガバナーは <code>performance</code> で、OSAL は負荷の値を返しません。このため、負荷に応じた周波数の調整はありません。NPU の周波数を下げるのは、温度が上がったときにカーネルが行う周波数制限だけです（<a href="../thermal/">温度による周波数制限（サーマルスロットリング）</a>）。縮小やエンコーダーのブロックは、最初に設定された周波数のまま動作します。</p>
+<h2 id="制限事項">制限事項<a class="headerlink" href="#制限事項" title="Permanent link">&para;</a></h2>
+<ul>
+<li>モジュールはアンロードできません。入れ替えるには、再起動します。</li>
+<li>モジュールとカーネルは、同じビルドのものを使ってください。ビルドが異なっていても、カーネルは不一致を検出しません。</li>
+<li>プログラムには、同じ SDK（V3）のライブラリが必要です。出荷時のシステムの <code>/opt/lib</code> にあるライブラリは古いバージョン（V2）で、V3 と混在させると動作しません。Debian では、ライブラリを <code>/opt/axera/lib</code> に置いています。</li>
+<li>カメラと NPU を使えるプログラムは、同時に 1 つだけです。</li>
+<li>H.264 エンコーダーに、30 fps を大きく超える速度でフレームを入力すると、まれに 1〜2 フレームが通知なしに失われます（1080p のファイルを最大速度で入力する試験で確認）。30 fps のカメラの入力では、発生していません。原因は未確認です。</li>
+</ul>
+<h2 id="未確認事項">未確認事項<a class="headerlink" href="#未確認事項" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>NPU の処理がタイムアウトするモデルがあります。</strong> DepthToSpace という演算を NPU で実行するモデルの一部（試した 28 個のうち 10 個）で、NPU の処理が完了せず、約 31 秒でタイムアウトします（2026-12-22）。タイムアウトの後に実行したモデルは、正常に動作します。再配置（DepthToSpace）を CPU で処理すると、回避できます。原因は分かっていません。出荷時のカーネルでも発生するかは、未確認です（<a href="../super_resolution/">超解像の検討</a>）。</li>
+<li>動画のデコーダー、画像の解析（<code>ax_ive</code>）、複数のカメラの合成（<code>ax_avs</code>）、音声は、機能が未確認です。</li>
+<li>HDR と、AI を使う ISP（AI-ISP）は、未確認です。</li>
+<li>プログラムの終了時に、ドライバーが警告を出力することがあります。動作には影響していません。出荷時のカーネルでも出力されるかは、未確認です。</li>
+<li>root でないプログラムにマップを許可する範囲は、カメラ、NPU、H.264 で確認したものです。デコーダーや表示を使うと、不足する可能性があります。</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  ページトップへ戻る
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.top", "navigation.sections", "toc.integrate", "search.suggest", "search.highlight", "content.code.copy"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u30b3\u30d4\u30fc\u3057\u307e\u3057\u305f", "clipboard.copy": "\u30af\u30ea\u30c3\u30d7\u30dc\u30fc\u30c9\u3078\u30b3\u30d4\u30fc", "search.result.more.one": "\u3053\u306e\u30da\u30fc\u30b8\u5185\u306b\u3082\u30461\u4ef6\u898b\u3064\u304b\u308a\u307e\u3057\u305f", "search.result.more.other": "\u3053\u306e\u30da\u30fc\u30b8\u5185\u306b\u3042\u3068#\u4ef6\u898b\u3064\u304b\u308a\u307e\u3057\u305f", "search.result.none": "\u4f55\u3082\u898b\u3064\u304b\u308a\u307e\u305b\u3093\u3067\u3057\u305f", "search.result.one": "1\u4ef6\u898b\u3064\u304b\u308a\u307e\u3057\u305f", "search.result.other": "#\u4ef6\u898b\u3064\u304b\u308a\u307e\u3057\u305f", "search.result.placeholder": "\u691c\u7d22\u30ad\u30fc\u30ef\u30fc\u30c9\u3092\u5165\u529b\u3057\u3066\u304f\u3060\u3055\u3044", "search.result.term.missing": "\u691c\u7d22\u306b\u542b\u307e\u308c\u306a\u3044", "select.version": "\u30d0\u30fc\u30b8\u30e7\u30f3\u5207\u308a\u66ff\u3048"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
