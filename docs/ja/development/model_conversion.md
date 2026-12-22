@@ -75,6 +75,7 @@ llm630 cmake --build build/webrtc_detect --target run
 
 - 検出処理時間は、NPU の推論時間と、CPU での後処理（検出枠のデコード）の時間の合計です。
 - 量子化によって、mAP50-95 は 2〜3 ポイント下がりました。
+- この表の mAP50-95 は、アプリが[重複検出](../technical/yolo26_double_boxes.md)（同じ物体に 2 つの検出枠が出ること）を除く処理を入れる前に測定したものです。この処理を入れた後の `yolo26s-640-npu2` の mAP50-95 は、46.9 でした（2026-12-22）。
 - `yolo26s.pt` は、`yolo26n.pt` と[同じ場所](https://github.com/ultralytics/assets/releases/tag/v8.4.0)で公開されています。`fetch` は `yolo26s.pt` をダウンロードしません。
 
 ### キャリブレーション方式

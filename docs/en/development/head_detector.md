@@ -55,6 +55,8 @@ Measured on 2026-12-21 on the board. The evaluation used 500 images selected fro
 
 The detection time is the sum of the NPU inference time and the post-processing time on the CPU (decoding the bounding boxes).
 
+The mAP50-95 values in this table were measured before the apps began to remove [duplicate detections](../technical/yolo26_double_boxes.md) (two bounding boxes for the same object). With this removal, the mAP50-95 was 44.5 for the head detection model (YOLO26s, 640 × 640) (2026-12-22).
+
 With cartoon faces over the camera video (1280 × 720) in webrtc_detect, the times were as follows. The times in this table are detection times including pre-processing. They include resizing with the TDP, NPU inference, post-processing on the CPU, and tracking. Every model ran at 29.3 fps with no dropped frames. Drawing took 1 to 4 ms per frame.
 
 | Model | Detection time including pre-processing |

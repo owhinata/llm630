@@ -75,6 +75,7 @@ Measured on 2026-12-20 on the board running the 6.18 kernel, with the first 500 
 
 - The detection time is the sum of the NPU inference time and the post-processing time on the CPU (decoding the bounding boxes).
 - Quantization lowered the mAP50-95 by 2 to 3 points.
+- The mAP50-95 values in this table were measured before the apps began to remove [duplicate detections](../technical/yolo26_double_boxes.md) (two bounding boxes for the same object). With this removal, the mAP50-95 of `yolo26s-640-npu2` was 46.9 (2026-12-22).
 - `yolo26s.pt` is published in the [same place](https://github.com/ultralytics/assets/releases/tag/v8.4.0) as `yolo26n.pt`. `fetch` does not download `yolo26s.pt`.
 
 ### Calibration methods

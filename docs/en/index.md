@@ -2,7 +2,7 @@
 
 This guide describes a development environment that runs Linux 6.18 and Debian 13 on the [M5Stack LLM630 Compute Kit](https://docs.m5stack.com/en/core/LLM630%20Compute%20Kit) (Axera AX630C). It explains how to build the kernel and Debian and install them on the board, and how to build and run apps.
 
-The board ships with Linux 4.19 and Ubuntu 22.04. Axera provides its drivers only for Linux 4.19. [This repository](https://github.com/owhinata/llm630) implements the OS abstraction layer (OSAL) between the drivers and the kernel for Linux 6.18, and relinks Axera's drivers so that they run on Linux 6.18. It also contains sample apps and GStreamer elements that use these drivers.
+The board ships with Linux 4.19 and Ubuntu 22.04. Axera provides its drivers only for Linux 4.19. [This repository](https://github.com/owhinata/llm630) implements the [OS abstraction layer (OSAL)](technical/axera_osal.md) between the drivers and the kernel for Linux 6.18, and relinks Axera's drivers so that they run on Linux 6.18. It also contains sample apps and GStreamer elements that use these drivers.
 
 ## Supported and tested features
 
@@ -89,6 +89,7 @@ llm630 cmake --build build/camera_detect --target run
 |---|---|
 | **Setup** | [Build and install](setup/getting_started.md), [Connecting to the board](setup/connections.md), [Wi-Fi and microSD](setup/wifi_sd.md), [Boot slots and recovery](setup/boot_slots.md) |
 | **Development** | [Build and run an app](development/app_basics.md), [camera_detect](development/camera_detect.md), [webrtc_detect](development/webrtc_detect.md), [npu_llm](development/npu_llm.md), [GStreamer elements](development/gstreamer.md), [Model conversion](development/model_conversion.md), [Train and convert a head detection model](development/head_detector.md) |
+| **Technical** | [Board overview](technical/board.md), [Boot flow](technical/boot_flow.md), [The Linux 6.18 kernel](technical/kernel_6.18.md), [Using Axera's drivers on Linux 6.18 (OSAL)](technical/axera_osal.md), [Thermal throttling](technical/thermal.md), [The Debian root file system](technical/rootfs.md), [GStreamer element internals](technical/gstreamer_elements.md), [Quantization and accuracy](technical/quantization.md), [Duplicate detections in YOLO26](technical/yolo26_double_boxes.md), [Super-resolution study](technical/super_resolution.md) |
 
 ## License
 

@@ -2,7 +2,7 @@
 
 [M5Stack LLM630 Compute Kit](https://docs.m5stack.com/en/core/LLM630%20Compute%20Kit)（Axera AX630C）で Linux 6.18 と Debian 13 を動作させる、開発環境のガイドです。カーネルと Debian をビルドしてボードにインストールする手順と、アプリをビルドして実行する手順を説明します。
 
-出荷時のボードは、Linux 4.19 と Ubuntu 22.04 で動作します。Axera が提供するドライバーは、Linux 4.19 向けだけです。[このリポジトリ](https://github.com/owhinata/llm630)では、ドライバーとカーネルの間の OS 抽象化層（OSAL）を Linux 6.18 向けに実装し、Axera のドライバーを再リンクして、Linux 6.18 で使えるようにしています。このドライバーを使うサンプルアプリと GStreamer エレメントも含みます。
+出荷時のボードは、Linux 4.19 と Ubuntu 22.04 で動作します。Axera が提供するドライバーは、Linux 4.19 向けだけです。[このリポジトリ](https://github.com/owhinata/llm630)では、ドライバーとカーネルの間の [OS 抽象化層（OSAL）](technical/axera_osal.md)を Linux 6.18 向けに実装し、Axera のドライバーを再リンクして、Linux 6.18 で使えるようにしています。このドライバーを使うサンプルアプリと GStreamer エレメントも含みます。
 
 ## 動作確認済みの機能
 
@@ -89,6 +89,7 @@ llm630 cmake --build build/camera_detect --target run
 |---|---|
 | **セットアップ** | [ビルドとインストール](setup/getting_started.md)、[ボードへの接続](setup/connections.md)、[Wi-Fi と microSD](setup/wifi_sd.md)、[起動スロットと復旧](setup/boot_slots.md) |
 | **開発** | [アプリのビルドと実行](development/app_basics.md)、[camera_detect](development/camera_detect.md)、[webrtc_detect](development/webrtc_detect.md)、[npu_llm](development/npu_llm.md)、[GStreamer エレメント](development/gstreamer.md)、[モデルの変換](development/model_conversion.md)、[頭部検出モデルの学習と変換](development/head_detector.md) |
+| **技術情報** | [ボードの構成](technical/board.md)、[起動の流れ](technical/boot_flow.md)、[Linux 6.18 カーネル](technical/kernel_6.18.md)、[Axera のドライバーを Linux 6.18 で使う（OSAL）](technical/axera_osal.md)、[温度による周波数制限（サーマルスロットリング）](technical/thermal.md)、[Debian のルートファイルシステム](technical/rootfs.md)、[GStreamer エレメントの実装](technical/gstreamer_elements.md)、[量子化と精度](technical/quantization.md)、[YOLO26 の重複検出](technical/yolo26_double_boxes.md)、[超解像の検討](technical/super_resolution.md) |
 
 ## ライセンス
 
