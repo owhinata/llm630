@@ -3,7 +3,7 @@
 Linux 6.18 and Debian 13 for the [M5Stack LLM630 Compute Kit](https://docs.m5stack.com/en/core/LLM630%20Compute%20Kit)
 (Axera AX630C), with the camera, the NPU and the video encoder working.
 
-[日本語版はこちら](README_ja.md)
+[日本語版はこちら](README_ja.md) | [Documentation](https://owhinata.github.io/llm630/en/)
 
 The board comes with Linux 4.19 and Ubuntu 22.04, and Axera's drivers exist only for that kernel. This
 repository links them again for 6.18, and has apps and GStreamer elements that use them.
@@ -72,8 +72,9 @@ until it is done.** It asks before it writes, and:
 
 After the installation, set up [Wi-Fi and the microSD card](rootfs/README.md).
 
-`./install.sh restore backups/DATE` writes the kernel of a backup back. After a restart, the board is as before,
-apart from the directory `/debian13`.
+`./install.sh restore backups/DATE` writes the kernel and the device tree of a backup back to slot A. With the
+first backup, the stock system starts after a restart. Slot B and the root file system are not restored:
+`/debian13` and `/debian13.old` stay.
 
 ## Build and run an app
 
@@ -93,7 +94,8 @@ this repository. The container shares the computer's network, to reach the board
 Put the `source` line with the full path in `~/.bashrc` to always have it.
 
 Options for the first `cmake`: `-DRUN_COMMAND='./camera_detect --frames 100 @MODEL@'` changes what `run` runs, and
-`-DMODEL=FILE` uses a model of the computer instead of the stock one.
+`-DMODEL=FILE` uses a model of the computer instead of the stock one. The stock model is copied only if the app's
+directory on the board has no file of its name, so give your own model another name than `yolo11n.axmodel`.
 
 ### OpenCV and GStreamer in an app
 

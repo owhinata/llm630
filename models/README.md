@@ -1,11 +1,17 @@
 # Models for the NPU
 
-Makes `.axmodel` files with Axera's compiler Pulsar2. Only Docker is needed.
+Makes `.axmodel` files with Axera's compiler Pulsar2. Both steps run in Docker containers; the computer needs
+Docker, curl and sha256sum.
 
 ```bash
 models/build.sh fetch     # once: compiler (1.1 GB), YOLO26n, YOLO11n, pictures, container for the first step
 models/build.sh yolo models/dl/yolo26n.pt 480    # models/out/yolo26n-480-npu2.axmodel
-models/build.sh yolo my.pt 320    # your own training result, YOLO26 or YOLO11, 320x320
+```
+
+For your own training result, YOLO26 or YOLO11, give its file and the size:
+
+```bash
+models/build.sh yolo my.pt 320    # models/out/my-320-npu2.axmodel
 ```
 
 A conversion takes about a minute. It has two steps, each in its own container without network:
@@ -88,9 +94,10 @@ official models, heads for the head detectors):
 KL helps the head detectors and hurts the 80 classes of COCO, so the default stays MinMax. With the YOLO26s head
 detector, MSE gave 42.6 and Percentile 40.2. The speed is the same.
 
-Two other ways did not help it. Training with simulated 8-bit numbers (quantization-aware training, 2 epochs,
-1.5 hours) raised MinMax from 41.8 to 44.5, no better than KL alone, and KL after it gave 41.2. Pulsar2's
-`--quant.enable_adaround` runs on the CPU, one picture at a time; it would have taken about 90 hours.
+Training with simulated 8-bit numbers (quantization-aware training, 2 epochs, 1.5 hours) did not help it: it
+raised MinMax from 41.8 to 44.5, no better than KL alone, and KL after it gave 41.2. Pulsar2's
+`--quant.enable_adaround` was stopped soon after its start: it works on the CPU, one picture at a time, and
+would have taken about 90 hours.
 
 ### YOLO11n
 
@@ -98,9 +105,9 @@ Two other ways did not help it. Training with simulated 8-bit numbers (quantizat
 
 | Model | NPU time | mAP50 | Before the conversion |
 |---|---|---|---|
-| Already on the board, 320x320 | 1.53 ms | 0.503 | 0.517 |
-| `yolo11n-320-npu2` | 1.56 ms | 0.516 | 0.517 |
-| `yolo11n-640-npu2` | 7.06 ms | 0.612 | 0.652 |
+| Already on the board, 320x320 | 1.53 ms | 50.3 | 51.7 |
+| `yolo11n-320-npu2` | 1.56 ms | 51.6 | 51.7 |
+| `yolo11n-640-npu2` | 7.06 ms | 61.2 | 65.2 |
 
 The mAP is from the 64 pictures of COCO128 that the conversion does not use. They are few, and YOLO11n was trained
 with them, so use the numbers only to compare. In camera_detect, detection takes 3.1 ms with 320 and 12.9 ms with

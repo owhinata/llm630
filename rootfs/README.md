@@ -26,8 +26,9 @@ which may not be redistributed.
   looks for a better access point every 30 seconds, and nothing gets through for 1.7 seconds. To prevent that, tie
   the connection to one access point, with its BSSID from `nmcli device wifi list`:
   `sudo nmcli connection modify NAME wifi.bssid BSSID`, then `sudo nmcli connection up NAME`.
-- **`/home`** is the microSD card: an ext4 file system with the label `home`. Without it the board starts
-  with the `/home` on the eMMC. To prepare a card, **which deletes everything on it**:
+- **`/home`** is the microSD card: an ext4 file system with the label `home`. When no file system has this
+  label, the board starts with the `/home` on the eMMC (tested with another label on the card, not with the card
+  removed). To prepare a card, **which deletes everything on that partition**: unmount it, then
   `mkfs.ext4 -L home /dev/sdX1` on a computer.
 - **Camera, NPU and encoders** work without root for users in the group `axera`, like `debian`. Through
   `/dev/mem` and Axera's drivers they can map only what the SDK needs, not the kernel's memory.
@@ -40,16 +41,19 @@ which may not be redistributed.
 
 The board has two slots, each with a kernel and a device tree. On ours, A has 6.18 and B the stock kernel.
 
-| | Starts |
+| | Starts next |
 |---|---|
 | Power on | A |
-| Reset after a good start | The same slot |
-| Reset before that | The other slot |
+| Reboot of Debian (A) after a good start | A |
+| Reset of A before the start was marked as good (panic, watchdog) | B |
+| `sudo boot-slot B`, then a reboot | B |
+| Reboot of the stock system (B) | A |
 
 `boot-good.service` marks a start as good, at the end of Debian's start. So the stock system comes up by itself
-if Debian does not start; a kernel panic took 26 seconds to get there and a frozen kernel 44. After the stock
-system the next reboot starts Debian again. `sudo boot-slot B` and a reboot start the stock system. Both systems are
-in the same partition: if that is damaged, neither starts.
+if Debian does not start; in a test without the mark, a kernel panic took 26 seconds to get there and a frozen
+kernel 44. A panic or a freeze after the mark starts Debian again (by the boot loader's rule, not tested).
+After the stock system the next reboot starts Debian again. `sudo boot-slot B` and a reboot start the stock
+system. Both systems are in the same partition: if that is damaged, neither starts.
 
 ## Installation
 

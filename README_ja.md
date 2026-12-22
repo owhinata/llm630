@@ -3,7 +3,7 @@
 [M5Stack LLM630 Compute Kit](https://docs.m5stack.com/en/core/LLM630%20Compute%20Kit)（Axera AX630C）で
 Linux 6.18 と Debian 13 を動かすための開発環境です。カメラ、NPU、動画エンコーダーが使えます。
 
-[English](README.md)
+[English](README.md) | [ドキュメント](https://owhinata.github.io/llm630/)
 
 出荷時のボードは Linux 4.19 と Ubuntu 22.04 で動き、Axera のドライバーもそのカーネル用しかありません。
 このリポジトリでは、そのドライバーを 6.18 向けにつなぎ直し、それを使うアプリと GStreamer の要素を用意しています。
@@ -72,7 +72,8 @@ rootfs/build.sh        # ドライバーと GStreamer の要素を含む Debian
 
 インストールが終わったら、[Wi-Fi と microSD カード](rootfs/README.md)を設定してください。
 
-`./install.sh restore backups/日時` で、バックアップのカーネルに戻せます。再起動すると、`/debian13` が残る以外は元の状態に戻ります。
+`./install.sh restore backups/日時` は、バックアップのカーネルとデバイスツリーをスロット A に書き戻します。最初のバックアップを指定すると、
+再起動の後に純正のシステムが起動します。スロット B とルートファイルシステムは元に戻しません。`/debian13` と `/debian13.old` は残ります。
 
 ## アプリのビルドと実行
 
@@ -93,6 +94,7 @@ llm630 ctest --test-dir build/camera_detect               # 全テスト。-LE b
 
 最初の `cmake` では、次のオプションを指定できます。`-DRUN_COMMAND='./camera_detect --frames 100 @MODEL@'` は `run` で実行する
 コマンドを変えます。`-DMODEL=ファイル` は、純正のモデルの代わりに PC にあるモデルを使います。
+純正のモデルは、ボードのアプリのディレクトリに同じ名前のファイルがないときだけコピーされます。自分のモデルには `yolo11n.axmodel` 以外の名前を付けてください。
 
 ### アプリで OpenCV と GStreamer を使う
 

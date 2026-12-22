@@ -44,11 +44,11 @@ With a model that finds only heads (its one class is called `head`), the app put
 instead of a box, like `head_faces` of our Coral board:
 
 ```bash
-llm630 cmake -DMODEL=models/out/yolo26n-head-480-npu2.axmodel -S apps/webrtc_detect -B build/webrtc_detect
+llm630 cmake -DMODEL=models/out/yolo26s-head-640-npu2.axmodel -S apps/webrtc_detect -B build/webrtc_detect
 llm630 cmake --build build/webrtc_detect --target run
 ```
 
-A tracker follows the heads, so everybody keeps their face, and a head stays covered for 5 pictures after it was last
+A tracker follows the heads, so each track keeps its face, and a head stays covered for 5 pictures after it was last
 detected. Drawing took 4.4 ms per picture in our test. `--boxes` draws boxes instead; `--faces` puts faces over the
 objects of any model, but many large ones take too long for 30 pictures per second.
 

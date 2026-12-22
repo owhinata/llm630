@@ -1,0 +1,93 @@
+site_name: LLM630 Compute Kit 開発ガイド
+site_description: M5Stack LLM630 Compute Kit で Linux 6.18 と Debian 13 を動作させる開発環境のガイド
+site_url: https://owhinata.github.io/llm630/
+repo_url: https://github.com/owhinata/llm630
+
+theme:
+  name: material
+  language: ja
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: teal
+      accent: teal
+      toggle:
+        icon: material/brightness-7
+        name: ダークモードに切り替え
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: teal
+      accent: teal
+      toggle:
+        icon: material/brightness-4
+        name: ライトモードに切り替え
+  features:
+    - navigation.tabs
+    - navigation.top
+    - navigation.sections
+    - toc.integrate
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+
+plugins:
+  - search
+  - i18n:
+      docs_structure: folder
+      languages:
+        - locale: ja
+          name: 日本語
+          default: true
+          build: true
+        - locale: en
+          name: English
+          build: true
+          site_name: LLM630 Compute Kit Development Guide
+          site_description: Development guide for running Linux 6.18 and Debian 13 on the M5Stack LLM630 Compute Kit
+          nav_translations:
+            セットアップ: Setup
+            開発: Development
+            技術情報: Technical
+
+nav:
+  - index.md
+  - セットアップ:
+      - setup/getting_started.md
+      - setup/connections.md
+      - setup/wifi_sd.md
+      - setup/boot_slots.md
+  - 開発:
+      - development/app_basics.md
+      - development/camera_detect.md
+      - development/webrtc_detect.md
+      - development/npu_llm.md
+      - development/gstreamer.md
+      - development/model_conversion.md
+      - development/head_detector.md
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.tabbed:
+      alternate_style: true
+  - tables
+  - attr_list
+  - def_list
+  - toc:
+      permalink: true
+      # Keeps Japanese headings as they are, so links to them can be written by hand.
+      slugify: !!python/object/apply:pymdownx.slugs.slugify
+        kwds:
+          case: lower
+
+validation:
+  links:
+    anchors: warn
