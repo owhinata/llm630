@@ -18,9 +18,16 @@ our OSAL. This page has what differs; the rest is in the page of 6.18.
 Wi-Fi, eMMC, microSD, adb and the frequency limits by temperature work, and so do the tests on the board
 of camera_detect, webrtc_detect, npu_llm and onnxruntime_benchmark, 4K H.264 with GStreamer, and JPEG.
 `ax_vdec`, `ax_ive`, `ax_avs` and `ax_audio` load and make their devices. Ethernet was not tested with a
-cable, and no test ran longer than some minutes. `install.sh kernel 7.3`, `restore` of its backup and
+cable. `install.sh kernel 7.3`, `restore` of its backup and
 `kernel 7.3` again brought the board to the build before and back, with the modules of each.
 `install.sh kernel 6.18` and `kernel 7.3` brought it to 6.18.70 and back.
+
+**Installed with `install.sh install` (tested 2026-12-24)** on a board that had this system, with a root file
+system that has the modules of 7.3.10 only: it took 117 seconds, and the board started in 18 seconds
+(`systemd-analyze`). The tests on the board of the four apps passed. GStreamer encoded 18000 frames of the camera
+to H.264 in one run of 22 minutes, the longest test so far: the camera gave 12 frames per second for most of it,
+in a dark room, and 30 at the end; the chip reached 67 °C, and the three counters of the clocks (below) stayed 0.
+The install from the stock system has not run with 7.3.
 
 `install.sh kernel` keeps the modules of both kernels in `/lib/modules`, saves the kernel and the device tree
 of slot A and the modules of that kernel in `backups/`, and asks before it writes.

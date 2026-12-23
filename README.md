@@ -21,7 +21,9 @@ Tested on the board in December 2026:
 | System | eMMC, microSD, Wi-Fi, USB (adb), SSH; starts in about 20 seconds |
 
 The times were measured with Linux 6.18, the kernel of this system until 2026-12-24, and not again with 7.3.
-With Linux 7.3.10, the tests of the apps on the board pass, and so does H.264 with GStreamer (2026-12-24).
+With Linux 7.3.10, installed with `./install.sh install`, the board started in 18 seconds, the tests of the apps
+on the board passed, and GStreamer encoded 18000 frames of the camera to H.264 in one run of 22 minutes
+(2026-12-24; in a dark room the camera gives fewer pictures per second, 12 for most of that run).
 
 Not tested: Ethernet, Bluetooth, audio and the video decoder. There is no display output yet. M5Stack's
 StackFlow does not run on this system.

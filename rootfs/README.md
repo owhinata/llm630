@@ -67,3 +67,8 @@ kernel then starts it; the stock kernel still starts the stock system. The Debia
 Wi-Fi, SSH, adb, the serial console, Python, [4K H.264 with GStreamer](gst_axera/README.md),
 [camera_detect](../apps/camera_detect/README.md) and [npu_llm](../apps/npu_llm/README.md)
 worked. Ethernet was not tested.
+
+**Tested 2026-12-24** with Linux 7.3.10 and a `rootfs.tar` that has the modules of that kernel only, on a board
+that had this system: `install.sh install` took 117 seconds, and Debian started in 18 seconds (`systemd-analyze`)
+with the 14 modules of Axera's drivers and `/home` on the card. Wi-Fi, adb, the tests on the board of the four
+apps and 4K H.264 with GStreamer worked. The install from the stock system has not run with 7.3.
