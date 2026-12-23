@@ -78,7 +78,7 @@ flowchart LR
   TAR --> INS["install.sh<br>ボードの /debian13 に展開"]
 ```
 
-[rootfs/build.sh](https://github.com/owhinata/llm630/blob/25b60ea59b99c1c86ab706c6862d9c03cbccc796/rootfs/build.sh) は、次の順に処理します。
+[rootfs/build.sh](https://github.com/owhinata/llm630/blob/d700a411a7aafb3cab60233731c6f47cc05adb9f/rootfs/build.sh) は、次の順に処理します。
 
 1. Debian のパッケージに含まれないファイルを集めます。`rootfs/files/` の設定ファイル、7.3 のモジュール、SDK のライブラリ（`/opt/axera/lib` に配置）、ビルドした GStreamer エレメント（[GStreamer エレメントの実装](gstreamer_elements.md)）、ビルドした [ONNX Runtime](#onnx-runtime)、SSH の公開鍵です。
 2. Docker コンテナの中で、`mmdebstrap` が arm64 の Debian を構築します。インストールするのは、[rootfs/packages](https://github.com/owhinata/llm630/blob/678bd66c8f6b4dd0ee16e3aba14bbb633bae9805/rootfs/packages) のパッケージと、その依存パッケージだけです。推奨パッケージはインストールしません。
@@ -87,7 +87,8 @@ flowchart LR
 
 - arm64 のプログラムは、コンテナの中の QEMU で実行します。QEMU の登録（binfmt_misc）はコンテナの中だけで行い、PC には何も登録しません。この方法は Linux 6.7 以降の機能を使うので、PC のカーネルは 6.7 以降である必要があります。
 - このコンテナのイメージは、アプリのクロスコンパイルにも使います。ボードと同じバージョンのコンパイラーとライブラリでビルドするためです（[アプリのビルドと実行](../development/app_basics.md)）。
-- `rootfs.tar` が含むモジュールは、1 つのカーネル（7.3）のものだけです。`install.sh install` は、書き込みの前に、`rootfs.tar` に 7.3 のモジュールがあることを確認します。ない場合は、何も書き込まずに終了します。`kernel/7.3/build.sh` の後に、`rootfs/build.sh` を実行し直します。
+- `rootfs.tar` が含むモジュールは、1 つのカーネル（7.3）のものだけです。`install.sh install` は、書き込みの前に、`rootfs.tar` のモジュールが、書き込むカーネルのビルド（`build/kernel-7.3`）のモジュールと一致することを確認します。一致しない場合は、何も書き込まずに終了します。`kernel/7.3/build.sh` の後に、`rootfs/build.sh` を実行し直します。
+- GStreamer エレメントは、ライブラリをコピーする SDK（`kernel/7.3/work/axera-sdk`）のヘッダーとライブラリでビルドします。`rootfs/build.sh` は、この SDK のパスを CMake に毎回指定します。
 - `rootfs.tar` には Axera のファイルが含まれるので、再配布できません。
 
 ### インストールするパッケージ

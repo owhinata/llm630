@@ -23,7 +23,7 @@ The video and the detections are sent to the browser separately. The browser dra
 
 ## Performance
 
-Measured on 2026-12-20, on Linux 6.18, with the YOLO11n (320 × 320 input) that the stock system includes. The measurement has not been repeated on Linux 7.3. On Linux 7.3.10, the three tests of the app on the board passed on 2026-12-24.
+Measured on 2026-12-20, on Linux 6.18, with the YOLO11n (320 × 320 input) that the stock system includes.
 
 | Processing | Processing unit | Time per frame |
 |---|---|---|
@@ -36,6 +36,8 @@ The 3.1 ms is the detection time: the sum of the NPU inference time and the post
 
 - The frame rate was 30 fps (frames per second) while the app streamed H.264 video to a browser. There were no dropped frames in 62 seconds.
 - Without streaming, the app used about 15 to 20 % of the two CPUs.
+
+On Linux 7.3.10, the three tests of the app on the board passed on 2026-12-24, but the processing times, the frame rate and the CPU usage in this section have not been measured again.
 
 ## Build and run
 

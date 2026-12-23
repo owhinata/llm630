@@ -78,7 +78,7 @@ flowchart LR
   TAR --> INS["install.sh<br>Unpacks it to /debian13 on the board"]
 ```
 
-[rootfs/build.sh](https://github.com/owhinata/llm630/blob/25b60ea59b99c1c86ab706c6862d9c03cbccc796/rootfs/build.sh) does the following in order.
+[rootfs/build.sh](https://github.com/owhinata/llm630/blob/d700a411a7aafb3cab60233731c6f47cc05adb9f/rootfs/build.sh) does the following in order.
 
 1. It collects the files that are not part of Debian packages: the configuration files in `rootfs/files/`, the 7.3 modules, the SDK's libraries (placed in `/opt/axera/lib`), the built GStreamer elements ([GStreamer element internals](gstreamer_elements.md)), the built [ONNX Runtime](#onnx-runtime) and the SSH public key.
 2. In a Docker container, `mmdebstrap` builds a Debian for arm64. It installs only the packages in [rootfs/packages](https://github.com/owhinata/llm630/blob/678bd66c8f6b4dd0ee16e3aba14bbb633bae9805/rootfs/packages) and their dependencies. It does not install recommended packages.
@@ -87,7 +87,8 @@ flowchart LR
 
 - The arm64 programs run in QEMU inside the container. QEMU is registered (binfmt_misc) only inside the container, and nothing is registered on the computer. This method uses a feature of Linux 6.7 and later, so the computer needs a kernel of version 6.7 or later.
 - The image of this container is also used to cross-compile the apps, so that they are built with the same versions of the compiler and the libraries as on the board ([Build and run an app](../development/app_basics.md)).
-- `rootfs.tar` contains the modules of only one kernel (7.3). Before it writes anything, `install.sh install` verifies that `rootfs.tar` contains the 7.3 modules. If it does not, `install.sh` exits without writing anything. Run `rootfs/build.sh` again after `kernel/7.3/build.sh`.
+- `rootfs.tar` contains the modules of only one kernel (7.3). Before it writes anything, `install.sh install` verifies that the modules in `rootfs.tar` match the modules of the kernel build that it writes (`build/kernel-7.3`). If they do not, `install.sh` exits without writing anything. Run `rootfs/build.sh` again after `kernel/7.3/build.sh`.
+- The GStreamer elements are built with the headers and libraries of the SDK whose libraries are copied (`kernel/7.3/work/axera-sdk`). `rootfs/build.sh` passes the path of this SDK to CMake on every run.
 - `rootfs.tar` contains Axera's files, so it may not be redistributed.
 
 ### Installed packages

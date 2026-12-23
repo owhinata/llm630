@@ -65,7 +65,7 @@ rootfs/build.sh       # ドライバー、GStreamer エレメント、ONNX Runti
     LLM630 Compute Kit 以外では使わないでください。完了するまで電源を切らないでください。
     `install` は、書き込みの前に処理内容を表示し、確認を求めます。`yes` と入力すると続行します。
 
-`install` は、ボードを探す前に、`build/rootfs/rootfs.tar` が 7.3 のカーネルのモジュールを含むことを確認します。含まないときは、ボードに何も転送せずに終了します（[トラブルシューティング](#トラブルシューティング)）。
+`install` は、ボードを探す前に、`build/rootfs/rootfs.tar` が、書き込むカーネルのビルド（`build/kernel-7.3`）のモジュールを含むことを確認します。確認するのは、カーネルのリリース名（`7.3.10+` など）のディレクトリに、ビルドのモジュール（`.ko`）がすべて同じ内容であることと、`modules.dep` に `ax_osal.ko` があることです。満たさないときは、ボードに何も転送せずに終了します（[トラブルシューティング](#トラブルシューティング)）。
 
 `install` は、次の順序で処理します。
 
@@ -172,7 +172,7 @@ kernel/6.18/build.sh       # ビルド成果物は build/kernel-6.18 に生成�
 |---|---|
 | `connect one board with adb` | `adb devices` に、デバイスが 1 台だけ表示される状態にします。 |
 | `this board has other partitions than the LLM630 Compute Kit` | パーティションの構成が、LLM630 Compute Kit の構成と一致しません。このボードには使えません。 |
-| `has no modules of Linux 7.3: run rootfs/build.sh after kernel/7.3/build.sh`（先頭に `rootfs.tar` のパスが付く） | `build/rootfs/rootfs.tar` が、`install` が書き込むカーネル（7.3）のモジュールを含んでいません。6.18 が標準だったときにビルドした `rootfs.tar` で表示されます。ボードには何も転送されていません。`kernel/7.3/build.sh`、`rootfs/build.sh` の順にビルドし直します。 |
+| `does not have the modules of build/kernel-7.3 (7.3.10+): run rootfs/build.sh after kernel/7.3/build.sh`（先頭に `rootfs.tar` のパスが付く。括弧の中は、ビルドしたカーネルのリリース名） | `build/rootfs/rootfs.tar` のモジュールが、`install` が書き込むカーネルのビルド（`build/kernel-7.3`）のモジュールと一致しません。6.18 が標準だったときにビルドした `rootfs.tar` や、カーネルをビルドし直す前の `rootfs.tar` で表示されます。ボードには何も転送されていません。`rootfs/build.sh` を実行し直します（カーネルが未ビルドなら、先に `kernel/7.3/build.sh`）。 |
 | `less than 4 GB free` | eMMC のルートファイルシステムのパーティションに、4 GB 以上の空き容量が必要です。 |
 | `slot A was changed since the start: restart the board first` | スロット A に書き込んだ後、ボードを再起動していません。再起動してから、もう一度実行します。 |
 | `the stock system started instead` | スロット A のカーネル（6.18 または 7.3）の起動に失敗し、出荷時のシステムが起動しました。失敗した起動のログは、出荷時のシステムの `/sys/fs/pstore` または `/var/lib/systemd/pstore` にあります。 |
