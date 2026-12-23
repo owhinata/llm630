@@ -32,7 +32,7 @@ command -v "${perf_test[0]}" > /dev/null || {
     exit 1
 }
 
-printf '%-28s %11s %10s %10s\n' model 'session ms' 'first ms' 'avg ms'
+printf '%-40s %11s %10s %10s\n' model 'session ms' 'first ms' 'avg ms'
 status=0
 for model in "${models[@]}"; do
     name="$(basename "$model" .onnx)"
@@ -46,7 +46,7 @@ for model in "${models[@]}"; do
     if ! out="$("${perf_test[@]}" -I -m times -r "$runs" -x "$threads" "${extra[@]}" "$model" 2>&1)"
     then
         tail -5 <<< "$out" >&2
-        printf '%-28s %s\n' "$name" FAILED
+        printf '%-40s %s\n' "$name" FAILED
         status=1
         continue
     fi
@@ -57,8 +57,8 @@ for model in "${models[@]}"; do
         /^First inference time cost:/ { first = $5 }
         /^Average inference time cost total:/ { average = $6; found = 1 }
         END {
-            if (!found) { printf "%-28s %s\n", name, "NO RESULT"; exit 1 }
-            printf "%-28s %11.1f %10.1f %10.2f\n", name, session, first, average
+            if (!found) { printf "%-40s %s\n", name, "NO RESULT"; exit 1 }
+            printf "%-40s %11.1f %10.1f %10.2f\n", name, session, first, average
         }' <<< "$out" || status=1
 done
 exit "$status"
