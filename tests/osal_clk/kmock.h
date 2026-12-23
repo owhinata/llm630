@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0 */
 /*
- * What kernel/7.3/axera_osal/osal_clk.c uses of the kernel, for a test on the computer.
- * tests/osal_clk.sh puts this file in place of every <linux/...> header of that file.
+ * What the osal_clk.c of kernel/6.18/axera_osal and kernel/7.3/axera_osal uses of the kernel,
+ * for a test on the computer. tests/osal_clk.sh puts this file in place of every <linux/...>
+ * header of that file.
  * There is one thread, and time passes only where the code under test sleeps or the test
  * says so. test.c has the other side of these functions.
  */
@@ -11,6 +12,17 @@
 #include <errno.h>
 #include <stdbool.h>
 #include <stddef.h>
+
+/*
+ * The one option that the file asks for. With it the kernel counts preemption, and in_atomic()
+ * sees a spinlock that is held. tests/osal_clk.sh builds the test with it and without it.
+ */
+#ifdef CONFIG_PREEMPT_COUNT
+#define KMOCK_CONFIG_PREEMPT_COUNT 1
+#else
+#define KMOCK_CONFIG_PREEMPT_COUNT 0
+#endif
+#define IS_ENABLED(option) KMOCK_##option
 
 #define HZ 250
 #define msecs_to_jiffies(ms) ((unsigned long)(ms) * HZ / 1000)
@@ -80,6 +92,7 @@ void *devm_kzalloc(struct device *dev, size_t size, int flags);
 void devm_kfree(struct device *dev, const void *p);
 int devm_add_action_or_reset(struct device *dev, void (*action)(void *), void *data);
 void kmock_log(struct device *dev, const char *text);
+#define dev_warn(dev, text) kmock_log(dev, text)
 #define dev_warn_ratelimited(dev, text) kmock_log(dev, text)
 #define dev_info_ratelimited(dev, text) kmock_log(dev, text)
 int platform_irq_count(struct platform_device *pdev);

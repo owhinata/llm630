@@ -31,7 +31,8 @@
  * So remember whose clock it is, and let the interrupts of that device come to rest before
  * the clock stops. When they do not within 100 ms, the clock stays on and the caller goes on;
  * a work stops the clock once they have. A caller that cannot sleep leaves all of it to that
- * work: finding the interrupts of a device and stopping a clock both take a mutex.
+ * work: finding the interrupts of a device and stopping a clock both take a mutex. A kernel
+ * that does not count preemption cannot tell who may sleep, so there every caller does.
  *
  * The clock framework counts as before: every stop that the driver asks for is done once,
  * at once or later. "owed" are the stops that are still to be done. While there are some,
@@ -49,6 +50,7 @@ struct ax_clk_owner {
 	unsigned int on;		/* what the driver has switched on and not off again */
 	unsigned int owed;		/* stops that the driver asked for and nobody has done */
 	unsigned int taken;		/* stops that "late" has taken from "owed" to do them */
+	bool unseen;			/* a stop in "owed" came without a look at the interrupts */
 	bool warned;			/* the log has a pending interrupt, and not yet its end */
 };
 
@@ -65,12 +67,12 @@ MODULE_PARM_DESC(clk_irq_waits, "Times a clock waited for an interrupt before it
 static unsigned int clk_late_stops;
 module_param(clk_late_stops, uint, 0444);
 MODULE_PARM_DESC(clk_late_stops,
-		 "Times a clock stayed on after that wait, until the interrupt was answered");
+		 "Times a clock stayed on for a pending interrupt, until the interrupt was answered");
 
 static unsigned int clk_atomic_stops;
 module_param(clk_atomic_stops, uint, 0444);
 MODULE_PARM_DESC(clk_atomic_stops,
-		 "Times a caller that could not sleep left the stop of a clock to the work");
+		 "Times a stop was left to the work, as the caller could not sleep or might not");
 
 static struct ax_clk_owner *ax_clk_owner_of(struct clk *clk)
 {
@@ -127,6 +129,9 @@ static bool ax_clk_irqs_at_rest(struct platform_device *pdev, bool wait)
  * interrupt this look may be too early to see: it stays in "owed" for the next run. A driver
  * that switches the clock on meanwhile finds nothing owed and counts up in the clock framework,
  * so the stops done here cannot stop the clock under it.
+ *
+ * For a stop whose caller did not look at the interrupts, the look here is the first one. When
+ * it finds one pending, the stop is late from now on, as it is for a caller that has waited.
  */
 static void ax_clk_stop_late(struct work_struct *work)
 {
@@ -134,12 +139,14 @@ static void ax_clk_stop_late(struct work_struct *work)
 		container_of(to_delayed_work(work), struct ax_clk_owner, late);
 	unsigned int i, stops;
 	unsigned long flags;
-	bool rest, warned = false;
+	bool rest, unseen, late = false, warned = false;
 
 	spin_lock_irqsave(&owner->lock, flags);
 	stops = owner->owed;
 	owner->owed = 0;
 	owner->taken = stops;
+	unseen = owner->unseen;
+	owner->unseen = false;
 	if (!stops)
 		owner->warned = false;	/* the driver has the clock on again */
 	spin_unlock_irqrestore(&owner->lock, flags);
@@ -156,9 +163,17 @@ static void ax_clk_stop_late(struct work_struct *work)
 		owner->warned = false;
 	} else {
 		owner->owed += stops;	/* back to where the driver can take them again */
+		late = unseen && !owner->warned;
+		if (late)
+			owner->warned = true;
 	}
 	owner->taken = 0;
 	spin_unlock_irqrestore(&owner->lock, flags);
+	if (late) {
+		clk_late_stops++;
+		dev_warn_ratelimited(&owner->pdev->dev,
+				     "an interrupt is still pending, the clock stays on for it\n");
+	}
 	if (!rest)
 		schedule_delayed_work(&owner->late, msecs_to_jiffies(AX_CLK_LATE_POLL_MS));
 	else if (warned)
@@ -174,11 +189,20 @@ static void ax_clk_forget(void *data)
 	unsigned long flags;
 
 	cancel_delayed_work_sync(&owner->late);
-	/* The clock is given back next, with every stop done. */
 	spin_lock_irqsave(&owner->lock, flags);
 	stops = owner->owed;
 	owner->owed = 0;
 	spin_unlock_irqrestore(&owner->lock, flags);
+	/*
+	 * The clock is given back next, so the stops that are owed cannot be put off again. The
+	 * interrupts get their time once more. One that is pending even then and still has its
+	 * handler would find the block stopped: the clock stays on for good.
+	 */
+	if (stops && !ax_clk_irqs_at_rest(owner->pdev, true)) {
+		dev_warn(&owner->pdev->dev,
+			 "an interrupt is still pending at the end, the clock is left on\n");
+		stops = 0;
+	}
 	while (stops--)
 		clk_disable_unprepare(owner->clk);
 	spin_lock_irqsave(&ax_clk_owners_lock, flags);
@@ -302,10 +326,11 @@ void AX_OSAL_DEV_clk_disable_unprepare(void *clk)
 	 * A caller of clk_disable_unprepare() may sleep. One that cannot gets neither the look
 	 * at the interrupts nor the stop here: the work does both, as soon as it can run.
 	 * in_atomic() sees a spinlock only where the kernel counts preemption (kernel/7.3).
-	 * Under PREEMPT_NONE (kernel/6.18) a caller that holds one with interrupts on looks
-	 * like one that may sleep, and gets what clk_disable_unprepare() itself would do.
+	 * Where it does not (PREEMPT_NONE, kernel/6.18), a caller that holds one with
+	 * interrupts on looks like one that may sleep. So no caller is taken for one that
+	 * may sleep there, and the work does every stop.
 	 */
-	sleeps = !in_atomic() && !irqs_disabled();
+	sleeps = IS_ENABLED(CONFIG_PREEMPT_COUNT) && !in_atomic() && !irqs_disabled();
 	spin_lock_irqsave(&owner->lock, flags);
 	if (owner->on)
 		owner->on--;
@@ -318,6 +343,8 @@ void AX_OSAL_DEV_clk_disable_unprepare(void *clk)
 	owner->owed++;
 	if (sleeps)
 		owner->warned = true;
+	else
+		owner->unseen = true;
 	spin_unlock_irqrestore(&owner->lock, flags);
 	if (sleeps) {
 		clk_late_stops++;
