@@ -74,9 +74,11 @@ objects of the drivers from it. They may not be redistributed, and neither may t
   (`axera_osal/osal_clk.c`, the same file as in [`kernel/7.3`](../7.3/README.md), where a start failed without
   it). The kernel of 6.18 does not count preemption (`PREEMPT_NONE`), so the OSAL cannot tell a caller that
   holds a spinlock from one that may sleep. Every caller leaves the check of the interrupts and the stop to a
-  work. This code has not run on the board. The measurement on 6.18.70 (2026-12-23) was made with the code
-  before it, in which the caller waited: the stop of `ax_venc`'s clock had to wait in 2 of 3 runs that loaded
-  the module while CPU0 wrote lines of 400 characters to the serial console; in normal starts it did not.
+  work. Measured on 6.18.70 (2026-12-24): `clk_atomic_stops` counted 2 stops in a start and one for each of
+  120 frames of H.264; the work found the interrupt of `ax_venc` still pending in 2 of 5 runs that loaded the
+  module while CPU0 wrote lines of 400 characters to the serial console, and stopped the clock 65 ms later;
+  in normal starts it did not. With the code before it, in which the caller waited, the stop had to wait in
+  2 of 3 such runs (2026-12-23).
 - The modules cannot be unloaded.
 - Use modules and kernel of the same build. The kernel does not notice a difference.
 

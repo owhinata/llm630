@@ -76,7 +76,15 @@ Before the clock functions of the OSAL (`osal_clk.c`) stop a clock, they wait un
 
 With the configuration of the 6.18 kernel (`PREEMPT_NONE`), the kernel does not count preemption (`CONFIG_PREEMPT_COUNT` disabled). In this configuration, the OSAL cannot detect a caller that holds a spinlock with interrupts enabled. On 6.18, the caller therefore neither checks the interrupts nor stops the clock, and passes the stop to the work. The work stops the clock if no interrupt is pending, and checks every 20 ms if one is pending.
 
-The following table shows the results with 6.18.70 (2026-12-23). This measurement was made with the implementation before this change ([2764fd0](https://github.com/owhinata/llm630/blob/2764fd0edf1d8f54da2e61fc700caf4f9907b6d9/kernel/6.18/axera_osal/osal_clk.c#L289-L331)), in which a caller judged as able to sleep waits for the interrupts in place. The current implementation, in which the work carries out every stop, has not been run on the board.
+The results with this implementation are as follows (2026-12-24, 6.18.70).
+
+| Item | Result |
+|---|---|
+| Boot, app tests, H.264 encoding | Debian started and loaded the 14 modules of the boot. After the boot, `clk_atomic_stops` was 2, and `clk_irq_waits` and `clk_late_stops` were 0. All tests of camera_detect, webrtc_detect, npu_llm (3 each) and onnxruntime_benchmark (7) passed. While 120 frames were encoded as H.264, the interrupt count of `ax_venc` increased by 120, and `clk_atomic_stops` increased from 2 to 122. `clk_late_stops` stayed 0. After the encoding, the clock of the encoder was stopped (verified with the value of the clock control register) |
+| Reproduction of the race | `ax_venc` was loaded on CPU1 while CPU0 was writing 400-character lines to the serial console (115200 bps). In 2 of 5 runs, `clk_late_stops` became 1 (an interrupt was pending at the first check of the work, and the work stopped the clock after the interrupt had been handled. In the kernel log, the completion of the stop was written 65 ms after the warning about the deferred stop). `clk_irq_waits` stayed 0. The interrupt occurred only once in every run |
+| Deferred clock stop | `ax_venc` was loaded while 280-character lines were written at 9600 bps (the task that writes the lines ran with `SCHED_FIFO`, 1 run). `clk_late_stops` became 1, and the completion of the stop was written 639 ms after the warning about the deferred stop. The clock of the encoder kept running until the interrupt had been handled (verified with the value of the clock control register). The interrupt occurred only once |
+
+The following table shows the results with the implementation before this change ([2764fd0](https://github.com/owhinata/llm630/blob/2764fd0edf1d8f54da2e61fc700caf4f9907b6d9/kernel/6.18/axera_osal/osal_clk.c#L289-L331)), in which the caller waits for the interrupts in place (2026-12-23, 6.18.70). In that implementation, a caller judged as able to sleep waited for the interrupts in place.
 
 | Item | Result |
 |---|---|
@@ -87,7 +95,7 @@ The following table shows the results with 6.18.70 (2026-12-23). This measuremen
 6.18 and 7.3 differ in the following 2 points.
 
 - On 6.18, the task that writes a kernel message also sends it to the serial console. On 7.3, a dedicated thread sends it. The procedure of the reproduction therefore differs.
-- On 6.18, the work carries out every stop (see above). `clk_atomic_stops` increases on every stop. `clk_irq_waits` increases only for the wait when the device is released. On 7.3, a caller that can sleep waits for the interrupts in place. At the time of the measurement in the table above, a caller that did not have interrupts disabled waited for the interrupts in place on 6.18 as well.
+- On 6.18, the work carries out every stop (see above). `clk_atomic_stops` increases on every stop. `clk_irq_waits` increases only for the wait when the device is released. On 7.3, a caller that can sleep waits for the interrupts in place. In the implementation before this change, a caller that did not have interrupts disabled waited for the interrupts in place on 6.18 as well (the second table above).
 
 ### Converting the objects for 6.18
 
@@ -210,7 +218,7 @@ Only the NPU has a frequency scaling (devfreq) device. Its governor is `performa
 ## Unverified items
 
 - **NPU processing times out for some models.** With some of the models that run the DepthToSpace operation on the NPU (10 of the 28 tested), the NPU processing does not complete and times out after about 31 seconds (2026-12-22). A model that runs after the timeout works normally. Doing the rearrangement (depth-to-space) on the CPU avoids the problem. The cause is unknown. Whether it also occurs on the stock kernel is unverified ([Super-resolution study](super_resolution.md)).
-- **Whether a boot of 6.18.70 fails with the OSAL from before the fix is unverified.** No normal boot of 6.18.70 has failed. Under the conditions of the reproduction, an interrupt was pending when the clock was to stop with 6.18.70 as well ([Waiting for interrupts before a clock stops](#waiting-for-interrupts-before-a-clock-stops)). No test was run under these conditions with the OSAL from before the fix. The current implementation, in which the work carries out every stop, and the handling of a clock that cannot be recorded have not been executed on the board (they were verified by the test on the PC). Whether Axera's drivers contain a call that requests a stop of a clock with a spinlock held is also unverified.
+- **Whether a boot of 6.18.70 fails with the OSAL from before the fix is unverified.** No normal boot of 6.18.70 has failed. Under the conditions of the reproduction, an interrupt was pending when the clock was to stop with 6.18.70 as well ([Waiting for interrupts before a clock stops](#waiting-for-interrupts-before-a-clock-stops)). No test was run under these conditions with the OSAL from before the fix. The handling of a clock that cannot be recorded and the wait for interrupts when the device is released have not been executed on the board (they were verified by the test on the PC). Whether Axera's drivers contain a call that requests a stop of a clock with a spinlock held is also unverified.
 - The functions of the video decoder, image analysis (`ax_ive`), stitching of multiple cameras (`ax_avs`) and audio are untested.
 - HDR and the AI-based ISP (AI-ISP) are untested.
 - When a program exits, the drivers sometimes print warnings. They have not affected operation. Whether they also appear on the stock kernel is unverified.

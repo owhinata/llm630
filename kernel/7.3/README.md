@@ -64,7 +64,10 @@ the late stop again, but the board has not gone through either case; only the te
   it stayed 0 through the start, the tests of the apps, H.264 and the loading of `ax_venc`).
 - A driver gets a clock only when the OSAL could record whose it is. Otherwise it gets an error.
 
-Two more were added after a review (2026-12-24). The build with them has not run on the board:
+Two more were added after a review (2026-12-24). The build with them runs on the board with 6.18.70 and
+with 7.3.10 (2026-12-24): on 6.18.70 the work did every stop and found the interrupt pending in 2 of 5 runs
+of the reproduction; on 7.3.10 the late stop showed again and `clk_atomic_stops` stayed 0. The board has not
+gone through the second case; only the test on the computer has:
 
 - A kernel that does not count preemption (`kernel/6.18`) cannot tell a caller that holds a spinlock from one
   that may sleep. There every caller leaves the check and the stop to the work. The kernel of 7.3 counts
