@@ -58,10 +58,11 @@ waits and `clk_late_stops` the clocks that stayed on. With the interrupt of `ax_
 clock stayed on until 25 ms after the handler had run, and the interrupt came once (measured 2026-12-23).
 
 Two cases were added after that measurement. The build with them runs on the board (2026-12-23) and showed
-the late stop again, but the board has not gone through either case; only the test on the computer has:
+the late stop again. With 7.3.10 the board has not gone through either case. The first one runs with 6.18.70,
+for every stop (2026-12-24, below); the second has only run in the test on the computer:
 
 - A caller that cannot sleep leaves both the check and the stop to a work (`clk_atomic_stops` counts these;
-  it stayed 0 through the start, the tests of the apps, H.264 and the loading of `ax_venc`).
+  with 7.3.10 it stayed 0 through the start, the tests of the apps, H.264 and the loading of `ax_venc`).
 - A driver gets a clock only when the OSAL could record whose it is. Otherwise it gets an error.
 
 Two more were added after a review (2026-12-24). The build with them runs on the board with 6.18.70 and
