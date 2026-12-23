@@ -4,7 +4,8 @@ build.sh leaves these files out when it applies onekvm's changes to 6.18. This i
 changes are on 7.3:
 - lists in Kconfig files and Makefiles, where both added lines;
 - i2c-designware-platdrv.c: 7.3 gets the reset with devm_reset_control_get_optional_
-  exclusive_deasserted(), so the other resets of the AX620E are released after that;
+  exclusive_deasserted(), so the other resets of the AX620E are released after that.
+  Other than in onekvm's tree, the probe fails when one of them cannot be released;
 - hynitron-cst816x.c: 7.3 has the driver with the name of another chip; both names stay.
 
 diff --git a/arch/arm64/Kconfig.platforms b/arch/arm64/Kconfig.platforms
@@ -57,7 +58,7 @@ diff --git a/drivers/i2c/busses/i2c-designware-platdrv.c b/drivers/i2c/busses/i2
 index 447af5523c..f0b89b7cb0 100644
 --- a/drivers/i2c/busses/i2c-designware-platdrv.c
 +++ b/drivers/i2c/busses/i2c-designware-platdrv.c
-@@ -130,6 +130,36 @@ static int i2c_dw_probe_lock_support(struct dw_i2c_dev *dev)
+@@ -130,6 +130,39 @@ static int i2c_dw_probe_lock_support(struct dw_i2c_dev *dev)
  	return 0;
  }
  
@@ -82,7 +83,10 @@ index 447af5523c..f0b89b7cb0 100644
 +		if (IS_ERR(rst))
 +			return dev_err_probe(device, PTR_ERR(rst),
 +					     "failed to acquire reset %d\n", i);
-+		reset_control_deassert(rst);
++		ret = reset_control_deassert(rst);
++		if (ret)
++			return dev_err_probe(device, ret,
++					     "failed to deassert reset %d\n", i);
 +		ret = devm_add_action_or_reset(device, dw_i2c_assert_extra_reset,
 +					       rst);
 +		if (ret)
@@ -94,7 +98,7 @@ index 447af5523c..f0b89b7cb0 100644
  static int dw_i2c_plat_probe(struct platform_device *pdev)
  {
  	u32 flags = (uintptr_t)device_get_match_data(&pdev->dev);
-@@ -164,6 +194,15 @@ static int dw_i2c_plat_probe(struct platform_device *pdev)
+@@ -164,6 +197,15 @@ static int dw_i2c_plat_probe(struct platform_device *pdev)
  	if (IS_ERR(dev->rst))
  		return dev_err_probe(device, PTR_ERR(dev->rst), "failed to acquire reset\n");
  
