@@ -87,12 +87,15 @@ module_hashes() {  # directory with the modules of one release
 }
 
 # The same for the modules of one release in the file with Debian. tar runs the command once
-# for each module, with the module on standard input and its name in TAR_FILENAME.
+# for each module, with the module on standard input and its name in TAR_FILENAME. Fails when
+# tar does: what it gave before an error is not the list.
 rootfs_module_hashes() {  # file with Debian, release
+    local list
     # shellcheck disable=SC2016  # the shell that tar starts expands it
-    tar -xf "$1" --wildcards "./usr/lib/modules/$2/*.ko" \
+    list="$(tar -xf "$1" --wildcards "./usr/lib/modules/$2/*.ko" \
         --to-command='echo "$(sha256sum | cut -d" " -f1)  ./${TAR_FILENAME#./usr/lib/modules/*/}"' \
-        2> /dev/null | sort -k 2
+        2> /dev/null)" || return
+    sort -k 2 <<< "$list"
 }
 
 # Debian brings the modules of one kernel: those that rootfs/build.sh found in build/kernel-X.
@@ -101,14 +104,17 @@ rootfs_module_hashes() {  # file with Debian, release
 # has the modules of the kernel to write: the same files under the name of its release, with
 # a modules.dep that knows them.
 check_rootfs() {  # file with Debian, version of the kernel to write
-    local release built dep
+    local release built dep in_rootfs
     built_modules "$2"
     release="$(basename "$BUILT")"
     built="$(module_hashes "$BUILT")"
     [ -n "$built" ] || fail "no modules in build/kernel-$2"
-    dep="$(tar -xOf "$1" "./usr/lib/modules/$release/modules.dep" 2> /dev/null || true)"
-    if [ "$(rootfs_module_hashes "$1" "$release" || true)" != "$built" ] ||
-        ! grep -q '^updates/ax_osal\.ko:' <<< "$dep"; then
+    # A file that ends early can have all of this and still not unpack on the board.
+    tar -tf "$1" > /dev/null 2>&1 || fail "$1 is not a complete tar file: run rootfs/build.sh"
+    # Each tar has to end well: one that fails has not shown all there is.
+    if ! dep="$(tar -xOf "$1" "./usr/lib/modules/$release/modules.dep" 2> /dev/null)" ||
+        ! in_rootfs="$(rootfs_module_hashes "$1" "$release")" ||
+        [ "$in_rootfs" != "$built" ] || ! grep -q '^updates/ax_osal\.ko:' <<< "$dep"; then
         fail "$1 does not have the modules of build/kernel-$2 ($release): run rootfs/build.sh after kernel/$2/build.sh"
     fi
 }

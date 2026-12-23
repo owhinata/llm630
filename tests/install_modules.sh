@@ -215,6 +215,37 @@ echo more > "$T/rootfs/more/usr/lib/modules/7.3.10+/updates/ax_more.ko"
 tar -cf "$T/more.tar" -C "$T/rootfs/more" .
 fails "a Debian with a module that the build does not have" check_rootfs "$T/more.tar" 7.3
 fails "a Debian that is not there" check_rootfs "$T/none.tar" 7.3
+
+# The file ends early, in a file that comes after the modules: these are all there and as in
+# the build, but the board could not unpack the rest.
+head -c 65536 /dev/zero > "$T/rootfs/good/later"
+tar -cf "$T/whole.tar" -C "$T/rootfs/good" ./usr ./later
+check_rootfs "$T/whole.tar" 7.3
+ok "a Debian with a file after the modules passes"
+head -c 16384 "$T/whole.tar" > "$T/cut.tar"
+is "$(tar -xOf "$T/cut.tar" ./usr/lib/modules/7.3.10+/updates/ax_osal.ko 2> /dev/null)" \
+    "osal of this build" "the file that ends early has ax_osal.ko as in the build"
+fails "tar, on the file that ends early," tar -xOf "$T/cut.tar" ./usr/lib/modules/7.3.10+/modules.dep
+fails "a Debian whose file ends early, after the modules" check_rootfs "$T/cut.tar" 7.3
+is "$(grep -c 'is not a complete tar file' "$T/out")" 1 "it is told as a file that is not complete"
+
+# tar gives all of a list and then fails: the list does not count.
+mkdir "$T/failing"
+cat > "$T/failing/tar" << EOF
+#!/bin/sh
+# The real tar. A call with the text of the file tar-fails-on in its arguments fails after its output.
+$(command -v tar) "\$@" || exit
+case "\$*" in *"\$(cat "$T/tar-fails-on")"*) exit 2 ;; esac
+EOF
+chmod +x "$T/failing/tar"
+with_failing_tar() { PATH="$T/failing:$PATH" "$@"; }
+echo modules.dep > "$T/tar-fails-on"
+fails "a tar that fails after it gave modules.dep" with_failing_tar check_rootfs "$T/good.tar" 7.3
+echo '*.ko' > "$T/tar-fails-on"
+fails "a tar that fails after it gave the modules" with_failing_tar check_rootfs "$T/good.tar" 7.3
+echo 'no call has this' > "$T/tar-fails-on"
+with_failing_tar check_rootfs "$T/good.tar" 7.3
+ok "the same tar passes when it does not fail"
 fails "a kernel that was not built" check_rootfs "$T/good.tar" 7.30
 
 mkdir -p "$B/7.3.11+/updates"
