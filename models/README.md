@@ -24,7 +24,47 @@ A conversion takes about a minute. It has two steps, each in its own container w
 [webrtc_detect](../apps/webrtc_detect/README.md) and [camera_detect](../apps/camera_detect/README.md) use the result.
 Next to it is a file `.axmodel.names` with the names of the classes, which both read.
 
-## ONNX from TensorFlow Lite
+## ONNX models for ONNX Runtime
+
+```bash
+models/build.sh benchmark                  # the six models of apps/onnxruntime_benchmark
+models/build.sh onnx MODEL.onnx [OPTION...]    # models/out/MODEL-npu2.axmodel and MODEL-npu2.onnx
+```
+
+`onnx` compiles an ONNX model that takes one picture, and writes a second ONNX file that names the `.axmodel`
+in a node `EPContext`. ONNX Runtime runs that file on the NPU with the execution provider of
+[onnxruntime_benchmark](../apps/onnxruntime_benchmark/README.md). The compiled model takes the picture with 8
+bits, height × width × 3, red first. The options say what the model itself expects
+([`convert_onnx.py`](convert_onnx.py) lists them):
+
+```bash
+# float, 1 x 3 x 224 x 224, (picture - mean) / std: the whole model goes to the NPU
+models/build.sh onnx mobilenetv2_100_Opset17.onnx --mean 123.675 116.28 103.53 --std 58.395 57.12 57.375
+# blue first, only the mean subtracted (models from Caffe)
+models/build.sh onnx inception-v1-12.onnx --format BGR --mean 123 117 104 --std 1 1 1
+# a detector that takes the picture itself: only the network, between two tensors, goes to the NPU
+models/build.sh onnx ssd_mobilenet_v1_12.onnx --mean 127.5 127.5 127.5 --std 127.5 127.5 127.5 \
+    --size 300 300 --start Preprocessor/sub:0 --end concat:0 concat_1:0
+```
+
+With `--start` and `--end`, the part after `--end` stays in the second file as it is and runs on the CPU. The
+part before `--start`, which makes of the picture what the network takes, is left out: the compiled model does
+it. The script checks that this part does what `--mean`, `--std` and `--format` say, and that the part for the
+CPU still gives what the model gave.
+
+Two kinds of nodes are written in another form that gives the same result:
+
+- `LRN`, which Pulsar2 does not have, becomes `Mul`, `Conv`, `Pow` and `Div`, with 16 bits instead of 8 for
+  these four. With 8 bits Inception v1 gave wrong results: the divisor is 1 nearly everywhere and large in a
+  few places, and 8 bits for that range turn the values near 1 into 0.
+- `AveragePool` that leaves its padding out of the average becomes an `AveragePool` with the padding and a
+  `Mul` with a constant, or `GlobalAveragePool`. Pulsar2 compiles the first form for the CPU, in the middle
+  of the `.axmodel`: 14 times in Inception v4.
+
+`benchmark` downloads five float models (259 MB) and Coral's face detector, converts the detector with
+`tflite`, and runs `onnx` for each with its options.
+
+### ONNX from TensorFlow Lite
 
 ```bash
 models/build.sh tflite [MODEL.tflite]    # models/out/MODEL.onnx
@@ -32,8 +72,9 @@ models/build.sh tflite [MODEL.tflite]    # models/out/MODEL.onnx
 
 Writes a TensorFlow Lite model as ONNX with [tf2onnx](https://github.com/onnx/tensorflow-onnx), in a container
 with TensorFlow (1.7 GB, built the first time). 8-bit numbers become float. Without a file it converts Coral's
-face detector, `ssd_mobilenet_v2_face_quant_postprocess.tflite`, which it downloads; that is for
-[onnxruntime_benchmark](../apps/onnxruntime_benchmark/README.md). This step does not make an axmodel.
+face detector, `ssd_mobilenet_v2_face_quant_postprocess.tflite`, which it downloads. The part after the network
+uses ONNX's `NonMaxSuppression`, which is not exactly what TensorFlow Lite does; whether it finds the same
+faces was not tested.
 
 ## Train a head detector
 
@@ -130,6 +171,7 @@ with them, so use the numbers only to compare. In camera_detect, detection takes
 - The apps accept YOLO26 and YOLO11 detection models with any classes. Of the two heads of YOLO26, the conversion
   takes the one that gives one box per object.
 - Other kinds of models need their own export and configuration. Pulsar2 itself accepts any ONNX model whose
-  operators the NPU supports; use `--target_hardware AX620E` for the AX630C.
+  operators the NPU supports; use `--target_hardware AX620E` for the AX630C. It reads the pictures for the
+  quantization only for an input of 1 × 3 × height × width.
 - Pulsar2 must run as root in its container. Otherwise it does not find its licence (`H0007`).
 - YOLO26, YOLO11 and their weights have the AGPL-3.0 licence.
