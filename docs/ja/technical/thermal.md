@@ -48,7 +48,7 @@ cpufreq のガバナーは `performance` です。制限がなければ、常に
 
 ### NPU
 
-Axera の NPU のドライバーは、周波数を変更する仕組み（devfreq）を、OSAL の関数を呼び出して登録します。6.18 では、[OSAL がこの呼び出しを受けて](https://github.com/owhinata/llm630/blob/534cf3cd0c81fe465777978fa29e0dca8d784eb3/kernel/6.18/axera_osal/osal_dev.c#L661-L798)、カーネルの devfreq デバイスを作成します。
+Axera の NPU のドライバーは、周波数を変更する仕組み（devfreq）を、OSAL の関数を呼び出して登録します。6.18 では、[OSAL がこの呼び出しを受けて](https://github.com/owhinata/llm630/blob/2764fd0edf1d8f54da2e61fc700caf4f9907b6d9/kernel/6.18/axera_osal/osal_dev.c#L617-L754)、カーネルの devfreq デバイスを作成します。
 
 - 対象は、デバイスツリーのノードに `#cooling-cells` があるブロックだけです。現在は NPU だけです。
 - ガバナーは `performance` にしています。ドライバーが要求するのは `userspace` です。しかし、`userspace` は最後に設定された周波数を保持するので、温度が下がっても周波数が戻りませんでした（2026-12-21 に確認）。

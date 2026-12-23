@@ -138,7 +138,7 @@ It has two prerequisites.
 5. It writes the device tree and then the kernel to slot A. After each write, it reads the data back and verifies the hash.
 6. It reboots the board and waits until Debian has finished booting.
 
-When it finishes, it prints `runs RELEASE; the kernel before is in BACKUP`. Running `./install.sh kernel 7.3` took 45 seconds and 43 seconds (measured on 2026-12-23, 2 runs, replacing 7.3.10 with 7.3.10).
+When it finishes, it prints `runs RELEASE; the kernel before is in BACKUP`. Running `./install.sh kernel 7.3` took 45 seconds and 43 seconds (measured on 2026-12-23, 2 runs, replacing 7.3.10 with 7.3.10). Replacing 7.3.10 with 6.18.70 (`./install.sh kernel 6.18`) took 43 seconds, and replacing 6.18.70 with 7.3.10 took 45 seconds (measured on the same day, 1 run each).
 
 It differs from `install` as follows.
 

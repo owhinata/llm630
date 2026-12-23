@@ -57,7 +57,7 @@ Building the 6.18.70 configuration with 7.3.10 gave errors or warnings in the fo
 
 ## Axera's drivers
 
-Axera's drivers are the object files for 4.19, [relinked](axera_osal.md). The OSAL for 7.3 is in `kernel/7.3/axera_osal/`. It is the OSAL for 6.18 with the following 3 additions. The clock functions are in `osal_clk.c`, separate from `osal_dev.c`. The conversion script (`prepare.py`) replaces 41 symbols with the `ax_compat_*` functions of the OSAL (36 for 6.18).
+Axera's drivers are the object files for 4.19, [relinked](axera_osal.md). The OSAL for 7.3 is in `kernel/7.3/axera_osal/`. It is the OSAL for 6.18 with additions for the differences described in "Differences that the build does not detect" below. The clock functions (`osal_clk.c`) were written for 7.3, and the same file was later added to the OSAL for 6.18. The conversion script (`prepare.py`) replaces 41 symbols with the `ax_compat_*` functions of the OSAL (36 for 6.18).
 
 ### Differences that the build does not detect
 
@@ -104,11 +104,11 @@ The deferred stop (the third and fourth items above) was added after the review 
 
 The interrupt of `ax_venc` occurred only once. In one run without the higher priority of the printing thread (one line took about 1 second), the interrupt was not delayed (it was handled 34 µs after the start of the command). In one run with the implementation that measured the limit with `jiffies`, the limit was 97 ms under the same conditions as the table (with the higher priority of the printing thread). The cause of the limit being shorter than 100 ms is presumed to be that `jiffies` falls behind while the CPU that updates it has interrupts disabled (not confirmed). The 102 ms in the table was measured after the limit was changed to be measured with `ktime`.
 
-Sequences that are hard to produce on the board, such as the driver enabling and stopping the clock right after a check, are verified by a test on the PC ([`tests/osal_clk.sh`](https://github.com/owhinata/llm630/blob/3c85f261269e5e2b87243e64d9a4f5b4c307c01d/tests/osal_clk.sh)). This test builds `osal_clk.c` for the PC and verifies in 14 cases that the clock does not stop while an interrupt is pending, that no function that acquires a mutex is called in a context that cannot sleep, and that a clock that could not be recorded is not given to the driver. The handling of a clock that cannot be recorded (the first item above) and of calls from a context that cannot sleep (the fifth item above) was added after the measurement on the board. It was verified only by the test on the PC, and this build was not written to the board.
+Sequences that are hard to produce on the board, such as the driver enabling and stopping the clock right after a check, are verified by a test on the PC ([`tests/osal_clk.sh`](https://github.com/owhinata/llm630/blob/2764fd0edf1d8f54da2e61fc700caf4f9907b6d9/tests/osal_clk.sh)). This test builds the `osal_clk.c` of `kernel/6.18` and of `kernel/7.3` for the PC and verifies in 14 cases that the clock does not stop while an interrupt is pending, that no function that acquires a mutex is called in a context that cannot sleep, and that a clock that could not be recorded is not given to the driver. The handling of a clock that cannot be recorded (the first item above) and of calls from a context that cannot sleep (the fifth item above) was added after the measurement on the board described above. The build with these two was written to the board and verified on 2026-12-23 ([Test results](#test-results)). However, neither of the two has ever been executed on the board. They were verified only by the test on the PC.
 
-This race comes from the initialization sequence of the driver. No boot of 6.18.70 has failed this way, but it was not tested under the same conditions. The OSAL of `kernel/6.18` does not have this fix.
+This race comes from the initialization sequence of the driver. With 6.18.70, which uses the same object files, an interrupt was also pending when the clock was to stop under the conditions of the reproduction (2026-12-23, in 2 of 3 runs). The same `osal_clk.c` is therefore also in the OSAL of `kernel/6.18`. For the results with 6.18.70, see [Using Axera's drivers on Linux 6.18 (OSAL)](axera_osal.md#waiting-for-interrupts-before-a-clock-stops).
 
-Source: [`osal_clk.c`](https://github.com/owhinata/llm630/blob/3c85f261269e5e2b87243e64d9a4f5b4c307c01d/kernel/7.3/axera_osal/osal_clk.c#L22-L325)
+Source: [`osal_clk.c`](https://github.com/owhinata/llm630/blob/2764fd0edf1d8f54da2e61fc700caf4f9907b6d9/kernel/7.3/axera_osal/osal_clk.c#L25-L331)
 
 ## Test results
 
@@ -128,7 +128,7 @@ On 2026-12-23, 7.3.10 with the wait for interrupts was written to slot A and ver
 | JPEG encoding | `camera_detect --save` saved a 1280 × 720 JPEG. The PC decoded it |
 | Continuous run | H.264 encoding of 3600 frames with a load on both CPUs (124 seconds, 29.0 fps) |
 
-The build with the changes made after the review of the PR was verified on the same day by running `./install.sh kernel 7.3`, `./install.sh restore` and `./install.sh kernel 7.3` in this order. The handling of a clock that cannot be recorded and of calls from a context that cannot sleep was added after this verification, so it is not part of this build.
+The build with the changes made after the review of the PR was verified on the same day by running `./install.sh kernel 7.3`, `./install.sh restore` and `./install.sh kernel 7.3` in this order. The handling of a clock that cannot be recorded and of calls from a context that cannot sleep was added after this verification, so it is not part of this build. The results of the build with these two follow the next table.
 
 | Item | Result |
 |---|---|
@@ -138,14 +138,23 @@ The build with the changes made after the review of the PR was verified on the s
 | App tests | All tests passed: 3 each for camera_detect, webrtc_detect and npu_llm, and 7 for onnxruntime_benchmark |
 | H.264 encoding | 120 frames were encoded with `axcamerasrc ! axh264enc`. The interrupt count of `ax_venc` increased by 120, and `clk_irq_waits` and `clk_late_stops` stayed 0 |
 
+The build with the handling of a clock that cannot be recorded and of calls from a context that cannot sleep was written with `./install.sh kernel 7.3` on the same day and verified. Before this write, slot A held 6.18.70, which had been written with `./install.sh kernel 6.18` to verify the wait for interrupts on 6.18.
+
+| Item | Result |
+|---|---|
+| `install.sh kernel` | Replacing 7.3.10 with 6.18.70 (43 seconds) and replacing 6.18.70 with 7.3.10 (45 seconds) succeeded |
+| Boot, modules, I2C | Debian started and loaded the 14 modules of the boot. Both I2C adapters were created. The lines of the kernel log with `fail`, `error` or `Cannot` are the same 5 lines |
+| App tests | All tests passed: 3 each for camera_detect, webrtc_detect and npu_llm, and 7 for onnxruntime_benchmark |
+| H.264 encoding | 120 frames were encoded with `axcamerasrc ! axh264enc`. The interrupt count of `ax_venc` increased by 120, and `clk_irq_waits`, `clk_late_stops` and `clk_atomic_stops` stayed 0 |
+| Deferred clock stop | `ax_venc` was loaded under the same conditions as in the measurement above (1 run). The limit of the wait for the interrupt passed 101 ms after the start of the command, the interrupt handler ran 317 ms after it, and the OSAL logged the completion of the stop 341 ms after it (times of the kernel log). The interrupt occurred only once, `clk_late_stops` was 1 and `clk_atomic_stops` was 0 |
+
 ## Unverified items
 
 - The behavior on errors of the changes made after the review of the PR. A failure to deassert the extra I2C reset and a failure while the modules in `/lib/modules` are replaced were not produced on the board. The failure while the modules are replaced was verified on the PC with a test that simulates the failures ([`tests/install_modules.sh`](https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/tests/install_modules.sh)) and on the board with a run on a directory under `/tmp`.
-- The behavior when a stop of a clock is requested from a context that cannot sleep, and the behavior when a clock cannot be recorded. Whether Axera's drivers request a stop from a context that cannot sleep was not checked. The build with these two kinds of handling was verified by the test on the PC and was not written to the board. The build verified on the board is the one before it.
-- Going back from 7.3 to 6.18 with `./install.sh kernel 6.18`. Replacing 7.3.10 with 7.3.10 and writing a backup back with `restore` were verified.
+- The behavior when a stop of a clock is requested from a context that cannot sleep, and the behavior when a clock cannot be recorded. Neither of these two kinds of handling has ever been executed on the board. They were verified only by the test on the PC. `clk_atomic_stops` was 0 with both 7.3.10 and 6.18.70 after the boot, the app tests (4 apps), H.264 encoding (120 frames) and loading `ax_venc` (2026-12-23). Whether Axera's drivers request a stop from a context that cannot sleep in other processing was not checked.
 - Continuous runs longer than a few minutes.
 - Ethernet (communication over a connected cable) and Bluetooth.
 - Processing that uses `ax_vdec`, `ax_ive`, `ax_avs` or `ax_audio`. They were verified only as far as loading and the creation of the device files.
 - Why the boot failure, which has not occurred with 6.18.70, occurred with 7.3.10 before the fix.
-- Whether the race occurs with 6.18.70 under the same conditions as in the reproduction.
+- Whether 6.18.70 with the OSAL from before the fix repeats the interrupt as 7.3.10 did, under the same conditions as in the reproduction. With the OSAL with the fix, the wait for the interrupt also occurred with 6.18.70.
 - The automatic switch after a failed boot was verified once, at the first boot. The time of the switch after a panic or a hang was not measured with 7.3 ([Boot flow](boot_flow.md)).

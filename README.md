@@ -37,7 +37,7 @@ StackFlow does not run on this system.
 | [`apps/onnxruntime_benchmark/`](apps/onnxruntime_benchmark/README.md) | Measures models on the NPU with ONNX Runtime's benchmark; has the execution provider for the NPU |
 | [`models/`](models/README.md) | Makes models for the NPU from PyTorch and ONNX |
 | [`kernel/4.19/`](kernel/4.19/README.md) | Rebuilds the stock kernel; not needed for the rest |
-| `tests/` | Tests of `install.sh` and of the clock code of `kernel/7.3` that run on the computer, without a board |
+| `tests/` | Tests of `install.sh` and of the clock code of the OSAL (`kernel/6.18`, `kernel/7.3`) that run on the computer, without a board |
 
 ## Build
 
