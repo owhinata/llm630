@@ -9,13 +9,15 @@ rootfs/build.sh        # about 5 minutes; result: build/rootfs/rootfs.tar
 ```
 
 It runs in Docker and needs Linux 6.7 or later on the computer. `rootfs.tar` contains Axera's files,
-which may not be redistributed.
+which may not be redistributed. The first run also builds ONNX Runtime; that took 14 minutes more on a
+computer with 16 cores (2026-12-23).
 
 | File | |
 |---|---|
 | `packages` | Debian packages; recommended packages are not added |
 | `files/` | Files copied into the root file system |
 | [`gst_axera/`](gst_axera/README.md) | GStreamer elements for the camera and the H.264 encoder |
+| `onnxruntime/` | Builds [ONNX Runtime](https://onnxruntime.ai/) 1.32.0 and its benchmark, `onnxruntime_perf_test`, from the source; for [onnxruntime_benchmark](../apps/onnxruntime_benchmark/README.md) |
 
 - **Login:** the user `debian`; root cannot log in. SSH takes only the key
   `~/.ssh/llm630`, which `build.sh` makes when it does not exist (`SSH_KEY=FILE.pub` for another):
