@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "kmock.h"
 #include OSAL_CLK_C
@@ -69,6 +70,19 @@ static void fail(const char *format, ...)
 		if (!(condition))              \
 			fail(__VA_ARGS__);     \
 	} while (0)
+
+/*
+ * The test cannot go on without one of its threads: the others would wait for it where they
+ * go away together, and the main thread would wait for them. The program ends at once.
+ */
+static void needs(int error, const char *what)
+{
+	if (!error)
+		return;
+	fflush(stdout);
+	fprintf(stderr, "count: %s: %s\n", what, strerror(error));
+	_exit(1);
+}
 
 /* The kernel's side. Every function gets at the device of its own thread only. */
 
@@ -312,7 +326,8 @@ static void *device(void *arg)
 		CHECK(mine->clk.count == 0, "the work did not stop the clock");
 	}
 	stop_with_the_interrupt_pending();
-	pthread_barrier_wait(&the_end);
+	round = pthread_barrier_wait(&the_end);
+	needs(round == PTHREAD_BARRIER_SERIAL_THREAD ? 0 : round, "pthread_barrier_wait()");
 	mine->action(mine->action_data);
 	CHECK(mine->clk.count == 1, "the clock was stopped at the end with the interrupt pending");
 	CHECK(mine->messages == 2 * ROUNDS + 1, "%d messages, not %d", mine->messages,
@@ -337,11 +352,12 @@ int main(void)
 		CHECK(mine->handle == &mine->clk && mine->action, "the clock has no entry");
 	}
 	mine = NULL;
-	pthread_barrier_init(&the_end, NULL, DEVICES);
+	needs(pthread_barrier_init(&the_end, NULL, DEVICES), "pthread_barrier_init()");
 	for (i = 0; i < DEVICES; i++)
-		pthread_create(&boards[i].thread, NULL, device, &boards[i]);
+		needs(pthread_create(&boards[i].thread, NULL, device, &boards[i]),
+		      "pthread_create()");
 	for (i = 0; i < DEVICES; i++)
-		pthread_join(boards[i].thread, NULL);
+		needs(pthread_join(boards[i].thread, NULL), "pthread_join()");
 	shows(&kmock_param_clk_atomic_stops, DEVICES * (ROUNDS + 1));
 	shows(&kmock_param_clk_late_stops, DEVICES * ROUNDS);
 	shows(&kmock_param_clk_irq_waits, DEVICES);

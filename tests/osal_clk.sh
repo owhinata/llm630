@@ -38,6 +38,7 @@ for file; do
         cc "${flags[@]}" -fsanitize=thread -o "$T/count" "$TOP/tests/osal_clk/count.c"
         # The thread sanitizer of GCC 13 stops with "unexpected memory mapping" where the
         # kernel loads a program at a random address, so this program is loaded at a fixed one.
-        setarch "$(uname -m)" -R "$T/count"
+        # It takes less than a second; threads that wait for each other without end fail it.
+        timeout 120 setarch "$(uname -m)" -R "$T/count"
     done
 done
