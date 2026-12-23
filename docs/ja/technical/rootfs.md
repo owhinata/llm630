@@ -60,14 +60,17 @@ flowchart LR
 
 ```bash
 kernel/6.18/build.sh   # 先に 1 回実行する: ドライバーと SDK のライブラリ
-rootfs/build.sh        # 約 5 分。ビルド成果物は build/rootfs/rootfs.tar
+rootfs/build.sh        # 2 回目以降は約 5 分。ビルド成果物は build/rootfs/rootfs.tar
 ```
+
+初回の `rootfs/build.sh` は、ONNX Runtime もビルドします。2026-12-23 の測定では、16 コアの PC（並列数 6）で、このビルドに約 14 分（837 秒。ソースの取得を除く）かかりました。同じ日の 2 回目以降の実行は、270 秒でした。
 
 ```mermaid
 flowchart LR
   K["kernel/6.18/build.sh のビルド成果物<br>モジュール、SDK のライブラリ"] --> ADD["Debian のパッケージ以外のファイルを<br>1 つにまとめる"]
   F["rootfs/files/<br>設定ファイル"] --> ADD
   G["rootfs/gst_axera/<br>GStreamer エレメント"] --> ADD
+  O["rootfs/onnxruntime/<br>ONNX Runtime、onnxruntime_perf_test"] --> ADD
   KEY["SSH の公開鍵"] --> ADD
   ADD --> MM["mmdebstrap<br>Docker コンテナの中で Debian を構築する"]
   PK["rootfs/packages<br>パッケージの一覧"] --> MM
@@ -75,9 +78,9 @@ flowchart LR
   TAR --> INS["install.sh<br>ボードの /debian13 に展開"]
 ```
 
-[rootfs/build.sh](https://github.com/owhinata/llm630/blob/753e18380d11a2eec60a149f196c7e7966b9b4a1/rootfs/build.sh) は、次の順に処理します。
+[rootfs/build.sh](https://github.com/owhinata/llm630/blob/e7b5bf4bd9951ac234f36db07919c06c3cdba448/rootfs/build.sh) は、次の順に処理します。
 
-1. Debian のパッケージに含まれないファイルを集めます。`rootfs/files/` の設定ファイル、6.18 のモジュール、SDK のライブラリ（`/opt/axera/lib` に配置）、ビルドした GStreamer エレメント（[GStreamer エレメントの実装](gstreamer_elements.md)）、SSH の公開鍵です。
+1. Debian のパッケージに含まれないファイルを集めます。`rootfs/files/` の設定ファイル、6.18 のモジュール、SDK のライブラリ（`/opt/axera/lib` に配置）、ビルドした GStreamer エレメント（[GStreamer エレメントの実装](gstreamer_elements.md)）、ビルドした [ONNX Runtime](#onnx-runtime)、SSH の公開鍵です。
 2. Docker コンテナの中で、`mmdebstrap` が arm64 の Debian を構築します。インストールするのは、[rootfs/packages](https://github.com/owhinata/llm630/blob/678bd66c8f6b4dd0ee16e3aba14bbb633bae9805/rootfs/packages) のパッケージと、その依存パッケージだけです。推奨パッケージはインストールしません。
 3. 集めたファイルを展開し、モジュールの依存関係（`depmod`）とライブラリのキャッシュ（`ldconfig`）を再生成します。root をロックし、グループ `axera` とユーザー `debian` を作成します。SSH のホスト鍵は削除します。
 4. ビルド成果物を `rootfs.tar` に、インストールされたパッケージの一覧を `packages.txt` に出力します。
@@ -96,6 +99,22 @@ flowchart LR
 | 描画 | OpenCV の `core` と `imgproc` だけ |
 
 2026-12-20 のビルドでは、パッケージは 457 個、`rootfs.tar` は約 1.0 GB でした。このサイズには、Axera のモジュールとライブラリも含まれます。`gstreamer1.0-nice` は、その後に追加しました。
+
+### ONNX Runtime
+
+Debian のパッケージのほかに、ONNX Runtime 1.32.0 と、そのベンチマークツール `onnxruntime_perf_test` をインストールします。[rootfs/onnxruntime/CMakeLists.txt](https://github.com/owhinata/llm630/blob/a9c772659e4c113df61bfbc39e25de62a28db2bf/rootfs/onnxruntime/CMakeLists.txt) が、ONNX Runtime のソースを取得し（SHA-256 を固定）、ライブラリと `onnxruntime_perf_test` だけをクロスビルドします。
+
+| 項目 | 内容 |
+|---|---|
+| ライブラリ | `/usr/local/lib/libonnxruntime.so.1.32.0`。シンボリックリンク `libonnxruntime.so.1` |
+| ベンチマークツール | `/usr/local/bin/onnxruntime_perf_test` |
+| 公開ヘッダー | `build/onnxruntime/include`（PC 上）。ルートファイルシステムにはインストールしない |
+
+- ソースからビルドするのは、`onnxruntime_perf_test` が配布物に含まれないためです。Debian 13 のパッケージ（1.21）にも、公式の aarch64 用のアーカイブ（1.32.0）にも含まれていません（2026-12-23 に確認）。
+- `rootfs/build.sh` は、GStreamer エレメントの次に ONNX Runtime をビルドします。ビルドするのは初回だけです。
+- 公開ヘッダーは、[onnxruntime_benchmark](../development/onnxruntime_benchmark.md) の execution provider のビルドに使います。
+- ビルド用のコンテナ（[rootfs/Dockerfile](https://github.com/owhinata/llm630/blob/e7b5bf4bd9951ac234f36db07919c06c3cdba448/rootfs/Dockerfile)）には、このビルドのために `patch` と `python3` を追加しています。
+- 2026-12-23 のビルドでは、ONNX Runtime を含む `rootfs.tar` は 995 MB でした（2026-12-20 は 970 MB）。
 
 ## ユーザーと権限
 

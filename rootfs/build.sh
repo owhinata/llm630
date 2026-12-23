@@ -40,6 +40,10 @@ cp "$SDK"/*.so "$OUT/add/opt/axera/lib/"
     apps/llm630.sh cmake -G Ninja -S rootfs/gst_axera -B build/gst_axera
     apps/llm630.sh cmake --build build/gst_axera
     apps/llm630.sh cmake --install build/gst_axera --prefix "$OUT/add"
+    # ONNX Runtime and onnxruntime_perf_test; built only the first time
+    apps/llm630.sh cmake -G Ninja -S rootfs/onnxruntime -B build/onnxruntime
+    apps/llm630.sh cmake --build build/onnxruntime
+    apps/llm630.sh cmake --install build/onnxruntime --prefix "$OUT/add"
 )
 cp "$SSH_KEY" "$OUT/add/etc/ssh/authorized_keys.d/debian"
 chmod -R u=rwX,go=rX "$OUT/add"

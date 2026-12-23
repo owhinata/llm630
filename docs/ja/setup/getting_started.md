@@ -37,10 +37,12 @@ Axera の [AX620E-Community-Hub](https://huggingface.co/AXERA-TECH/AX620E-Commun
 
 ```bash
 kernel/6.18/build.sh   # カーネル、ドライバー、SDK のライブラリ
-rootfs/build.sh        # ドライバーと GStreamer エレメントを含む Debian（約 5 分）
+rootfs/build.sh        # ドライバー、GStreamer エレメント、ONNX Runtime を含む Debian
 ```
 
 どちらのスクリプトも、ビルドを Docker コンテナの中で実行します。ビルド成果物は `build/` に生成されます。
+
+`rootfs/build.sh` の初回の実行は、ONNX Runtime のビルドで約 14 分長くかかり、2 回目以降は約 5 分です（2026-12-23、16 コアの PC での測定）。
 
 | ファイル | 内容 |
 |---|---|

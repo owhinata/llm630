@@ -1,0 +1,3 @@
+input start u8 1 2 2 3
+output scores f32 1 3 2
+output boxes f32 1 3 4

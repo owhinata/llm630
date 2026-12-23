@@ -37,10 +37,12 @@ The build extracts the drivers and the libraries from this archive. Axera's file
 
 ```bash
 kernel/6.18/build.sh   # kernel, drivers and the SDK's libraries
-rootfs/build.sh        # Debian with the drivers and GStreamer elements (about 5 minutes)
+rootfs/build.sh        # Debian with the drivers, GStreamer elements and ONNX Runtime
 ```
 
 Both scripts run the build in Docker containers. They generate the build artifacts in `build/`.
+
+The first run of `rootfs/build.sh` takes about 14 minutes longer because it builds ONNX Runtime; later runs take about 5 minutes (measured on 2026-12-23 on a computer with 16 cores).
 
 | File | Contents |
 |---|---|
