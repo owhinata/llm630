@@ -161,4 +161,16 @@ before="$(state)"
 fails "damaged modules of a backup" put_modules "$TMP/none.tar" 0 7.3.10+ as-is
 is "$(state)" "$before" "the board is as before"
 
+# The Debian that "install" puts on the board has the modules of the kernel that it writes.
+mkdir -p "$T/root/usr/lib/modules/7.3.10+" "$T/other/usr/lib/modules/6.18.70+" \
+    "$T/half/usr/lib/modules/7.3.10+/updates"
+touch "$T/root/usr/lib/modules/7.3.10+/modules.dep" "$T/other/usr/lib/modules/6.18.70+/modules.dep"
+for d in root other half; do tar -cf "$T/$d.tar" -C "$T/$d" .; done
+check_rootfs "$T/root.tar" 7.3
+ok "a Debian with the modules of 7.3.10+ passes for the 7.3 kernel"
+fails "a Debian with the modules of 6.18.70+ only, for the 7.3 kernel" check_rootfs "$T/other.tar" 7.3
+fails "a Debian whose modules of 7.3.10+ have no modules.dep" check_rootfs "$T/half.tar" 7.3
+fails "a Debian with the modules of 7.3.10+, for a 7.30 kernel" check_rootfs "$T/root.tar" 7.30
+fails "a Debian that is not there" check_rootfs "$T/none.tar" 7.3
+
 echo "# $tests tests passed"

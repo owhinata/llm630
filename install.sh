@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# install.sh — Install Linux 6.18 and Debian on the LLM630 Compute Kit over USB, with adb.
+# install.sh — Install Linux 7.3 and Debian on the LLM630 Compute Kit over USB, with adb.
 #
 # Usage: ./install.sh check          # what is on the board; changes nothing
 #        ./install.sh backup         # copy all boot partitions to backups/<date>
 #        ./install.sh install        # back up, install, restart; asks before it writes
 #        ./install.sh kernel VERSION # give the installed Debian another kernel, 6.18 or 7.3; asks, too
 #        ./install.sh restore DIR    # write kernel and dtb of a backup to slot A; asks, too
-#   Needs the results of kernel/6.18/build.sh and rootfs/build.sh; "kernel" those of
+#   Needs the results of kernel/7.3/build.sh and rootfs/build.sh; "kernel" those of
 #   kernel/VERSION/build.sh.
 #
-# Slot A gets the 6.18 kernel, slot B keeps the stock one, or gets a copy of it when the board
+# Slot A gets the 7.3 kernel, slot B keeps the stock one, or gets a copy of it when the board
 # still runs it from A. The stock root file system stays; Debian goes to its directory
 # /debian13. An installed Debian becomes /debian13.old; its /home, Wi-Fi networks and SSH host
 # keys are taken over. The /home on the microSD card is not touched.
@@ -21,8 +21,9 @@
 set -euo pipefail
 
 TOP="$(cd "$(dirname "$0")" && pwd)"
-KERNEL="$TOP/build/kernel-6.18/kernel_signed.img"
-DTB="$TOP/build/kernel-6.18/dtb_signed.img"
+VERSION=7.3                   # the kernel of "install"; rootfs/build.sh puts its modules into Debian
+KERNEL="$TOP/build/kernel-$VERSION/kernel_signed.img"
+DTB="$TOP/build/kernel-$VERSION/dtb_signed.img"
 ROOTFS="$TOP/build/rootfs/rootfs.tar"
 DISK=/dev/mmcblk0
 MNT=/run/llm630-install
@@ -67,6 +68,13 @@ need_image() {  # files
     for f in "$@"; do
         [ "$(od -An -tx4 -j4 -N4 "$f" | tr -d ' ')" = 55543322 ] || fail "not a signed image: $f"
     done
+}
+
+# Debian brings the modules of one kernel, the one that rootfs/build.sh took them from. With
+# another kernel it starts without Axera's drivers, so a file made for one is not installed.
+check_rootfs() {  # file with Debian, version of the kernel to write
+    tar -tf "$1" --wildcards "./usr/lib/modules/$2.*/modules.dep" > /dev/null 2>&1 ||
+        fail "$1 has no modules of Linux $2: run rootfs/build.sh after kernel/$2/build.sh"
 }
 
 # Finds the board and sets SUDO, SYSTEM (stock or debian) and SLOT (A or B).
@@ -203,7 +211,7 @@ check_slot_b() {
 check_slot_a() {
     board "[ ! -e $WRITTEN ]" || fail "slot A was changed since the start: restart the board first"
     [ "$(board_hash 14 "$(stat -c %s "$KERNEL")")" != "$(hash_of "$KERNEL")" ] ||
-        fail "slot A has the 6.18 kernel already: restart the board first"
+        fail "slot A has the $VERSION kernel already: restart the board first"
 }
 
 copy_a_to_b() {
@@ -342,13 +350,14 @@ case "${1:-}" in
     install)
         for f in "$KERNEL" "$DTB" "$ROOTFS"; do [ -s "$f" ] || fail "missing: $f"; done
         need_image "$KERNEL" "$DTB"
+        check_rootfs "$ROOTFS" "$VERSION"
         find_board
-        [ "$SYSTEM" = stock ] || [ "$SLOT" = A ] || fail "6.18 runs from slot B; only A is supported"
+        [ "$SYSTEM" = stock ] || [ "$SLOT" = A ] || fail "Debian runs from slot B; only A is supported"
         if [ "$SYSTEM$SLOT" = stockA ]; then check_slot_a; else check_slot_b; fi
         echo "This works only on the M5Stack LLM630 Compute Kit. It will"
         echo "- save the boot partitions in backups/ on this computer"
         [ "$SYSTEM$SLOT" != stockA ] || echo "- copy the stock kernel from slot A to slot B"
-        echo "- write the 6.18 kernel to slot A"
+        echo "- write the $VERSION kernel to slot A"
         echo "- put Debian into /debian13, keep an installed one as /debian13.old and delete an older .old"
         echo "- restart the board"
         confirm "Do not switch the board off until it is done. Continue?"
@@ -357,7 +366,7 @@ case "${1:-}" in
         [ "$SYSTEM$SLOT" != stockA ] || copy_a_to_b
         write_image "$DTB" 12
         write_image "$KERNEL" 14
-        restart 6.18
+        restart "$VERSION"
         # The mark that makes the next reset start Debian again is set at the end of its start.
         timeout 120 adb shell systemctl is-system-running --wait < /dev/null > /dev/null ||
             fail "Debian started, but something failed; see: systemctl --failed"

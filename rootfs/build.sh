@@ -2,7 +2,7 @@
 # build.sh — Make the Debian 13 root file system of the LLM630 Compute Kit.
 #
 # Usage: [SSH_KEY=FILE] rootfs/build.sh     # result: build/rootfs/rootfs.tar
-#   Needs the results of kernel/6.18/build.sh: Axera's modules and the SDK's libraries.
+#   Needs the results of kernel/7.3/build.sh: Axera's modules and the SDK's libraries.
 #   SSH_KEY is the public key that may log in as debian (default ~/.ssh/llm630.pub, which
 #   is made when it does not exist).
 set -euo pipefail
@@ -10,8 +10,9 @@ set -euo pipefail
 DIR="$(cd "$(dirname "$0")" && pwd)"
 TOP="$(dirname "$DIR")"
 OUT="$TOP/build/rootfs"
-MODULES="$TOP/build/kernel-6.18/modules/lib/modules"
-SDK="$TOP/kernel/6.18/work/axera-sdk/lib"
+KERNEL=7.3                    # the kernel that install.sh install writes; see VERSION there
+MODULES="$TOP/build/kernel-$KERNEL/modules/lib/modules"
+SDK="$TOP/kernel/$KERNEL/work/axera-sdk/lib"
 IMG=llm630-rootfs-builder
 
 if [ $# -ne 0 ]; then
