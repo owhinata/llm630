@@ -1,6 +1,6 @@
 # Model conversion
 
-This page explains how to convert a PyTorch model into an `.axmodel` file for the NPU. The conversion uses Pulsar2, Axera's compiler. The export and the conversion run in Docker containers, so you do not need to install PyTorch or Pulsar2 on the computer. `models/build.sh` uses Docker, `curl` and `sha256sum` on the computer.
+This page explains how to convert PyTorch models (YOLO26 and YOLO11) and ONNX models into `.axmodel` files for the NPU. For ONNX models, see [Convert an ONNX model (for ONNX Runtime)](#convert-an-onnx-model-for-onnx-runtime). The conversion uses Pulsar2, Axera's compiler. The export and the conversion run in Docker containers, so you do not need to install PyTorch or Pulsar2 on the computer. `models/build.sh` uses Docker, `curl` and `sha256sum` on the computer.
 
 ```mermaid
 flowchart LR
@@ -58,6 +58,76 @@ llm630 cmake --build build/webrtc_detect --target run
 ```
 
 `camera_detect` and `webrtc_detect` accept any YOLO26 or YOLO11 object detection model, whatever the number and the names of its classes.
+
+## Convert an ONNX model (for ONNX Runtime)
+
+`models/build.sh onnx` compiles an ONNX model that takes one image as its input with Pulsar2, and writes the following two files. Run `models/build.sh fetch` beforehand.
+
+- `models/out/MODEL-npu2.axmodel`: the model compiled for the NPU
+- `models/out/MODEL-npu2.onnx`: an ONNX file whose `EPContext` node refers to the `.axmodel` file above. ONNX Runtime runs this file on the NPU with the execution provider of [onnxruntime_benchmark](onnxruntime_benchmark.md). Place the `.axmodel` file in the same directory as this file.
+
+The input of the compiled model is uint8, height × width × 3, RGB. The options specify the normalization and the colour order that the original model expects.
+
+```
+models/build.sh onnx MODEL.onnx [NPU1|NPU2] [OPTION...]
+```
+
+| Option or variable | Default | Meaning |
+|---|---|---|
+| `NPU2` / `NPU1` | `NPU2` | Use the whole NPU (`NPU2`) or half of it (`NPU1`) |
+| `--format RGB` / `--format BGR` | `RGB` | Colour order that the original model expects |
+| `--mean R G B` | `0 0 0` | Mean that the original model expects (subtracted from the pixel values, 0 to 255) |
+| `--std R G B` | `255 255 255` | Standard deviation that the original model expects (divides the result of the subtraction) |
+| `--start TENSOR` | None | Runs only the range from this tensor to `--end` on the NPU. Specify it together with `--end` |
+| `--end TENSOR...` | None | Keeps the part after these tensors as the part that runs on the CPU |
+| `--size HEIGHT WIDTH` | None | Input size. Specify it when the original model does not define its input size |
+| `IMAGES=IMAGES.zip` | 64 images from COCO128 | Calibration images |
+| `CALIBRATION=KL` etc. | `MinMax` | [Calibration method](#calibration-methods) |
+
+The following three examples show a model that needs only the normalization, a model that expects BGR, and a detection model with a specified range.
+
+```bash
+# float, 1 × 3 × 224 × 224, (image - mean) / std: the whole model runs on the NPU
+models/build.sh onnx mobilenetv2_100_Opset17.onnx --mean 123.675 116.28 103.53 --std 58.395 57.12 57.375
+# a model that expects BGR and subtracts only the mean (a model from Caffe)
+models/build.sh onnx inception-v1-12.onnx --format BGR --mean 123 117 104 --std 1 1 1
+# a detection model that takes the image itself: only the network between two tensors runs on the NPU
+models/build.sh onnx ssd_mobilenet_v1_12.onnx --mean 127.5 127.5 127.5 --std 127.5 127.5 127.5 \
+    --size 300 300 --start Preprocessor/sub:0 --end concat:0 concat_1:0
+```
+
+With `--start` and `--end`, the part after `--end` stays unchanged in the ONNX file that the script writes, and runs on the CPU. The part before `--start` (the processing that normalizes the image) is removed from the ONNX file, and the compiled model does the same processing. The script verifies the following two points.
+
+- The part before `--start` matches what `--mean`, `--std` and `--format` specify
+- The output of the part kept for the CPU matches the output of the original model
+
+### Rewrites that the script applies
+
+Before compiling, [`convert_onnx.py`](https://github.com/owhinata/llm630/blob/d0e239b98ef85694fe27d9785a0677ac7fdaa0ea/models/convert_onnx.py) rewrites the following three parts of the model into forms that give the same result.
+
+| Target | Rewrite | Reason |
+|---|---|---|
+| `LRN` | Decomposes it into `Mul`, `Conv`, two `Sqrt`, `Mul` and `Div`, and quantizes this range to 16 bits. Supports only `beta` 0.75 | Pulsar2 does not support `LRN`. In our measurement, Inception v1 gave wrong results when this range was quantized to 8 bits |
+| `AveragePool` that excludes its padding from the average | Replaces it with an `AveragePool` that includes the padding and a `Mul` with a constant, or with `GlobalAveragePool` | Pulsar2 compiles the original form of `AveragePool` for the CPU |
+| The first `Conv` (with `--format BGR`) | Reverses the channel order of its weights, so that the model takes RGB | Pulsar2 does not change the colour order of the compiled model |
+
+### Convert the models of onnxruntime_benchmark
+
+`models/build.sh benchmark` converts the 6 models that [onnxruntime_benchmark](onnxruntime_benchmark.md#models) uses. It downloads 5 float ONNX models (259 MB in total) and Coral's face detection model (TensorFlow Lite), converts the face detection model to ONNX with `tflite`, and then converts the 6 models with `onnx`, each with its own options.
+
+```bash
+models/build.sh benchmark
+```
+
+### Convert TensorFlow Lite to ONNX
+
+`models/build.sh tflite` converts a TensorFlow Lite model to a float ONNX model with [tf2onnx](https://github.com/onnx/tensorflow-onnx). A model quantized to 8 bits also becomes a float ONNX model. The first run builds a container with TensorFlow (1.7 GB).
+
+```bash
+models/build.sh tflite [MODEL.tflite]    # models/out/MODEL.onnx
+```
+
+Without a model, it downloads and converts Coral's face detection model (`ssd_mobilenet_v2_face_quant_postprocess.tflite`). The post-processing of a detection model becomes ONNX's `NonMaxSuppression`. This is not exactly the same as the post-processing of TensorFlow Lite. Whether the converted model detects the same faces as the original model is unverified.
 
 ## Measurement results
 
@@ -123,6 +193,7 @@ The YOLO26 table shows the mAP50-95 on 500 images of COCO val2017, and this tabl
 
 - `NPU1` uses half of the NPU. For YOLO11n converted with `NPU1`, the NPU inference time was 2.48 ms (320 × 320) and 11.7 ms (640 × 640).
 - YOLO26 has two detection heads. The conversion uses the head that outputs one bounding box per object (the one-to-one head). However, this head also sometimes outputs two boxes for the same object. `camera_detect` and `webrtc_detect` remove the box with the lower confidence score when two boxes of the same class overlap (IoU) by more than 0.6. Do the same when you decode the output of a converted model in your own program.
-- Models other than YOLO26 and YOLO11 object detection models need their own export code and Pulsar2 configuration. Pulsar2 itself can convert any ONNX model that consists only of operators that the NPU supports. For the AX630C, specify `--target_hardware AX620E`.
+- `models/build.sh onnx` converts an ONNX model that takes one image as its input ([Convert an ONNX model (for ONNX Runtime)](#convert-an-onnx-model-for-onnx-runtime)). The script generates the Pulsar2 configuration. Other kinds of models need their own export code and Pulsar2 configuration. Pulsar2 itself can convert any ONNX model that consists only of operators that the NPU supports. For the AX630C, specify `--target_hardware AX620E`.
+- In our measurement on 2026-12-23, Pulsar2 loaded the calibration images only for a model with an input of 1 × 3 × height × width (NCHW). For a model with an input of 1 × height × width × 3 (NHWC), it could not load them.
 - Pulsar2 must run as root in its container. As any other user, Pulsar2 cannot find its licence (`H0007`).
 - YOLO26, YOLO11 and their weights are licensed under AGPL-3.0.

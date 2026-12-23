@@ -129,7 +129,7 @@ flowchart LR
     - クエリを選択する部分の `torch.gather` は、ONNX の GatherElements になります。GatherElements は、AX620E の[対応演算の一覧](https://pulsar2-docs.readthedocs.io/en/latest/appendix/op_support_list_ax620e.html)にありません。この部分をバッチサイズ 1（画像 1 枚）専用にして、`torch.gather` を `index_select` に置き換えました。
     - デコーダーに RMSNorm があると、コンパイルが `AxQuantizedRMSNorm` のエラーで失敗します。RMSNorm を「x と −x を連結して LayerNorm に通し、前半を取り出す」処理に置き換えると、コンパイルが成功します。計算結果は、元の RMSNorm と同じです。
 - この 2 か所を書き換えると、GridSample、TopK、MatMul、Softmax を含めて、モデル全体を NPU で実行できました。コンパイルには 8〜16 分かかりました（YOLO は数分）。
-- 16 ビットの量子化は、Pulsar2 の設定の `quant.layer_configs` に、対象範囲の始点と終点のテンソル名と `"data_type": "U16"` を書いて指定します。モデル全体を 16 ビットにするときは、始点と終点の両方を `["DEFAULT"]` にします。AX630C で 16 ビットのモデルが動作することを確認しました。
+- 16 ビットの量子化は、Pulsar2 の設定の `quant.layer_configs` に、対象範囲の始点と終点のテンソル名と `"data_type": "U16"` を書いて指定します。モデル全体を 16 ビットにするときは、始点と終点の両方を `["DEFAULT"]` にします。AX630C で 16 ビットのモデルが動作することを確認しました。ただし、16 ビットに量子化した Pow は、別のモデルで正しい出力になりませんでした（[ほかのモデルを変換するときの注意事項](#ほかのモデルを変換するときの注意事項)）。
 - `transformer_opt_level: 1` を指定すると、このモデルでは正しい出力が得られませんでした。
 
 ```python
@@ -155,6 +155,13 @@ DEIMv2 のコードは、ネットワークを無効にしたコンテナの中�
 - `output_dtype: U8` を指定した出力は、量子化後の 8 ビットの整数そのものです。出力の数値範囲がちょうど 0〜1 のときだけ、そのまま画素値として使えます（[超解像の検討](super_resolution.md)）。
 - DepthToSpace を含むモデルは、入力サイズによっては、ボードの NPU での推論がタイムアウトします。再配置（DepthToSpace の処理）を CPU で実行すれば、動作します（[超解像の検討](super_resolution.md)）。
 - 変換のログに出る `max_cycle` は、ボードでの NPU の推論時間（ns）とほぼ同じ値です。変換するだけで、推論時間を見積もれます。
+- 次の 6 項目は、2026-12-23 に、Pulsar2 8.0 で ONNX のモデル（Inception v1、Inception v4、SSD MobileNet v1 など）を変換して測定した結果です。Pulsar2 の仕様として確認したものではありません。対処は [convert_onnx.py](https://github.com/owhinata/llm630/blob/d0e239b98ef85694fe27d9785a0677ac7fdaa0ea/models/convert_onnx.py) に実装しています。
+    - Pulsar2 の設定で `tensor_format` を `BGR`、`src_format` を `RGB` にしても、コンパイル後のモデルに、色の順序の入れ替えは入りませんでした。BGR を期待するモデルは、最初の Conv の重みの順序を入れ替えて、RGB を受け取るモデルにします（[red_first](https://github.com/owhinata/llm630/blob/d0e239b98ef85694fe27d9785a0677ac7fdaa0ea/models/convert_onnx.py#L179-L205)）。
+    - 16 ビットに量子化した Pow は、コンパイル後のモデルで、全要素が同じ値の出力になりました。シミュレーター（`pulsar2 run`）でも、ボードでも同じ結果でした。`precision_analysis`（コンパイル前の比較）では正常に見えたので、コンパイル後のモデルを、`pulsar2 run` かボードで検証します。0.75 乗は、Sqrt 2 個と Mul で書けます。
+    - LRN と Sum は変換できませんでした。LRN は、Mul、Conv、Sqrt 2 個、Mul、Div に分解できます（[split_lrn](https://github.com/owhinata/llm630/blob/d0e239b98ef85694fe27d9785a0677ac7fdaa0ea/models/convert_onnx.py#L71-L127)）。この範囲は、8 ビットでは精度が足りないので、`quant.layer_configs` で 16 ビットにします。Sum は、Add を重ねて書きます。
+    - パディングがあり、パディングを平均に含めない（`count_include_pad=0`）AveragePool は、NPU 用にコンパイルされず、`.axmodel` の中の CPU 用のサブグラフになりました（Inception v4 で 14 個）。パディングを平均に含める AveragePool と定数の Mul、または GlobalAveragePool に書き換えると、全体が NPU 用にコンパイルされます（[split_average](https://github.com/owhinata/llm630/blob/d0e239b98ef85694fe27d9785a0677ac7fdaa0ea/models/convert_onnx.py#L130-L176)）。
+    - 入力が NHWC（1 × 高さ × 幅 × 3）のモデルでは、Pulsar2 はキャリブレーション用画像を読み込めませんでした。先頭に Transpose を追加して、入力を NCHW にします（[convert_onnx.py](https://github.com/owhinata/llm630/blob/d0e239b98ef85694fe27d9785a0677ac7fdaa0ea/models/convert_onnx.py#L266-L272)）。
+    - `pulsar2 run` の出力は、ボードの NPU の出力とビット単位で一致しました（分類の 4 個のモデル）。ボードがなくても、前処理の設定と量子化後の出力を検証できます。
 
 ## 未確認事項
 

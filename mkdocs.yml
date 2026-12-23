@@ -61,6 +61,7 @@ nav:
       - development/camera_detect.md
       - development/webrtc_detect.md
       - development/npu_llm.md
+      - development/onnxruntime_benchmark.md
       - development/gstreamer.md
       - development/model_conversion.md
       - development/head_detector.md

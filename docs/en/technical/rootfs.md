@@ -60,14 +60,17 @@ flowchart LR
 
 ```bash
 kernel/6.18/build.sh   # run once first: the drivers and the SDK's libraries
-rootfs/build.sh        # about 5 minutes. The build output is build/rootfs/rootfs.tar
+rootfs/build.sh        # about 5 minutes from the second run. The build output is build/rootfs/rootfs.tar
 ```
+
+The first run of `rootfs/build.sh` also builds ONNX Runtime. In the measurement of 2026-12-23, on a computer with 16 cores (6 parallel jobs), this build took about 14 minutes (837 seconds, not including the download of the source). A later run on the same day took 270 seconds.
 
 ```mermaid
 flowchart LR
   K["Build output of kernel/6.18/build.sh<br>Modules, the SDK's libraries"] --> ADD["Collects the files that are not<br>from Debian packages"]
   F["rootfs/files/<br>Configuration files"] --> ADD
   G["rootfs/gst_axera/<br>GStreamer elements"] --> ADD
+  O["rootfs/onnxruntime/<br>ONNX Runtime, onnxruntime_perf_test"] --> ADD
   KEY["SSH public key"] --> ADD
   ADD --> MM["mmdebstrap<br>Builds Debian in a Docker container"]
   PK["rootfs/packages<br>List of packages"] --> MM
@@ -75,9 +78,9 @@ flowchart LR
   TAR --> INS["install.sh<br>Unpacks it to /debian13 on the board"]
 ```
 
-[rootfs/build.sh](https://github.com/owhinata/llm630/blob/753e18380d11a2eec60a149f196c7e7966b9b4a1/rootfs/build.sh) does the following in order.
+[rootfs/build.sh](https://github.com/owhinata/llm630/blob/e7b5bf4bd9951ac234f36db07919c06c3cdba448/rootfs/build.sh) does the following in order.
 
-1. It collects the files that are not part of Debian packages: the configuration files in `rootfs/files/`, the 6.18 modules, the SDK's libraries (placed in `/opt/axera/lib`), the built GStreamer elements ([GStreamer element internals](gstreamer_elements.md)) and the SSH public key.
+1. It collects the files that are not part of Debian packages: the configuration files in `rootfs/files/`, the 6.18 modules, the SDK's libraries (placed in `/opt/axera/lib`), the built GStreamer elements ([GStreamer element internals](gstreamer_elements.md)), the built [ONNX Runtime](#onnx-runtime) and the SSH public key.
 2. In a Docker container, `mmdebstrap` builds a Debian for arm64. It installs only the packages in [rootfs/packages](https://github.com/owhinata/llm630/blob/678bd66c8f6b4dd0ee16e3aba14bbb633bae9805/rootfs/packages) and their dependencies. It does not install recommended packages.
 3. It unpacks the collected files and regenerates the module dependencies (`depmod`) and the library cache (`ldconfig`). It locks root and creates the group `axera` and the user `debian`. It deletes the SSH host keys.
 4. It writes the build output to `rootfs.tar` and the list of installed packages to `packages.txt`.
@@ -96,6 +99,22 @@ flowchart LR
 | Drawing | Only `core` and `imgproc` of OpenCV |
 
 In the build of 2026-12-20, there were 457 packages, and `rootfs.tar` was about 1.0 GB. This size includes Axera's modules and libraries. `gstreamer1.0-nice` was added later.
+
+### ONNX Runtime
+
+In addition to the Debian packages, ONNX Runtime 1.32.0 and its benchmark tool `onnxruntime_perf_test` are installed. [rootfs/onnxruntime/CMakeLists.txt](https://github.com/owhinata/llm630/blob/a9c772659e4c113df61bfbc39e25de62a28db2bf/rootfs/onnxruntime/CMakeLists.txt) downloads the source of ONNX Runtime (with a fixed SHA-256) and cross-builds only the library and `onnxruntime_perf_test`.
+
+| Item | Description |
+|---|---|
+| Library | `/usr/local/lib/libonnxruntime.so.1.32.0`, with the symbolic link `libonnxruntime.so.1` |
+| Benchmark tool | `/usr/local/bin/onnxruntime_perf_test` |
+| Public headers | `build/onnxruntime/include` (on the computer). Not installed in the root file system |
+
+- ONNX Runtime is built from the source because no distribution contains `onnxruntime_perf_test`. Neither the Debian 13 packages (1.21) nor the official archive for aarch64 (1.32.0) contains it (verified on 2026-12-23).
+- `rootfs/build.sh` builds ONNX Runtime after the GStreamer elements. It is built only in the first run.
+- The public headers are used to build the execution provider of [onnxruntime_benchmark](../development/onnxruntime_benchmark.md).
+- `patch` and `python3` were added to the build container ([rootfs/Dockerfile](https://github.com/owhinata/llm630/blob/e7b5bf4bd9951ac234f36db07919c06c3cdba448/rootfs/Dockerfile)) for this build.
+- In the build of 2026-12-23, `rootfs.tar` with ONNX Runtime was 995 MB (970 MB on 2026-12-20).
 
 ## Users and permissions
 
