@@ -9,6 +9,7 @@
 #include <linux/irq.h>
 #include <linux/irqdesc.h>
 #include <linux/jiffies.h>
+#include <linux/ktime.h>
 #include <linux/list.h>
 #include <linux/module.h>
 #include <linux/platform_device.h>
@@ -76,11 +77,12 @@ static struct ax_clk_owner *ax_clk_owner_of(struct clk *clk)
 /*
  * True when no interrupt of the device waits for its handler and no handler runs. With "wait"
  * the pending ones get up to AX_CLK_IRQ_WAIT_MS to be taken. A handler that runs is always
- * waited for: it reads the block's registers.
+ * waited for: it reads the block's registers. The time is not taken from jiffies: the processor
+ * that counts them may be the one that has interrupts off, and they jump when it goes on.
  */
 static bool ax_clk_irqs_at_rest(struct platform_device *pdev, bool wait)
 {
-	unsigned long end = jiffies + msecs_to_jiffies(AX_CLK_IRQ_WAIT_MS);
+	ktime_t end = ktime_add_ms(ktime_get(), AX_CLK_IRQ_WAIT_MS);
 	int i, count = platform_irq_count(pdev);
 	bool pending, waited = false;
 
@@ -91,7 +93,7 @@ static bool ax_clk_irqs_at_rest(struct platform_device *pdev, bool wait)
 		if (irq <= 0 || !irq_has_action(irq))
 			continue;
 		while (!irq_get_irqchip_state(irq, IRQCHIP_STATE_PENDING, &pending) && pending) {
-			if (!wait || time_after(jiffies, end))
+			if (!wait || ktime_after(ktime_get(), end))
 				return false;
 			if (!waited) {
 				waited = true;

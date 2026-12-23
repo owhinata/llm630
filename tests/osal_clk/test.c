@@ -25,7 +25,6 @@ struct clk {
 	int fail;	/* what the next clk_prepare_enable() returns */
 };
 
-unsigned long jiffies;
 static unsigned long now;	/* microseconds */
 static struct {
 	bool action, pending;
@@ -78,12 +77,13 @@ static void pass(unsigned long us)
 	int irq;
 
 	now += us;
-	jiffies = now / US_PER_JIFFY;
 	for (irq = 1; irq <= IRQS; irq++) {
 		if (irqs[irq].answer_at != NEVER && now >= irqs[irq].answer_at)
 			answer(irq);
 	}
 }
+
+ktime_t ktime_get(void) { return (ktime_t)now * 1000; }
 
 static void may_sleep(const char *what)
 {

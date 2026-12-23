@@ -12,9 +12,11 @@
 #include <stddef.h>
 
 #define HZ 250
-extern unsigned long jiffies;
 #define msecs_to_jiffies(ms) ((unsigned long)(ms) * HZ / 1000)
-#define time_after(a, b) ((long)((b) - (a)) < 0)
+typedef long long ktime_t;	/* nanoseconds */
+ktime_t ktime_get(void);
+#define ktime_add_ms(kt, ms) ((kt) + (ktime_t)(ms) * 1000000)
+#define ktime_after(a, b) ((a) > (b))
 void usleep_range(unsigned long min, unsigned long max);
 
 #define container_of(ptr, type, member) ((type *)((char *)(ptr) - offsetof(type, member)))
