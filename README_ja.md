@@ -36,7 +36,7 @@ Linux 6.18 と Debian 13 を動かすための開発環境です。カメラ、N
 | [`apps/onnxruntime_benchmark/`](apps/onnxruntime_benchmark/README.md) | ONNX Runtime のベンチマークツールで、NPU でのモデルの推論時間を測定する。NPU 用の execution provider を含む |
 | [`models/`](models/README.md) | PyTorch と ONNX のモデルを NPU 用に変換する |
 | [`kernel/4.19/`](kernel/4.19/README.md) | 純正カーネルの再現ビルド。ほかの作業には不要 |
-| `tests/` | `install.sh` と、`kernel/7.3` のクロックの処理のテスト。ボードを使わずに PC で実行する |
+| `tests/` | `install.sh` と、OSAL (`kernel/6.18`、`kernel/7.3`) のクロックの処理のテスト。ボードを使わずに PC で実行する |
 
 各ディレクトリの README は英語です。
 

@@ -18,6 +18,7 @@ of camera_detect, webrtc_detect, npu_llm and onnxruntime_benchmark, 4K H.264 wit
 `ax_vdec`, `ax_ive`, `ax_avs` and `ax_audio` load and make their devices. Ethernet was not tested with a
 cable, and no test ran longer than some minutes. `install.sh kernel 7.3`, `restore` of its backup and
 `kernel 7.3` again brought the board to the build before and back, with the modules of each.
+`install.sh kernel 6.18` and `kernel 7.3` brought it to 6.18.70 and back.
 
 `install.sh kernel` keeps the modules of both kernels in `/lib/modules`, saves the kernel and the device tree
 of slot A and the modules of that kernel in `backups/`, and asks before it writes.
@@ -50,15 +51,31 @@ handler called without end. Loading `ax_venc` while the processor that takes the
 serial console reproduces it (measured); that console output delayed the interrupt in that first start is an
 inference.
 
-The OSAL here (`axera_osal/osal_clk.c`) waits for the interrupts of a device before it stops the device's
-clock, up to 100 ms. When an interrupt is still pending then, the clock stays on and stops after the interrupt
-has been answered. `/sys/module/ax_osal/parameters/clk_irq_waits` counts the waits and `clk_late_stops` the
-clocks that stayed on. With the interrupt of `ax_venc` held back for 0.3 s, the clock stayed on until 25 ms
-after the handler had run, and the interrupt came once (measured 2026-12-23).
+The OSAL (`axera_osal/osal_clk.c`, the same file as in `kernel/6.18`) waits for the interrupts of a device
+before it stops the device's clock, up to 100 ms. When an interrupt is still pending then, the clock stays on
+and stops after the interrupt has been answered. `/sys/module/ax_osal/parameters/clk_irq_waits` counts the
+waits and `clk_late_stops` the clocks that stayed on. With the interrupt of `ax_venc` held back for 0.3 s, the
+clock stayed on until 25 ms after the handler had run, and the interrupt came once (measured 2026-12-23).
 
-Two cases were added after that measurement. The build with them has not been written to the board:
+Two cases were added after that measurement. The build with them runs on the board (2026-12-23) and showed
+the late stop again. With 7.3.10 the board has not gone through either case. The first one runs with 6.18.70,
+for every stop (2026-12-24, below); the second has only run in the test on the computer:
 
-- A caller that cannot sleep leaves both the check and the stop to a work (`clk_atomic_stops` counts these).
+- A caller that cannot sleep leaves both the check and the stop to a work (`clk_atomic_stops` counts these;
+  with 7.3.10 it stayed 0 through the start, the tests of the apps, H.264 and the loading of `ax_venc`).
 - A driver gets a clock only when the OSAL could record whose it is. Otherwise it gets an error.
 
-`tests/osal_clk.sh` runs this code on the computer, without a board. The OSAL of `kernel/6.18` does not wait.
+Two more were added after a review (2026-12-24). The build with them runs on the board with 6.18.70 and
+with 7.3.10 (2026-12-24): on 6.18.70 the work did every stop and found the interrupt pending in 2 of 5 runs
+of the reproduction; on 7.3.10 the late stop showed again and `clk_atomic_stops` stayed 0. The board has not
+gone through the second case; only the test on the computer has:
+
+- A kernel that does not count preemption (`kernel/6.18`) cannot tell a caller that holds a spinlock from one
+  that may sleep. There every caller leaves the check and the stop to the work. The kernel of 7.3 counts
+  preemption, so a caller that may sleep still waits itself.
+- When a device goes away while a stop is put off, its interrupts get up to 100 ms once more. If one is still
+  pending and still has its handler, the clock is left on.
+
+`tests/osal_clk.sh` runs this code on the computer, without a board, once as a kernel that counts preemption
+and once as one that does not. It also runs 4 devices on 4 threads under the thread sanitizer: the three
+counters are atomic, for the clocks of all devices.

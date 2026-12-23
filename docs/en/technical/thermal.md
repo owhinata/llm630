@@ -48,7 +48,7 @@ The cpufreq governor is `performance`. Without throttling, the CPU always runs a
 
 ### NPU
 
-Axera's NPU driver registers a mechanism that changes the frequency (devfreq) by calling an OSAL function. On 6.18, [the OSAL handles this call](https://github.com/owhinata/llm630/blob/534cf3cd0c81fe465777978fa29e0dca8d784eb3/kernel/6.18/axera_osal/osal_dev.c#L661-L798) and creates a kernel devfreq device.
+Axera's NPU driver registers a mechanism that changes the frequency (devfreq) by calling an OSAL function. On 6.18, [the OSAL handles this call](https://github.com/owhinata/llm630/blob/2764fd0edf1d8f54da2e61fc700caf4f9907b6d9/kernel/6.18/axera_osal/osal_dev.c#L617-L754) and creates a kernel devfreq device.
 
 - This applies only to blocks whose device tree node has `#cooling-cells`. Currently, that is only the NPU.
 - The governor is set to `performance`. The driver requests `userspace`. However, `userspace` keeps the last frequency that was set, so the frequency did not return when the temperature fell (verified on 2026-12-21).
