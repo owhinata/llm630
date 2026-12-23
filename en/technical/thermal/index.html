@@ -1544,7 +1544,7 @@
 <h3 id="cpu">CPU<a class="headerlink" href="#cpu" title="Permanent link">&para;</a></h3>
 <p>The cpufreq governor is <code>performance</code>. Without throttling, the CPU always runs at the highest frequency. No voltages are specified.</p>
 <h3 id="npu">NPU<a class="headerlink" href="#npu" title="Permanent link">&para;</a></h3>
-<p>Axera's NPU driver registers a mechanism that changes the frequency (devfreq) by calling an OSAL function. On 6.18, <a href="https://github.com/owhinata/llm630/blob/534cf3cd0c81fe465777978fa29e0dca8d784eb3/kernel/6.18/axera_osal/osal_dev.c#L661-L798">the OSAL handles this call</a> and creates a kernel devfreq device.</p>
+<p>Axera's NPU driver registers a mechanism that changes the frequency (devfreq) by calling an OSAL function. On 6.18, <a href="https://github.com/owhinata/llm630/blob/2764fd0edf1d8f54da2e61fc700caf4f9907b6d9/kernel/6.18/axera_osal/osal_dev.c#L617-L754">the OSAL handles this call</a> and creates a kernel devfreq device.</p>
 <ul>
 <li>This applies only to blocks whose device tree node has <code>#cooling-cells</code>. Currently, that is only the NPU.</li>
 <li>The governor is set to <code>performance</code>. The driver requests <code>userspace</code>. However, <code>userspace</code> keeps the last frequency that was set, so the frequency did not return when the temperature fell (verified on 2026-12-21).</li>

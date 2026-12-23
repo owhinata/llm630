@@ -1544,7 +1544,7 @@
 <h3 id="cpu">CPU<a class="headerlink" href="#cpu" title="Permanent link">&para;</a></h3>
 <p>cpufreq のガバナーは <code>performance</code> です。制限がなければ、常に最高の周波数で動作します。電圧の指定はありません。</p>
 <h3 id="npu">NPU<a class="headerlink" href="#npu" title="Permanent link">&para;</a></h3>
-<p>Axera の NPU のドライバーは、周波数を変更する仕組み（devfreq）を、OSAL の関数を呼び出して登録します。6.18 では、<a href="https://github.com/owhinata/llm630/blob/534cf3cd0c81fe465777978fa29e0dca8d784eb3/kernel/6.18/axera_osal/osal_dev.c#L661-L798">OSAL がこの呼び出しを受けて</a>、カーネルの devfreq デバイスを作成します。</p>
+<p>Axera の NPU のドライバーは、周波数を変更する仕組み（devfreq）を、OSAL の関数を呼び出して登録します。6.18 では、<a href="https://github.com/owhinata/llm630/blob/2764fd0edf1d8f54da2e61fc700caf4f9907b6d9/kernel/6.18/axera_osal/osal_dev.c#L617-L754">OSAL がこの呼び出しを受けて</a>、カーネルの devfreq デバイスを作成します。</p>
 <ul>
 <li>対象は、デバイスツリーのノードに <code>#cooling-cells</code> があるブロックだけです。現在は NPU だけです。</li>
 <li>ガバナーは <code>performance</code> にしています。ドライバーが要求するのは <code>userspace</code> です。しかし、<code>userspace</code> は最後に設定された周波数を保持するので、温度が下がっても周波数が戻りませんでした（2026-12-21 に確認）。</li>

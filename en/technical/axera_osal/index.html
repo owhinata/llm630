@@ -1139,6 +1139,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#waiting-for-interrupts-before-a-clock-stops" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Waiting for interrupts before a clock stops
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#converting-the-objects-for-618" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1498,9 +1509,9 @@
 <p>We wrote the following two components in <code>kernel/6.18/axera_osal/</code>. We did not use Axera's source.</p>
 <ul>
 <li><strong>OSAL</strong> (<code>osal_*.c</code>): implements the functions that the drivers call, using the functions of the 6.18 kernel. It is built as <code>ax_osal.ko</code>.</li>
-<li><strong>Conversion script</strong> (<a href="https://github.com/owhinata/llm630/blob/528092698774ce892c6c54ff96a8bbcb22518878/kernel/6.18/axera_osal/prepare.py">prepare.py</a>): converts the SDK's objects into objects that can be linked into 6.18 modules.</li>
+<li><strong>Conversion script</strong> (<a href="https://github.com/owhinata/llm630/blob/2764fd0edf1d8f54da2e61fc700caf4f9907b6d9/kernel/6.18/axera_osal/prepare.py">prepare.py</a>): converts the SDK's objects into objects that can be linked into 6.18 modules.</li>
 </ul>
-<p>The OSAL for Linux 7.3 is separate and is in <code>kernel/7.3/axera_osal/</code>. It adds compatibility functions for the semaphore structure and the platform driver registration, both of which changed in 7.3, and a wait for interrupts before a clock stops. The clock functions are in <code>osal_clk.c</code>, separate from <code>osal_dev.c</code> (<a href="../kernel_7.3/#axeras-drivers">The Linux 7.3 kernel</a>).</p>
+<p>The OSAL for Linux 7.3 is separate and is in <code>kernel/7.3/axera_osal/</code>. It adds compatibility functions for the semaphore structure and the platform driver registration, both of which changed in 7.3. The clock functions (<code>osal_clk.c</code>) are the same file as for 6.18 (<a href="../kernel_7.3/#axeras-drivers">The Linux 7.3 kernel</a>).</p>
 <h3 id="what-the-osal-provides">What the OSAL provides<a class="headerlink" href="#what-the-osal-provides" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -1516,7 +1527,11 @@
 </tr>
 <tr>
 <td><code>osal_dev.c</code></td>
-<td>Device files, platform devices, clocks and resets, interrupts, memory allocation and mapping, I2C, the entries of <code>/proc/ax_proc</code>, frequency scaling (devfreq)</td>
+<td>Device files, platform devices, resets, interrupts, memory allocation and mapping, I2C, the entries of <code>/proc/ax_proc</code>, frequency scaling (devfreq)</td>
+</tr>
+<tr>
+<td><code>osal_clk.c</code></td>
+<td>Clocks. Before a clock stops, it waits until the interrupts of the device have been handled</td>
 </tr>
 <tr>
 <td><code>osal_lib.c</code></td>
@@ -1539,6 +1554,69 @@
 <li><code>/dev/mem</code>: used by the libraries to map registers and buffers. The 6.18 kernel is built with <code>/dev/mem</code> disabled, so this device is created only when <code>ax_osal</code> is loaded.</li>
 </ul>
 <p>The data structures that the objects and the OSAL share are defined in <a href="https://github.com/owhinata/llm630/blob/528092698774ce892c6c54ff96a8bbcb22518878/kernel/6.18/axera_osal/ax_osal.h">ax_osal.h</a>. The objects were built against these definitions, so the definitions cannot be changed.</p>
+<h3 id="waiting-for-interrupts-before-a-clock-stops">Waiting for interrupts before a clock stops<a class="headerlink" href="#waiting-for-interrupts-before-a-clock-stops" title="Permanent link">&para;</a></h3>
+<p>At the end of its probe, <code>ax_venc</code> starts a command and stops the clock of the encoder about 0.3 ms later, without waiting for the interrupt. If the CPU that takes the interrupt cannot handle it in that time, the interrupt cannot be cleared through the registers whose clock has stopped, and the handler is called repeatedly without end. On 2026-12-23, the first boot of Linux 7.3.10 failed in this way.</p>
+<p>Before the clock functions of the OSAL (<code>osal_clk.c</code>) stop a clock, they wait until the interrupts of the device have been handled. They do not stop the clock while an interrupt is pending (<a href="https://github.com/owhinata/llm630/blob/376757c600bda3537b22f56c1c6d9f76a77506c6/kernel/6.18/axera_osal/osal_clk.c#L341-L386">AX_OSAL_DEV_clk_disable_unprepare()</a>). This file was written for 7.3, and the same file was added to the OSAL for 6.18. For the details of the behavior, the values measured with 7.3.10 and the test on the PC, see <a href="../kernel_7.3/#waiting-for-interrupts-before-a-clock-stops">The Linux 7.3 kernel</a>.</p>
+<p>With the configuration of the 6.18 kernel (<code>PREEMPT_NONE</code>), the kernel does not count preemption (<code>CONFIG_PREEMPT_COUNT</code> disabled). In this configuration, the OSAL cannot detect a caller that holds a spinlock with interrupts enabled. On 6.18, the caller therefore neither checks the interrupts nor stops the clock, and passes the stop to the work. The work stops the clock if no interrupt is pending, and checks every 20 ms if one is pending.</p>
+<p>The reproduction of the race and the test of the deferred stop were carried out with the following steps. In both tables below, the rows "Reproduction of the race" and "Deferred clock stop" are results of these steps. The row "Boot, app tests, H.264 encoding" is the result after a normal boot, which loads the 14 modules of the boot, and does not use these steps.</p>
+<ol>
+<li>Put a temporary configuration file with the 2 lines <code>blacklist ax_venc</code> and <code>blacklist ax_jenc</code> in <code>/etc/modprobe.d/</code> (the tests used <code>/etc/modprobe.d/llm630-test-venc.conf</code>). <code>modprobe</code> reads only files whose names end in <code>.conf</code>. <code>ax_jenc</code> depends on <code>ax_venc</code>, so both are specified.</li>
+<li>Reboot. The modules cannot be unloaded, so the board was rebooted before every load.</li>
+<li>Before the load, check that <code>/proc/interrupts</code> has no line for <code>ax_venc</code> and that the 3 counters are 0. This was the state in every run.</li>
+<li>Run <code>modprobe ax_venc</code> while kernel messages are written under the conditions of the table. The counter values in the rows "Reproduction of the race" and "Deferred clock stop" are changes relative to the 0 checked in step 3.</li>
+<li>After all tests, delete the configuration file and reboot.</li>
+</ol>
+<p>The results with this implementation are as follows (2026-12-24, 6.18.70).</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Boot, app tests, H.264 encoding</td>
+<td>Debian started and loaded the 14 modules of the boot. After the boot, <code>clk_atomic_stops</code> was 2, and <code>clk_irq_waits</code> and <code>clk_late_stops</code> were 0. All tests of camera_detect, webrtc_detect, npu_llm (3 each) and onnxruntime_benchmark (7) passed. While 120 frames were encoded as H.264, the interrupt count of <code>ax_venc</code> increased by 120, and <code>clk_atomic_stops</code> increased from 2 to 122. <code>clk_late_stops</code> stayed 0. After the encoding, the clock of the encoder was stopped (verified with the value of the clock control register)</td>
+</tr>
+<tr>
+<td>Reproduction of the race</td>
+<td><code>ax_venc</code> was loaded on CPU1 while CPU0 was writing 400-character lines to the serial console (115200 bps; 5 runs, with a reboot before each). In 2 of 5 runs, <code>clk_late_stops</code> increased from 0 to 1 (an interrupt was pending at the first check of the work, and the work stopped the clock after the interrupt had been handled. In the kernel log, the completion of the stop was written 65 ms after the warning about the deferred stop). In all 5 runs, <code>clk_atomic_stops</code> increased from 0 to 1 and <code>clk_irq_waits</code> stayed 0. The interrupt occurred only once in every run</td>
+</tr>
+<tr>
+<td>Deferred clock stop</td>
+<td>After a reboot with the same steps, <code>ax_venc</code> was loaded while 280-character lines were written at 9600 bps (the task that writes the lines ran with <code>SCHED_FIFO</code>, 1 run). <code>clk_late_stops</code> and <code>clk_atomic_stops</code> increased from 0 to 1, and the completion of the stop was written 639 ms after the warning about the deferred stop. The clock of the encoder kept running until the interrupt had been handled (verified with the value of the clock control register). The interrupt occurred only once</td>
+</tr>
+</tbody>
+</table>
+<p>The following table shows the results with the implementation before this change (<a href="https://github.com/owhinata/llm630/blob/2764fd0edf1d8f54da2e61fc700caf4f9907b6d9/kernel/6.18/axera_osal/osal_clk.c#L289-L331">2764fd0</a>), in which the caller waits for the interrupts in place (2026-12-23, 6.18.70). In that implementation, a caller judged as able to sleep waited for the interrupts in place.</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Boot, app tests, H.264 encoding</td>
+<td>Debian started and loaded the 14 modules of the boot. All tests of camera_detect, webrtc_detect, npu_llm (3 each) and onnxruntime_benchmark (7) passed. While 120 frames were encoded as H.264, the interrupt count of <code>ax_venc</code> increased by 120. <code>clk_irq_waits</code>, <code>clk_late_stops</code> and <code>clk_atomic_stops</code> stayed 0 throughout</td>
+</tr>
+<tr>
+<td>Reproduction of the race</td>
+<td><code>ax_venc</code> was loaded on CPU1 while CPU0 was writing 400-character lines to the serial console (115200 bps; with a reboot before each run). In 2 of 3 runs, <code>clk_irq_waits</code> increased from 0 to 1 (an interrupt was pending when the clock was to stop, and the OSAL waited until it was handled). In 2 runs with 80-character lines, no wait occurred (<code>clk_irq_waits</code> stayed 0). The interrupt occurred only once in every run</td>
+</tr>
+<tr>
+<td>Deferred clock stop</td>
+<td>After a reboot with the same steps, <code>ax_venc</code> was loaded while 280-character lines were written at 9600 bps. In 1 run with a higher priority (<code>SCHED_FIFO</code>) of the task that writes the lines, <code>clk_late_stops</code> increased from 0 to 1, and the clock stopped after the interrupt had been handled. In 1 run without the higher priority, <code>clk_irq_waits</code> stayed 0. The interrupt occurred only once in both runs</td>
+</tr>
+</tbody>
+</table>
+<p>6.18 and 7.3 differ in the following 2 points.</p>
+<ul>
+<li>On 6.18, the task that writes a kernel message also sends it to the serial console. On 7.3, a dedicated thread sends it. The procedure of the reproduction therefore differs.</li>
+<li>On 6.18, the work carries out every stop (see above). <code>clk_atomic_stops</code> increases on every stop. <code>clk_irq_waits</code> increases only for the wait when the device is released. On 7.3, a caller that can sleep waits for the interrupts in place. In the implementation before this change, a caller that did not have interrupts disabled waited for the interrupts in place on 6.18 as well (the second table above).</li>
+</ul>
 <h3 id="converting-the-objects-for-618">Converting the objects for 6.18<a class="headerlink" href="#converting-the-objects-for-618" title="Permanent link">&para;</a></h3>
 <p>The objects were built to be linked into a 4.19 kernel. For each driver, <code>prepare.py</code> does the following.</p>
 <ol>
@@ -1677,7 +1755,7 @@
 <ul>
 <li>A udev rule (<a href="https://github.com/owhinata/llm630/blob/528092698774ce892c6c54ff96a8bbcb22518878/rootfs/files/etc/udev/rules.d/60-axera.rules">60-axera.rules</a>) sets the group of the device files to <code>axera</code>.</li>
 <li>Some of Axera's drivers check for root privileges when a device is opened. In place of this check, the OSAL controls access through the permissions of the device files.</li>
-<li>At the same time, the OSAL restricts the physical memory that a non-root program can map through <code>/dev/mem</code> and the drivers to the ranges that the SDK uses (<a href="https://github.com/owhinata/llm630/blob/534cf3cd0c81fe465777978fa29e0dca8d784eb3/kernel/6.18/axera_osal/osal_dev.c#L224">ax_mem_allowed()</a>). The ranges are the 2.5 GiB for the drivers, 2 pages of registers, and the pages of <code>/dev/ax_os_mem</code> and <code>logctl</code>. Kernel memory cannot be mapped.</li>
+<li>At the same time, the OSAL restricts the physical memory that a non-root program can map through <code>/dev/mem</code> and the drivers to the ranges that the SDK uses (<a href="https://github.com/owhinata/llm630/blob/2764fd0edf1d8f54da2e61fc700caf4f9907b6d9/kernel/6.18/axera_osal/osal_dev.c#L222">ax_mem_allowed()</a>). The ranges are the 2.5 GiB for the drivers, 2 pages of registers, and the pages of <code>/dev/ax_os_mem</code> and <code>logctl</code>. Kernel memory cannot be mapped.</li>
 <li>The camera, the NPU and H.264 used only these ranges (verified on 2026-12-20).</li>
 </ul>
 <div class="admonition warning">
@@ -1739,7 +1817,7 @@
 <h2 id="unverified-items">Unverified items<a class="headerlink" href="#unverified-items" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>NPU processing times out for some models.</strong> With some of the models that run the DepthToSpace operation on the NPU (10 of the 28 tested), the NPU processing does not complete and times out after about 31 seconds (2026-12-22). A model that runs after the timeout works normally. Doing the rearrangement (depth-to-space) on the CPU avoids the problem. The cause is unknown. Whether it also occurs on the stock kernel is unverified (<a href="../super_resolution/">Super-resolution study</a>).</li>
-<li><strong>Whether the timing problem of <code>ax_venc</code> stopping its clock occurs on 6.18 is unverified.</strong> At the end of its probe, <code>ax_venc</code> starts a command and stops the clock of the encoder about 0.3 ms later, without waiting for the interrupt. If the CPU that takes the interrupt cannot handle it in that time, the interrupt cannot be cleared through the registers whose clock has stopped, and the handler is called repeatedly without end. On 2026-12-23, the first boot of Linux 7.3.10 failed in this way. The failure was reproduced by loading <code>ax_venc</code> while the CPU was writing to the serial console, and the interrupt kept occurring about 150,000 times per second. The OSAL of <code>kernel/7.3</code> waits for the interrupts of the device before it stops the clock and does not stop the clock while an interrupt is pending (<a href="https://github.com/owhinata/llm630/blob/3c85f261269e5e2b87243e64d9a4f5b4c307c01d/kernel/7.3/axera_osal/osal_clk.c#L286-L325">AX_OSAL_DEV_clk_disable_unprepare()</a>). The OSAL of <code>kernel/6.18</code> does not have this fix. With 6.18.70, the boot has not failed, but no test has been run under the same conditions. For the measured values and the fix, see <a href="../kernel_7.3/#waiting-for-interrupts-before-a-clock-stops">The Linux 7.3 kernel</a>.</li>
+<li><strong>Whether a boot of 6.18.70 fails with the OSAL from before the fix is unverified.</strong> No normal boot of 6.18.70 has failed. Under the conditions of the reproduction, an interrupt was pending when the clock was to stop with 6.18.70 as well (<a href="#waiting-for-interrupts-before-a-clock-stops">Waiting for interrupts before a clock stops</a>). No test was run under these conditions with the OSAL from before the fix. The handling of a clock that cannot be recorded and the wait for interrupts when the device is released have not been executed on the board (they were verified by the test on the PC). Whether Axera's drivers contain a call that requests a stop of a clock with a spinlock held is also unverified.</li>
 <li>The functions of the video decoder, image analysis (<code>ax_ive</code>), stitching of multiple cameras (<code>ax_avs</code>) and audio are untested.</li>
 <li>HDR and the AI-based ISP (AI-ISP) are untested.</li>
 <li>When a program exits, the drivers sometimes print warnings. They have not affected operation. Whether they also appear on the stock kernel is unverified.</li>

@@ -1465,7 +1465,7 @@
 <tr>
 <td>OSAL for Axera's drivers</td>
 <td><code>kernel/6.18/axera_osal/</code></td>
-<td><code>kernel/7.3/axera_osal/</code>, with the 3 additions in "<a href="#axeras-drivers">Axera's drivers</a>" below</td>
+<td><code>kernel/7.3/axera_osal/</code>, with additions for the 2 items in "<a href="#differences-that-the-build-does-not-detect">Differences that the build does not detect</a>" below and an implementation of the behavior of <code>strncpy()</code>. The clock functions (<code>osal_clk.c</code>) are the same file as for 6.18</td>
 </tr>
 </tbody>
 </table>
@@ -1513,7 +1513,7 @@
 </tbody>
 </table>
 <h2 id="axeras-drivers">Axera's drivers<a class="headerlink" href="#axeras-drivers" title="Permanent link">&para;</a></h2>
-<p>Axera's drivers are the object files for 4.19, <a href="../axera_osal/">relinked</a>. The OSAL for 7.3 is in <code>kernel/7.3/axera_osal/</code>. It is the OSAL for 6.18 with the following 3 additions. The clock functions are in <code>osal_clk.c</code>, separate from <code>osal_dev.c</code>. The conversion script (<code>prepare.py</code>) replaces 41 symbols with the <code>ax_compat_*</code> functions of the OSAL (36 for 6.18).</p>
+<p>Axera's drivers are the object files for 4.19, <a href="../axera_osal/">relinked</a>. The OSAL for 7.3 is in <code>kernel/7.3/axera_osal/</code>. It is the OSAL for 6.18 with additions for the differences described in "Differences that the build does not detect" below. The clock functions (<code>osal_clk.c</code>) were written for 7.3, and the same file was later added to the OSAL for 6.18. The conversion script (<code>prepare.py</code>) replaces 41 symbols with the <code>ax_compat_*</code> functions of the OSAL (36 for 6.18).</p>
 <h3 id="differences-that-the-build-does-not-detect">Differences that the build does not detect<a class="headerlink" href="#differences-that-the-build-does-not-detect" title="Permanent link">&para;</a></h3>
 <p>The types of the kernel functions (34) and data (5) that the object files call directly, and the layout of the structures (49 values), were compared between 6.18.70 and 7.3.10 (2026-12-23). The following 2 items differ. The link succeeds in both cases, so the build does not detect them.</p>
 <table>
@@ -1553,15 +1553,17 @@
 <li>If the CPU that receives the interrupt cannot handle it before the clock stops, the interrupt handler runs with the clock stopped. The handler cannot clear the interrupt source, so the interrupt occurs again and again, and the CPU hangs.</li>
 <li>While the kernel prints one line to the serial console (115200 bps), interrupts are disabled on that CPU. One line takes about 8 ms (calculated from the baud rate). That console output delayed the interrupt in the failed boot is an inference.</li>
 </ul>
-<p>The steps to reproduce it and the result are as follows (2026-12-23, 7.3.10). <code>ax_venc</code> was loaded on CPU1 while CPU0, which receives the interrupt, printed kernel messages continuously. The interrupt count of <code>ax_venc</code> was 109,976 about 1 second after the load and 264,433 one second later. When the clock of the encoder was enabled by a write to its register, the interrupts stopped.</p>
+<p>The steps to reproduce it and the result are as follows (2026-12-23, 7.3.10). The modules cannot be unloaded, so the board was rebooted with a configuration that does not load <code>ax_venc</code> and <code>ax_jenc</code> at boot. The configuration is the 2 lines <code>blacklist ax_venc</code> and <code>blacklist ax_jenc</code> in a temporary configuration file in <code>/etc/modprobe.d/</code> (for example, <code>/etc/modprobe.d/llm630-test-venc.conf</code>). <code>modprobe</code> reads only files whose names end in <code>.conf</code>. In this state, <code>ax_venc</code> was loaded on CPU1 (<code>modprobe ax_venc</code>) while CPU0, which receives the interrupt, printed kernel messages continuously. Every test on this page that loads <code>ax_venc</code> was carried out after a reboot with this configuration, one reboot per load. With the builds after the counters were added, the counters were checked to be 0 before the load. After the tests, the configuration file was deleted and the board was rebooted. The interrupt count of <code>ax_venc</code> was 109,976 about 1 second after the load and 264,433 one second later. When the clock of the encoder was enabled by a write to its register, the interrupts stopped.</p>
 <p>As a fix, a wait for interrupts was added to the function of the OSAL that stops a clock (<code>AX_OSAL_DEV_clk_disable_unprepare()</code>).</p>
 <ul>
 <li>It records the device that got the clock. When it cannot record it (a failed memory allocation), it releases the clock, and the function that gets the clock (<code>AX_OSAL_DEV_devm_clk_get()</code>) returns an error. Of the 8 drivers that get a clock, <code>ax_npu</code> and <code>ax_vo</code> compare the return value only with NULL and continue with the error value (verified by disassembling the object files). For this reason, the clock functions of the OSAL return without calling the clock functions of the kernel when they are given an error value.</li>
 <li>Before the clock stops, it waits until the interrupts of that device (those with a registered handler) are no longer pending in the interrupt controller. This wait is at most 100 ms for all interrupts of the device together. After that, it waits for a running handler to finish (this time is not part of the 100 ms).</li>
 <li>If an interrupt is still pending after 100 ms, it returns to the caller without stopping the clock. It then checks every 20 ms and stops the clock after the interrupt has been handled. This check carries out only the stops that were deferred before it. A stop that the driver requests after the check stays deferred until the next check.</li>
 <li>While the stop is deferred, the driver sees the clock as stopped (<code>AX_OSAL_DEV_clk_is_enabled()</code>). If the driver enables the clock again in that time, the deferred stop is cancelled and the clock keeps running.</li>
-<li>When it is called from a context that cannot sleep (with a spinlock held or with interrupts disabled), it neither checks the interrupts nor stops the clock there, because both acquire a mutex. It defers the stop and queues the work without specifying a delay. When the work runs, it checks the state of the interrupts and stops the clock if none is pending.</li>
-<li><code>/sys/module/ax_osal/parameters/clk_irq_waits</code> shows how many times it waited, <code>clk_late_stops</code> shows how many times it deferred the stop after the limit, and <code>clk_atomic_stops</code> shows how many times it deferred the stop because it was called from a context that cannot sleep.</li>
+<li>When it is called from a context that cannot sleep (with a spinlock held or with interrupts disabled), it neither checks the interrupts nor stops the clock there, because both acquire a mutex. It defers the stop and queues the work without specifying a delay. When the work runs, it checks the state of the interrupts and stops the clock if none is pending. If one is pending, it then checks every 20 ms.</li>
+<li>In a configuration in which the kernel does not count preemption (<code>CONFIG_PREEMPT_COUNT</code> disabled), <code>in_atomic()</code> cannot detect a caller that holds a spinlock with interrupts enabled. In this configuration, every call is handled like a call from a context that cannot sleep. The caller does not check the interrupts, and the work checks the interrupts and stops the clock. The configuration of <code>kernel/6.18</code> (<code>PREEMPT_NONE</code>) is such a configuration. With the configuration of 7.3 (<code>PREEMPT_LAZY</code>), <code>CONFIG_PREEMPT_COUNT</code> is enabled.</li>
+<li>If a stop is deferred when the device is released, it waits for the interrupts once more, for at most 100 ms. If an interrupt with a registered handler is still pending after that, it releases the clock without stopping it and writes a warning to the kernel log.</li>
+<li><code>/sys/module/ax_osal/parameters/clk_irq_waits</code> shows how many times it waited, <code>clk_late_stops</code> shows how many times it deferred the stop because an interrupt was pending, and <code>clk_atomic_stops</code> shows how many times it passed the stop to the work without checking the interrupts. <code>clk_late_stops</code> increases after a caller has waited for 100 ms. In the work, it increases when the first check of a stop that the caller passed without checking the interrupts finds a pending interrupt. The work does not count a deferred stop again while it has already counted one for the same clock handle (the one that <code>AX_OSAL_DEV_devm_clk_get()</code> returned). A deferred stop of another clock of the same device is counted separately, even when the same interrupt causes it. A caller that has waited for 100 ms counts every stop that it defers. A stop that follows after the driver has enabled the clock again and so cancelled the deferred stop is counted as a new stop. <code>clk_atomic_stops</code> increases on a call from a context that cannot sleep and, on a kernel with <code>CONFIG_PREEMPT_COUNT</code> disabled, on every stop. The 3 counters are shared by all devices. They are atomic variables (<code>atomic_t</code>), so that no increment is lost when several CPUs update them at the same time.</li>
 </ul>
 <p>The following tests were run with the first implementation, which stopped the clock after 100 ms (2026-12-23). The module was loaded 7 times under the conditions above, and the interrupt occurred only once each time. In the 2 runs after the counter was added, <code>clk_irq_waits</code> went from 0 to 1 both times. A normal boot succeeded 3 times in a row.</p>
 <p>The deferred stop (the third and fourth items above) was added after the review of the PR and was verified on the board (2026-12-23, 7.3.10). To delay the handling of the interrupt by more than 100 ms, the thread that prints kernel messages to the serial console was pinned to CPU0 and given a higher priority (<code>SCHED_FIFO</code>), and the baud rate was lowered to 9600 bps. <code>ax_venc</code> was loaded on CPU1 while 20 messages were printed, each of which takes about 0.3 seconds to print. The result is as follows (one measurement; the times are from the kernel log, and the clock state is the register value read every 2 ms).</p>
@@ -1592,9 +1594,19 @@
 </tbody>
 </table>
 <p>The interrupt of <code>ax_venc</code> occurred only once. In one run without the higher priority of the printing thread (one line took about 1 second), the interrupt was not delayed (it was handled 34 µs after the start of the command). In one run with the implementation that measured the limit with <code>jiffies</code>, the limit was 97 ms under the same conditions as the table (with the higher priority of the printing thread). The cause of the limit being shorter than 100 ms is presumed to be that <code>jiffies</code> falls behind while the CPU that updates it has interrupts disabled (not confirmed). The 102 ms in the table was measured after the limit was changed to be measured with <code>ktime</code>.</p>
-<p>Sequences that are hard to produce on the board, such as the driver enabling and stopping the clock right after a check, are verified by a test on the PC (<a href="https://github.com/owhinata/llm630/blob/3c85f261269e5e2b87243e64d9a4f5b4c307c01d/tests/osal_clk.sh"><code>tests/osal_clk.sh</code></a>). This test builds <code>osal_clk.c</code> for the PC and verifies in 14 cases that the clock does not stop while an interrupt is pending, that no function that acquires a mutex is called in a context that cannot sleep, and that a clock that could not be recorded is not given to the driver. The handling of a clock that cannot be recorded (the first item above) and of calls from a context that cannot sleep (the fifth item above) was added after the measurement on the board. It was verified only by the test on the PC, and this build was not written to the board.</p>
-<p>This race comes from the initialization sequence of the driver. No boot of 6.18.70 has failed this way, but it was not tested under the same conditions. The OSAL of <code>kernel/6.18</code> does not have this fix.</p>
-<p>Source: <a href="https://github.com/owhinata/llm630/blob/3c85f261269e5e2b87243e64d9a4f5b4c307c01d/kernel/7.3/axera_osal/osal_clk.c#L22-L325"><code>osal_clk.c</code></a></p>
+<p>Sequences that are hard to produce on the board, such as the driver enabling and stopping the clock right after a check, are verified by a test on the PC (<a href="https://github.com/owhinata/llm630/blob/a5a14c68751fd85aee0288f301c4c890799eecc0/tests/osal_clk.sh"><code>tests/osal_clk.sh</code></a>). This test builds the <code>osal_clk.c</code> of <code>kernel/6.18</code> and of <code>kernel/7.3</code> (the same content) for the PC and runs it on a mock that takes the place of the kernel's functions. It runs each file in a configuration with <code>CONFIG_PREEMPT_COUNT</code> enabled (21 cases) and in one with it disabled (20 cases). The mock keeps apart whether the caller can actually sleep and whether the kernel can detect that. There are 3 kinds of callers: one that can sleep, one that holds a spinlock and one that has interrupts disabled. In the configuration with <code>CONFIG_PREEMPT_COUNT</code> disabled, the <code>in_atomic()</code> of the mock does not report a held spinlock.</p>
+<p>The test verifies the following 3 points.</p>
+<ul>
+<li>The clock does not stop while an interrupt with a registered handler is pending.</li>
+<li>No function that acquires a mutex or sleeps is called when the caller cannot sleep or while the OSAL holds a spinlock.</li>
+<li>A clock that could not be recorded is not given to the driver.</li>
+</ul>
+<p>What this test verified is that the check of the interrupts and the stop move to the work for the calls that the OSAL judges as unable to sleep and for all calls in the configuration with <code>CONFIG_PREEMPT_COUNT</code> disabled. Whether Axera's drivers contain a call that requests a stop of a clock with a spinlock held is unverified.</p>
+<p>The cases above run 1 device on 1 thread. Several devices that request a stop at the same time are verified by a separate program (<a href="https://github.com/owhinata/llm630/blob/a5a14c68751fd85aee0288f301c4c890799eecc0/tests/osal_clk/count.c"><code>count.c</code></a>). It runs 4 devices on 4 threads with the thread sanitizer (<code>-fsanitize=thread</code>) enabled. Each thread runs 2000 times a sequence in which a caller that holds a spinlock requests a stop while the interrupt is pending, and at the end it releases the device with the interrupt still pending. At the end, the program verifies that the values of the 3 counters match the counts derived from this sequence (<code>clk_atomic_stops</code>: the 8004 requested stops; <code>clk_late_stops</code>: the 8000 times the work found a pending interrupt; <code>clk_irq_waits</code>: the 4 waits when the devices were released). This is a verification with threads on the PC. Races between the CPUs of the board were not verified.</p>
+<p>The handling of a clock that cannot be recorded (the first item above) and of calls from a context that cannot sleep (the fifth item above) was added after the measurement on the board described above. The build with these two was written to the board and verified on 2026-12-23 (<a href="#test-results">Test results</a>). However, the handling of a clock that cannot be recorded has never been executed on the board. It was verified only by the test on the PC. With 7.3.10, <code>clk_atomic_stops</code> stayed 0 after the boot, the app tests, H.264 encoding (120 frames) and loading <code>ax_venc</code> (2026-12-23 and 2026-12-24), so within this range no stop was requested from a context that cannot sleep. The handling that passes the stop to the work was itself executed with 6.18.70, for every stop (2026-12-24). However, 6.18 cannot tell whether a call holds a spinlock.</p>
+<p>The handling of the configuration with <code>CONFIG_PREEMPT_COUNT</code> disabled (the sixth item above), the wait for interrupts when the device is released (the seventh item above), the increase of <code>clk_late_stops</code> by the work, the counting of a stop after a cancelled deferred stop as a new stop and the atomic update of the counters were added after later reviews of the PR (2026-12-24). The build with this change was written to the board and verified with 6.18.70 and with 7.3.10 on the same day (for 7.3.10, see <a href="#test-results">Test results</a>; for 6.18.70, see <a href="../axera_osal/#waiting-for-interrupts-before-a-clock-stops">Using Axera's drivers on Linux 6.18 (OSAL)</a>). With 6.18.70, the work carried out every stop, and in the reproduction of the race the work found a pending interrupt. The wait for interrupts when the device is released, the counting of a stop after a cancelled deferred stop and simultaneous updates of the counters from several CPUs were not produced on the board. These 3 were verified only by the test on the PC.</p>
+<p>This race comes from the initialization sequence of the driver. With 6.18.70, which uses the same object files, an interrupt was also pending when the clock was to stop under the conditions of the reproduction (in 2 of 3 runs on 2026-12-23, and in 2 of 5 runs on 2026-12-24). The same <code>osal_clk.c</code> is therefore also in the OSAL of <code>kernel/6.18</code>. For the results with 6.18.70, see <a href="../axera_osal/#waiting-for-interrupts-before-a-clock-stops">Using Axera's drivers on Linux 6.18 (OSAL)</a>.</p>
+<p>Source: <a href="https://github.com/owhinata/llm630/blob/376757c600bda3537b22f56c1c6d9f76a77506c6/kernel/7.3/axera_osal/osal_clk.c#L27-L386"><code>osal_clk.c</code></a></p>
 <h2 id="test-results">Test results<a class="headerlink" href="#test-results" title="Permanent link">&para;</a></h2>
 <p>On 2026-12-23, 7.3.10 with the wait for interrupts was written to slot A and verified. The kernel was written twice. The second build fixes the warning of <code>alloc_workqueue()</code> that the first build printed at boot. The row "Kernel log" is the result of the second build, and the other rows and figures are results of the first build. The boot, the modules loaded at boot, Wi-Fi, the app tests (4 apps) and H.264 encoding (120 frames) were also verified with the second build. Both builds predate the changes made after the review of the PR (the deferred clock stop, the check of the I2C reset, and the order of the steps of <code>install.sh kernel</code>). The results of the build with these changes follow the table.</p>
 <table>
@@ -1651,7 +1663,7 @@
 </tr>
 </tbody>
 </table>
-<p>The build with the changes made after the review of the PR was verified on the same day by running <code>./install.sh kernel 7.3</code>, <code>./install.sh restore</code> and <code>./install.sh kernel 7.3</code> in this order. The handling of a clock that cannot be recorded and of calls from a context that cannot sleep was added after this verification, so it is not part of this build.</p>
+<p>The build with the changes made after the review of the PR was verified on the same day by running <code>./install.sh kernel 7.3</code>, <code>./install.sh restore</code> and <code>./install.sh kernel 7.3</code> in this order. The handling of a clock that cannot be recorded and of calls from a context that cannot sleep was added after this verification, so it is not part of this build. The results of the build with these two follow the next table.</p>
 <table>
 <thead>
 <tr>
@@ -1682,16 +1694,78 @@
 </tr>
 </tbody>
 </table>
+<p>The build with the handling of a clock that cannot be recorded and of calls from a context that cannot sleep was written with <code>./install.sh kernel 7.3</code> on the same day and verified. Before this write, slot A held 6.18.70, which had been written with <code>./install.sh kernel 6.18</code> to verify the wait for interrupts on 6.18.</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>install.sh kernel</code></td>
+<td>Replacing 7.3.10 with 6.18.70 (43 seconds) and replacing 6.18.70 with 7.3.10 (45 seconds) succeeded</td>
+</tr>
+<tr>
+<td>Boot, modules, I2C</td>
+<td>Debian started and loaded the 14 modules of the boot. Both I2C adapters were created. The lines of the kernel log with <code>fail</code>, <code>error</code> or <code>Cannot</code> are the same 5 lines</td>
+</tr>
+<tr>
+<td>App tests</td>
+<td>All tests passed: 3 each for camera_detect, webrtc_detect and npu_llm, and 7 for onnxruntime_benchmark</td>
+</tr>
+<tr>
+<td>H.264 encoding</td>
+<td>120 frames were encoded with <code>axcamerasrc ! axh264enc</code>. The interrupt count of <code>ax_venc</code> increased by 120, and <code>clk_irq_waits</code>, <code>clk_late_stops</code> and <code>clk_atomic_stops</code> stayed 0</td>
+</tr>
+<tr>
+<td>Deferred clock stop</td>
+<td><code>ax_venc</code> was loaded under the same conditions as in the measurement above (1 run). The limit of the wait for the interrupt passed 101 ms after the start of the command, the interrupt handler ran 317 ms after it, and the OSAL logged the completion of the stop 341 ms after it (times of the kernel log). The interrupt occurred only once, <code>clk_late_stops</code> was 1 and <code>clk_atomic_stops</code> was 0</td>
+</tr>
+</tbody>
+</table>
+<p>The handling of the configuration with <code>CONFIG_PREEMPT_COUNT</code> disabled, the wait for interrupts when the device is released, the change in how <code>clk_late_stops</code> is counted (the increase by the work, and the counting of a stop after a cancelled deferred stop as a new stop) and the atomic update of the counters were added after this verification. The build with this change was written with <code>./install.sh kernel 6.18</code> and then <code>./install.sh kernel 7.3</code> on 2026-12-24 and verified. The results with 7.3.10 are as follows. For the results with 6.18.70, see <a href="../axera_osal/#waiting-for-interrupts-before-a-clock-stops">Using Axera's drivers on Linux 6.18 (OSAL)</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>install.sh kernel</code></td>
+<td>Replacing 7.3.10 with 6.18.70 (43 seconds) and replacing 6.18.70 with 7.3.10 (45 seconds) succeeded</td>
+</tr>
+<tr>
+<td>Boot, modules, I2C</td>
+<td>Debian started and loaded the 14 modules of the boot. Both I2C adapters were created. The lines of the kernel log with <code>fail</code>, <code>error</code> or <code>Cannot</code> are the same 5 lines</td>
+</tr>
+<tr>
+<td>App tests</td>
+<td>All tests passed: 3 each for camera_detect, webrtc_detect and npu_llm, and 7 for onnxruntime_benchmark</td>
+</tr>
+<tr>
+<td>H.264 encoding</td>
+<td>120 frames were encoded with <code>axcamerasrc ! axh264enc</code>. The interrupt count of <code>ax_venc</code> increased by 120, and <code>clk_irq_waits</code>, <code>clk_late_stops</code> and <code>clk_atomic_stops</code> stayed 0</td>
+</tr>
+<tr>
+<td>Deferred clock stop</td>
+<td><code>ax_venc</code> was loaded under the same conditions as in the measurement above (1 run; after a reboot, and with all 3 counters at 0 before the load). The limit of the wait for the interrupt passed 101 ms after the start of the command, the interrupt handler ran 317 ms after it, and the OSAL logged the completion of the stop 341 ms after it (times of the kernel log; in milliseconds, the 3 times are the same as in the measurement of 2026-12-23). The interrupt occurred only once, <code>clk_irq_waits</code> and <code>clk_late_stops</code> increased from 0 to 1, and <code>clk_atomic_stops</code> stayed 0</td>
+</tr>
+</tbody>
+</table>
 <h2 id="unverified-items">Unverified items<a class="headerlink" href="#unverified-items" title="Permanent link">&para;</a></h2>
 <ul>
 <li>The behavior on errors of the changes made after the review of the PR. A failure to deassert the extra I2C reset and a failure while the modules in <code>/lib/modules</code> are replaced were not produced on the board. The failure while the modules are replaced was verified on the PC with a test that simulates the failures (<a href="https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/tests/install_modules.sh"><code>tests/install_modules.sh</code></a>) and on the board with a run on a directory under <code>/tmp</code>.</li>
-<li>The behavior when a stop of a clock is requested from a context that cannot sleep, and the behavior when a clock cannot be recorded. Whether Axera's drivers request a stop from a context that cannot sleep was not checked. The build with these two kinds of handling was verified by the test on the PC and was not written to the board. The build verified on the board is the one before it.</li>
-<li>Going back from 7.3 to 6.18 with <code>./install.sh kernel 6.18</code>. Replacing 7.3.10 with 7.3.10 and writing a backup back with <code>restore</code> were verified.</li>
+<li>The behavior when a stop of a clock is requested from a context that cannot sleep, and the behavior when a clock cannot be recorded. With 7.3.10, <code>clk_atomic_stops</code> was 0 after the boot, the app tests (4 apps), H.264 encoding (120 frames) and loading <code>ax_venc</code> (2026-12-23 and 2026-12-24). Within this range, no stop was requested from a context that cannot sleep. The handling that passes the stop to the work was itself executed with 6.18.70, for every stop (2026-12-24). However, 6.18 cannot tell whether a call holds a spinlock, so it is unknown whether there were such calls. Whether Axera's drivers request a stop from a context that cannot sleep in processing outside the verified range was not checked. The handling of a clock that cannot be recorded has never been executed on the board. It was verified only by the test on the PC.</li>
+<li>The wait for interrupts when the device is released, the counting of a stop after a cancelled deferred stop and simultaneous updates of the counters from several CPUs. These 3 were not produced on the board. The values of the counters when several devices request a stop at the same time were verified only with threads on the PC.</li>
 <li>Continuous runs longer than a few minutes.</li>
 <li>Ethernet (communication over a connected cable) and Bluetooth.</li>
 <li>Processing that uses <code>ax_vdec</code>, <code>ax_ive</code>, <code>ax_avs</code> or <code>ax_audio</code>. They were verified only as far as loading and the creation of the device files.</li>
 <li>Why the boot failure, which has not occurred with 6.18.70, occurred with 7.3.10 before the fix.</li>
-<li>Whether the race occurs with 6.18.70 under the same conditions as in the reproduction.</li>
+<li>Whether 6.18.70 with the OSAL from before the fix repeats the interrupt as 7.3.10 did, under the same conditions as in the reproduction. With the OSAL with the fix, an interrupt was also pending when the clock was to stop with 6.18.70, under the conditions of the reproduction: in 2 of 3 runs with the implementation in which the caller waits for the interrupts in place (2026-12-23), and in 2 of 5 runs with the current implementation, in which the work carries out every stop (2026-12-24).</li>
 <li>The automatic switch after a failed boot was verified once, at the first boot. The time of the switch after a panic or a hang was not measured with 7.3 (<a href="../boot_flow/">Boot flow</a>).</li>
 </ul>
 

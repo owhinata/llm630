@@ -1551,7 +1551,7 @@ Before it writes, <code>kernel</code> shows what it will do and asks for confirm
 <li>It writes the device tree and then the kernel to slot A. After each write, it reads the data back and verifies the hash.</li>
 <li>It reboots the board and waits until Debian has finished booting.</li>
 </ol>
-<p>When it finishes, it prints <code>runs RELEASE; the kernel before is in BACKUP</code>. Running <code>./install.sh kernel 7.3</code> took 45 seconds and 43 seconds (measured on 2026-12-23, 2 runs, replacing 7.3.10 with 7.3.10).</p>
+<p>When it finishes, it prints <code>runs RELEASE; the kernel before is in BACKUP</code>. Running <code>./install.sh kernel 7.3</code> took 45 seconds and 43 seconds (measured on 2026-12-23, 2 runs, replacing 7.3.10 with 7.3.10). Replacing 7.3.10 with 6.18.70 (<code>./install.sh kernel 6.18</code>) took 43 seconds, and replacing 6.18.70 with 7.3.10 took 45 seconds (measured on the same day, 1 run each).</p>
 <p>It differs from <code>install</code> as follows.</p>
 <ul>
 <li><code>kernel</code> does not change slot B. In Debian, it changes only <code>/lib/modules</code>.</li>

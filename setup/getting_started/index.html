@@ -1551,7 +1551,7 @@
 <li>スロット A に、デバイスツリー、カーネルの順に書き込みます。それぞれ、書き込んだ内容を読み戻してハッシュを検証します。</li>
 <li>ボードを再起動し、Debian の起動が完了するのを待ちます。</li>
 </ol>
-<p>完了すると、<code>runs バージョン; the kernel before is in バックアップ</code> と表示します。<code>./install.sh kernel 7.3</code> の実行は、45 秒と 43 秒でした（2026-12-23 の測定、2 回。7.3.10 から 7.3.10 への入れ替え）。</p>
+<p>完了すると、<code>runs バージョン; the kernel before is in バックアップ</code> と表示します。<code>./install.sh kernel 7.3</code> の実行は、45 秒と 43 秒でした（2026-12-23 の測定、2 回。7.3.10 から 7.3.10 への入れ替え）。7.3.10 から 6.18.70 への入れ替え（<code>./install.sh kernel 6.18</code>）は 43 秒、6.18.70 から 7.3.10 への入れ替えは 45 秒でした（同じ日の測定、各 1 回）。</p>
 <p><code>install</code> との違いは、次のとおりです。</p>
 <ul>
 <li><code>kernel</code> は、スロット B を変更しません。Debian で変更するのは、<code>/lib/modules</code> だけです。</li>
