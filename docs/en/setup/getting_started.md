@@ -67,7 +67,7 @@ Connect the board's USB-C data port (OTG) to the computer. Make sure that `adb d
 
 `install` performs the following steps in this order.
 
-1. It backs up the 15 boot-related partitions to `backups/DATE/` on the computer.
+1. It backs up the 15 boot-related partitions to `backups/DATE/` on the computer. If Debian is running from slot A (an update), it also backs up the modules of the running kernel.
 2. It unpacks Debian 13 into the directory `/debian13` of the stock root file system. If `/debian13` already exists, it renames that directory to `/debian13.old` and keeps it.
 3. It copies the stock kernel and device tree from slot A to slot B, but only if the stock system is running from slot A (the first installation).
 4. It writes the device tree and then the 6.18 kernel to slot A. After each write, it reads the data back and verifies the hash.
@@ -138,7 +138,7 @@ It has two prerequisites.
 5. It writes the device tree and then the kernel to slot A. After each write, it reads the data back and verifies the hash.
 6. It reboots the board and waits until Debian has finished booting.
 
-When it finishes, it prints `runs RELEASE; the kernel before is in BACKUP`. One run of `./install.sh kernel 7.3` took 56 seconds (measured on 2026-12-23).
+When it finishes, it prints `runs RELEASE; the kernel before is in BACKUP`. One run of `./install.sh kernel 7.3` took 56 seconds (measured on 2026-12-23, with the implementation before the backup of the modules and the transfer and verification before the write were added). The time with the current implementation has not been measured.
 
 It differs from `install` as follows.
 
@@ -152,7 +152,7 @@ It differs from `install` as follows.
 ./install.sh restore backups/DATE
 ```
 
-`restore` writes `12-dtb.img` and `14-kernel.img` (the device tree and the kernel of slot A) from the specified backup to slot A. A backup holds 15 partitions, but `restore` uses only these two partitions. If the backup has `modules-RELEASE.tar` (the modules of the kernel, saved when Debian is running from slot A), `restore` also writes `/lib/modules/RELEASE` of Debian back.
+`restore` writes `12-dtb.img` and `14-kernel.img` (the device tree and the kernel of slot A) from the specified backup to slot A. A backup made by `install` or `backup` holds 15 partitions, and a backup made by `kernel` holds these two partitions. In both cases, `restore` uses only these two partitions. If the backup has `modules-RELEASE.tar` (the modules of the kernel, saved when Debian is running from slot A), `restore` also writes `/lib/modules/RELEASE` of Debian back.
 
 The backup that contains the stock kernel is the first one. Run `restore` with the first backup and reboot the board, and the stock system boots.
 
