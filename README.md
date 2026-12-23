@@ -33,6 +33,7 @@ StackFlow does not run on this system.
 | [`apps/webrtc_detect/`](apps/webrtc_detect/README.md) | Finds objects in the camera's picture and shows the video in browsers, with GStreamer and WebRTC |
 | [`apps/camera_detect/`](apps/camera_detect/README.md) | The same with only Axera's SDK, to test it |
 | [`apps/npu_llm/`](apps/npu_llm/README.md) | Runs a language model on the NPU |
+| [`apps/onnxruntime_benchmark/`](apps/onnxruntime_benchmark/README.md) | Measures models on the CPU with ONNX Runtime's benchmark |
 | [`models/`](models/README.md) | Makes models for the NPU from PyTorch |
 | [`kernel/4.19/`](kernel/4.19/README.md) | Rebuilds the stock kernel; not needed for the rest |
 

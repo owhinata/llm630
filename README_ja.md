@@ -32,6 +32,7 @@ Linux 6.18 と Debian 13 を動かすための開発環境です。カメラ、N
 | [`apps/webrtc_detect/`](apps/webrtc_detect/README.md) | カメラ映像から物体を見つけ、映像をブラウザーに配信する（GStreamer と WebRTC） |
 | [`apps/camera_detect/`](apps/camera_detect/README.md) | 同じことを Axera の SDK だけで行う、動作確認用のアプリ |
 | [`apps/npu_llm/`](apps/npu_llm/README.md) | NPU で言語モデルを動かす |
+| [`apps/onnxruntime_benchmark/`](apps/onnxruntime_benchmark/README.md) | ONNX Runtime のベンチマークツールで、CPU でのモデルの推論時間を測定する |
 | [`models/`](models/README.md) | PyTorch のモデルを NPU 用に変換する |
 | [`kernel/4.19/`](kernel/4.19/README.md) | 純正カーネルの再現ビルド。ほかの作業には不要 |
 
