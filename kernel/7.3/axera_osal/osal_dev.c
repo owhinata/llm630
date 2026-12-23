@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0
 /* Device files, platform devices, memory and I2C for Axera's driver objects. */
 
+#include <linux/atomic.h>
 #include <linux/capability.h>
 #include <linux/cdev.h>
 #include <linux/clk.h>
@@ -26,6 +27,7 @@
 #include <linux/slab.h>
 #include <linux/uaccess.h>
 #include <linux/vmalloc.h>
+#include <linux/workqueue.h>
 
 #include "ax_osal.h"
 
@@ -693,13 +695,20 @@ EXPORT_SYMBOL(AX_OSAL_DEV_of_property_read_u32);
  * (one line to the serial console takes 8 ms), the handler finds the block stopped, reads
  * 0xdeadbeef from every register, cannot take the request back and is called without end.
  * So remember whose clock it is, and let the interrupts of that device come to rest before
- * the clock stops.
+ * the clock stops. When they do not within 100 ms, the clock stays on and the caller goes on;
+ * a work stops the clock once they have.
  */
 struct ax_clk_owner {
 	struct list_head list;
 	struct clk *clk;
 	struct platform_device *pdev;
+	struct delayed_work late;	/* stops the clock that could not stop in time */
+	atomic_t owed;			/* stops that the driver asked for and "late" still owes */
+	atomic_t on;			/* what the driver has switched on and not off again */
 };
+
+#define AX_CLK_IRQ_WAIT_MS	100	/* for all interrupts of a device together */
+#define AX_CLK_LATE_POLL_MS	20
 
 static LIST_HEAD(ax_clk_owners);
 static DEFINE_SPINLOCK(ax_clk_owners_lock);
@@ -708,59 +717,89 @@ static unsigned int clk_irq_waits;
 module_param(clk_irq_waits, uint, 0444);
 MODULE_PARM_DESC(clk_irq_waits, "Times a clock waited for an interrupt before it stopped");
 
-static void ax_clk_forget(void *data)
+static unsigned int clk_late_stops;
+module_param(clk_late_stops, uint, 0444);
+MODULE_PARM_DESC(clk_late_stops,
+		 "Times a clock stayed on after that wait, until the interrupt was answered");
+
+static struct ax_clk_owner *ax_clk_owner_of(struct clk *clk)
 {
-	struct ax_clk_owner *owner = data;
+	struct ax_clk_owner *owner, *found = NULL;
 
-	spin_lock(&ax_clk_owners_lock);
-	list_del(&owner->list);
-	spin_unlock(&ax_clk_owners_lock);
-}
-
-static void ax_clk_wait_for_irqs(struct clk *clk)
-{
-	struct platform_device *pdev = NULL;
-	struct ax_clk_owner *owner;
-	int i, count;
-
-	/* A caller of clk_disable_unprepare() may sleep. One that cannot gets no wait. */
-	if (in_atomic() || irqs_disabled())
-		return;
 	spin_lock(&ax_clk_owners_lock);
 	list_for_each_entry(owner, &ax_clk_owners, list) {
 		if (owner->clk == clk) {
-			pdev = owner->pdev;
+			found = owner;
 			break;
 		}
 	}
 	spin_unlock(&ax_clk_owners_lock);
-	if (!pdev)
-		return;
+	return found;
+}
 
-	count = platform_irq_count(pdev);
+/*
+ * True when no interrupt of the device waits for its handler and no handler runs. With "wait"
+ * the pending ones get up to AX_CLK_IRQ_WAIT_MS to be taken. A handler that runs is always
+ * waited for: it reads the block's registers.
+ */
+static bool ax_clk_irqs_at_rest(struct platform_device *pdev, bool wait)
+{
+	unsigned long end = jiffies + msecs_to_jiffies(AX_CLK_IRQ_WAIT_MS);
+	int i, count = platform_irq_count(pdev);
+	bool pending, waited = false;
+
 	for (i = 0; i < count; i++) {
-		unsigned long end = jiffies + msecs_to_jiffies(100);
 		int irq = platform_get_irq_optional(pdev, i);
-		bool pending, waited = false;
 
 		/* Without a handler the line stays as it is. */
 		if (irq <= 0 || !irq_has_action(irq))
 			continue;
 		while (!irq_get_irqchip_state(irq, IRQCHIP_STATE_PENDING, &pending) && pending) {
+			if (!wait || time_after(jiffies, end))
+				return false;
 			if (!waited) {
 				waited = true;
 				clk_irq_waits++;
-			}
-			if (time_after(jiffies, end)) {
-				dev_warn_ratelimited(&pdev->dev,
-						     "interrupt %d still pending, the clock stops\n",
-						     irq);
-				break;
 			}
 			usleep_range(50, 100);
 		}
 		synchronize_hardirq(irq);
 	}
+	return true;
+}
+
+/* The stops that are owed, unless the driver has switched the clock on again since. */
+static void ax_clk_pay(struct ax_clk_owner *owner)
+{
+	while (atomic_dec_if_positive(&owner->owed) >= 0)
+		clk_disable_unprepare(owner->clk);
+}
+
+static void ax_clk_stop_late(struct work_struct *work)
+{
+	struct ax_clk_owner *owner =
+		container_of(to_delayed_work(work), struct ax_clk_owner, late);
+
+	if (!atomic_read(&owner->owed))
+		return;
+	if (!ax_clk_irqs_at_rest(owner->pdev, false)) {
+		schedule_delayed_work(&owner->late, msecs_to_jiffies(AX_CLK_LATE_POLL_MS));
+		return;
+	}
+	ax_clk_pay(owner);
+	dev_info_ratelimited(&owner->pdev->dev,
+			     "the interrupt was answered, the clock is off now\n");
+}
+
+static void ax_clk_forget(void *data)
+{
+	struct ax_clk_owner *owner = data;
+
+	cancel_delayed_work_sync(&owner->late);
+	ax_clk_pay(owner);	/* the clock is given back next, with every stop done */
+	spin_lock(&ax_clk_owners_lock);
+	list_del(&owner->list);
+	spin_unlock(&ax_clk_owners_lock);
 }
 
 void *AX_OSAL_DEV_devm_clk_get(struct platform_device *pdev, const char *id)
@@ -776,6 +815,7 @@ void *AX_OSAL_DEV_devm_clk_get(struct platform_device *pdev, const char *id)
 		return clk;
 	owner->clk = clk;
 	owner->pdev = pdev;
+	INIT_DELAYED_WORK(&owner->late, ax_clk_stop_late);
 	spin_lock(&ax_clk_owners_lock);
 	list_add(&owner->list, &ax_clk_owners);
 	spin_unlock(&ax_clk_owners_lock);
@@ -791,22 +831,54 @@ int AX_OSAL_DEV_clk_enable(void *clk)
 }
 EXPORT_SYMBOL(AX_OSAL_DEV_clk_enable);
 
+/* What the driver would see if every stop it asked for had been done already. */
 bool AX_OSAL_DEV_clk_is_enabled(void *clk)
 {
+	struct ax_clk_owner *owner = ax_clk_owner_of(clk);
+
+	if (owner && atomic_read(&owner->owed))
+		return atomic_read(&owner->on) > 0;
 	return __clk_is_enabled(clk);
 }
 EXPORT_SYMBOL(AX_OSAL_DEV_clk_is_enabled);
 
 int AX_OSAL_DEV_clk_prepare_enable(void *clk)
 {
-	return clk_prepare_enable(clk);
+	struct ax_clk_owner *owner = ax_clk_owner_of(clk);
+	int ret;
+
+	if (!owner)
+		return clk_prepare_enable(clk);
+	/* A clock that still runs for a stop that is owed stays on in place of that stop. */
+	if (atomic_dec_if_positive(&owner->owed) < 0) {
+		ret = clk_prepare_enable(clk);
+		if (ret)
+			return ret;
+	}
+	atomic_inc(&owner->on);
+	return 0;
 }
 EXPORT_SYMBOL(AX_OSAL_DEV_clk_prepare_enable);
 
 void AX_OSAL_DEV_clk_disable_unprepare(void *clk)
 {
-	ax_clk_wait_for_irqs(clk);
-	clk_disable_unprepare(clk);
+	struct ax_clk_owner *owner = ax_clk_owner_of(clk);
+
+	if (!owner) {
+		clk_disable_unprepare(clk);
+		return;
+	}
+	atomic_dec_if_positive(&owner->on);
+	/* A caller of clk_disable_unprepare() may sleep. One that cannot gets no wait. */
+	if (ax_clk_irqs_at_rest(owner->pdev, !in_atomic() && !irqs_disabled())) {
+		clk_disable_unprepare(clk);
+		return;
+	}
+	clk_late_stops++;
+	dev_warn_ratelimited(&owner->pdev->dev,
+			     "an interrupt is still pending, the clock stays on for it\n");
+	atomic_inc(&owner->owed);
+	schedule_delayed_work(&owner->late, msecs_to_jiffies(AX_CLK_LATE_POLL_MS));
 }
 EXPORT_SYMBOL(AX_OSAL_DEV_clk_disable_unprepare);
 
