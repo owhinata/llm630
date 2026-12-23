@@ -69,8 +69,15 @@ On the board, in `/home/debian/work/onnxruntime_benchmark`:
 ```
 
 It prints one line per model: the time to make the session, the first run and the average of the runs after it,
-in ms.
-For everything else run the benchmark itself; `onnxruntime_perf_test -h` lists its options.
+in ms. When the benchmark does not give all three, the line says `NO RESULT` and the script fails.
+
+The script runs on the NPU only models with a node `EPContext` for the execution provider, and stops before
+it measures anything when a model is not one. The execution provider takes no other node, so a model as it is
+before the compilation would run on the CPU alone, also with the execution provider. `--device cpu` refuses
+the compiled models the same way.
+
+For everything else run the benchmark itself; `onnxruntime_perf_test -h` lists its options. The benchmark
+itself does not check the model: with a model that is not compiled it measures the CPU.
 
 ```bash
 onnxruntime_perf_test -I -m times -r 50 --plugin_ep_libs "axera|$PWD/libaxera_ep.so" \
@@ -106,13 +113,17 @@ On the board, 2026-12-23, Linux 6.18.70, 50 runs, the input made by the benchmar
 - With pictures that the quantization had not used, the four classifiers gave on the board exactly what they
   give in Pulsar2's simulator, and the class of the model before for 8 to 10 of 10 pictures (3 of 4 for
   Inception v4). The detectors found 13 of the 15 objects and 2 of the 2 faces that the models before found.
-- `ctest` passes its four tests, two on the board and two on the PC.
+- `ctest` passed its four tests of that day, two on the board (`deploy`, `mobilenetv2`) and two on the PC
+  (`ep`, `benchmark`). The script has changed since (it checks the models and the benchmark's result), and
+  the tests on the board have not run again; the five tests on the PC pass.
 - A session that is made while the board sets its clock (the first minute after a start, when it has a
   network) gets a wrong time in the first column.
 
 On the PC, in QEMU, with stand-ins for Axera's libraries ([`test/`](test/)): ONNX Runtime loads the execution
-provider, gives it the node `EPContext` of a test model, and the results are the ones of the stand-in. That is
-what `ctest -LE board` runs.
+provider, gives it the node `EPContext` of a test model, and the results are the ones of the stand-in (`ep`,
+`benchmark`). A model that is not compiled runs there on the CPU (`cpu`), and the script refuses it for the NPU
+(`not_compiled`). `script` checks, with a stand-in for the benchmark, what the script does with models that are
+not for the device and with results that are not complete. That is what `ctest -LE board` runs.
 
 ## Limits
 

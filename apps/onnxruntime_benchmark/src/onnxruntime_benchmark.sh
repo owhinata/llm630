@@ -9,6 +9,8 @@
 #   --threads  threads of the CPU, for what does not run on the NPU (default: 2, one per core)
 #   --runs     measured runs, after one that is not measured (default: 10)
 #   MODEL      default: every model for the device next to this script
+# A model that is not for the device is an error, before anything runs: on the NPU run only models
+# with a node EPContext for the execution provider, on the CPU only models without one.
 #
 # For other options run the benchmark itself: onnxruntime_perf_test -h
 # For the tests on the PC: PERF_TEST is the command to run instead of onnxruntime_perf_test,
@@ -52,6 +54,28 @@ if [ ${#models[@]} -eq 0 ]; then
     done
     [ ${#models[@]} -gt 0 ] || { echo "no models for $device in $DIR" >&2; exit 1; }
 fi
+# A compiled model has a node EPContext that names the execution provider. Only the execution
+# provider can run that node, so such a model never runs on the CPU alone. Any other model
+# would: the execution provider takes none of its nodes, and ONNX Runtime runs it on the CPU.
+compiled() { grep -q -a EPContext "$1" && grep -q -a "$EP" "$1"; }
+for model in "${models[@]}"; do
+    [ -f "$model" ] || { echo "no $model" >&2; exit 2; }
+    case "$device" in
+        npu)
+            compiled "$model" || {
+                echo "$model is not compiled for the NPU (models/build.sh onnx);" \
+                     "it would run on the CPU" >&2
+                exit 2
+            }
+            ;;
+        cpu)
+            ! compiled "$model" || {
+                echo "$model is compiled for the NPU; --device cpu takes the model before that" >&2
+                exit 2
+            }
+            ;;
+    esac
+done
 command -v "${perf_test[0]}" > /dev/null || {
     echo "no ${perf_test[0]}: the root file system needs ONNX Runtime (rootfs/build.sh)" >&2
     exit 1
@@ -77,13 +101,22 @@ for model in "${models[@]}"; do
         continue
     fi
     # Session creation time cost: 0.31 s / First inference time cost: 95 ms /
-    # Average inference time cost total: 88.52 ms
+    # Average inference time cost total: 88.52 ms. All three must be there, as numbers with
+    # these units: a time that is missing is not 0.
     awk -v name="$name" '
-        /^Session creation time cost:/ { session = $5 * 1000 }
-        /^First inference time cost:/ { first = $5 }
-        /^Average inference time cost total:/ { average = $6; found = 1 }
+        function number(text) { return text ~ /^[0-9]+(\.[0-9]+)?(e[-+]?[0-9]+)?$/ }
+        /^Session creation time cost:/ && number($5) && $6 == "s" {
+            session = $5 * 1000; sessions++
+        }
+        /^First inference time cost:/ && number($5) && $6 == "ms" { first = $5; firsts++ }
+        /^Average inference time cost total:/ && number($6) && $7 == "ms" {
+            average = $6; averages++
+        }
         END {
-            if (!found) { printf "%-48s %s\n", name, "NO RESULT"; exit 1 }
+            if (!sessions || !firsts || !averages) {
+                printf "%-48s %s\n", name, "NO RESULT"
+                exit 1
+            }
             printf "%-48s %11.1f %10.1f %10.2f\n", name, session, first, average
         }' <<< "$out" || status=1
 done

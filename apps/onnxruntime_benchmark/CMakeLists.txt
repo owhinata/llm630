@@ -65,9 +65,15 @@ llm630_add_board_test(mobilenetv2
   "./onnxruntime_benchmark.sh --runs 5 mobilenetv2_100_Opset17-npu2.onnx"
   "^mobilenetv2_100_Opset17-npu2 +[0-9.]+ +[0-9.]+ +[0-9.]+")
 
+# What the script does with a model that is not for the device, and with a result of the
+# benchmark that is not complete. test/fake_perf_test.sh stands for the benchmark.
+add_test(NAME script COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/test/script_test.sh)
+
 # On the computer, in QEMU, there is no NPU: test/stub_*.cc stand for Axera's libraries, and
 # test/stub.onnx with stub.axmodel for a model. ep_test checks what the execution provider
-# gives; the test benchmark runs onnxruntime_perf_test with it, as on the board.
+# gives; the test benchmark runs onnxruntime_perf_test with it, as on the board. A model that
+# is not compiled (test/plain.onnx) runs on the CPU alone, also with the execution provider:
+# the test cpu shows that, and not_compiled that the script refuses it for the NPU.
 set(ORT ${ORT_DIR}/stage/usr/local)
 if(EXISTS ${ORT}/bin/onnxruntime_perf_test AND CMAKE_CROSSCOMPILING_EMULATOR)
   set(STUB ${CMAKE_CURRENT_BINARY_DIR}/stub)
@@ -92,4 +98,14 @@ if(EXISTS ${ORT}/bin/onnxruntime_perf_test AND CMAKE_CROSSCOMPILING_EMULATOR)
   set_tests_properties(benchmark PROPERTIES
     ENVIRONMENT "${LIBRARIES};EP_LIBRARY=$<TARGET_FILE:axera_ep>;PERF_TEST=${CMAKE_CROSSCOMPILING_EMULATOR} ${ORT}/bin/onnxruntime_perf_test"
     PASS_REGULAR_EXPRESSION "\nstub +[0-9.]+ +[0-9.]+ +[0-9.]+")
+  set(PLAIN ${CMAKE_CURRENT_SOURCE_DIR}/test/plain.onnx)
+  add_test(NAME cpu COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/src/onnxruntime_benchmark.sh
+           --device cpu --runs 4 ${PLAIN})
+  add_test(NAME not_compiled COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/src/onnxruntime_benchmark.sh
+           --runs 4 ${PLAIN})
+  get_test_property(benchmark ENVIRONMENT environment)
+  set_tests_properties(cpu PROPERTIES ENVIRONMENT "${environment}"
+                       PASS_REGULAR_EXPRESSION "\nplain +[0-9.]+ +[0-9.]+ +[0-9.]+")
+  set_tests_properties(not_compiled PROPERTIES ENVIRONMENT "${environment}"
+                       PASS_REGULAR_EXPRESSION "plain.onnx is not compiled for the NPU")
 endif()
