@@ -1,47 +1,71 @@
 # onnxruntime_benchmark
 
-Measures how long models take on the CPU, with [ONNX Runtime](https://onnxruntime.ai/)'s own benchmark,
-`onnxruntime_perf_test`. Library and benchmark are in the [root file system](../../rootfs/README.md); this
-directory has the models and a script that runs them all.
+Measures how long models take on the NPU, with [ONNX Runtime](https://onnxruntime.ai/)'s own benchmark,
+`onnxruntime_perf_test`. Library and benchmark are in the [root file system](../../rootfs/README.md). This
+directory has what ONNX Runtime lacks, an execution provider for Axera's NPU, and a script that runs all
+models.
 
-The models are those of coral-dev's `litert-benchmark`, as float ONNX: what a conversion to axmodel would start
-from. This app does not make or run axmodels.
+## How a model gets to the NPU
 
-| Model | File | From | Input |
-|---|---|---|---|
-| Inception v1 | `inception-v1-12` | [ONNX Model Zoo](https://huggingface.co/onnxmodelzoo) | 1 × 3 × 224 × 224, float |
-| Inception v4 | `inception_v4_Opset17` | ONNX Model Zoo | 1 × 3 × 299 × 299, float |
-| MobileNet v1 1.0 | `mobilenet_v1_1.0_224` | [MLCommons](https://github.com/mlcommons/inference/blob/master/vision/classification_and_detection/README.md) (Zenodo) | 1 × 3 × 224 × 224, float |
-| MobileNet v2 1.0 | `mobilenetv2_100_Opset17` | ONNX Model Zoo | 1 × 3 × 224 × 224, float |
-| SSD MobileNet v1 (COCO) | `ssd_mobilenet_v1_12` | ONNX Model Zoo | 1 × 300 × 300 × 3, 8 bits (the model takes any size and scales it to this one) |
-| SSD MobileNet v2 (faces) | `ssd_mobilenet_v2_face_quant_postprocess` | [Coral](https://github.com/google-coral/test_data), converted | 1 × 320 × 320 × 3, 8 bits |
+The NPU runs only models that Axera's compiler Pulsar2 has compiled on a PC (`.axmodel`), so the execution
+provider compiles nothing on the board. [`models/build.sh`](../../models/README.md#onnx-models-for-onnx-runtime)
+makes two files of an ONNX model:
 
-Except for the last, they are not the files of coral-dev: those are TensorFlow Lite models with 8-bit numbers and
-other weights; only the architectures are the same. The zoo has no MobileNet v1 and no face detector.
+- `NAME-npu2.axmodel`: the model, or the part of it that the NPU can run, compiled
+- `NAME-npu2.onnx`: what ONNX Runtime loads. In the place of the compiled part it has one node, `EPContext`,
+  that names the `.axmodel` file next to it. This is ONNX Runtime's own way for models that were compiled
+  before.
 
-The face detector exists only as coral-dev's file. [`models/build.sh tflite`](../../models/README.md#onnx-from-tensorflow-lite)
-writes it as ONNX: the weights are its 8-bit numbers as float, and the part after the network uses ONNX's
-`NonMaxSuppression`, which is not exactly what TensorFlow Lite does. Whether it finds the same faces was not tested.
+The execution provider (`libaxera_ep.so`, in [`src/`](src/)) takes these nodes and runs them with Axera's SDK
+(`AX_ENGINE`). The other nodes run on the CPU, with ONNX Runtime's own provider. It takes only the nodes that
+`models/build.sh` made for it (`source` is `AxeraExecutionProvider`).
+
+## Models
+
+Those of coral-dev's `litert-benchmark`. The compiled models take a picture as a camera gives it: 8 bits,
+height × width × 3, red first. What the model expects instead (float, another order, mean and scale) is part of
+the compiled model.
+
+| Model | File | From | Picture | On the NPU |
+|---|---|---|---|---|
+| Inception v1 | `inception-v1-12` | [ONNX Model Zoo](https://huggingface.co/onnxmodelzoo) | 224 × 224 | all |
+| Inception v4 | `inception_v4_Opset17` | ONNX Model Zoo | 299 × 299 | all |
+| MobileNet v1 1.0 | `mobilenet_v1_1.0_224` | [MLCommons](https://github.com/mlcommons/inference/blob/master/vision/classification_and_detection/README.md) (Zenodo) | 224 × 224 | all |
+| MobileNet v2 1.0 | `mobilenetv2_100_Opset17` | ONNX Model Zoo | 224 × 224 | all |
+| SSD MobileNet v1 (COCO) | `ssd_mobilenet_v1_12` | ONNX Model Zoo | 300 × 300 | the network; the detections are made on the CPU |
+| SSD MobileNet v2 (faces) | `ssd_mobilenet_v2_face_quant_postprocess` | [Coral](https://github.com/google-coral/test_data), converted | 320 × 320 | the network; the detections are made on the CPU |
+
+Except for the last, they are not the files of coral-dev: those are TensorFlow Lite models with other weights;
+only the architectures are the same. The zoo has no MobileNet v1 and no face detector. The face detector exists
+only as coral-dev's file, with 8-bit numbers; `models/build.sh` writes it as float ONNX first.
+
+Of the two detectors, the part that makes detections of the network's boxes and scores (with loops and
+`NonMaxSuppression`) cannot be compiled for the NPU. It stays in `NAME-npu2.onnx` and runs on the CPU, so their
+times include it.
 
 ## Build and run
 
-[Build and run an app](../../README.md#build-and-run-an-app) explains the commands. The first `cmake`
-downloads five models (259 MB). The face detector is added when `models/build.sh tflite` has made it; that needs
-Docker and builds a container with TensorFlow (1.7 GB) the first time.
+[Build and run an app](../../README.md#build-and-run-an-app) explains the commands. The models are made on the
+PC first, with Docker; that downloads 265 MB and then takes about 7 minutes (longer the first time, when it
+builds a container with TensorFlow).
 
 ```bash
-models/build.sh tflite          # once, for the face detector; without it the app has five models
+models/build.sh fetch           # once: the compiler and the pictures for the quantization
+models/build.sh benchmark       # models/out/NAME-npu2.onnx and .axmodel, six models
 source apps/llm630.sh
 llm630 cmake -G Ninja -S apps/onnxruntime_benchmark -B build/onnxruntime_benchmark
 llm630 cmake --build build/onnxruntime_benchmark --target run   # copy to the board, run all models
-llm630 ctest --test-dir build/onnxruntime_benchmark             # -LE board: only the test in QEMU
+llm630 ctest --test-dir build/onnxruntime_benchmark             # -LE board: only the tests on the PC
 ```
+
+The build needs ONNX Runtime's headers, which `rootfs/build.sh` puts in `build/onnxruntime`, and the board
+needs the root file system that it makes.
 
 On the board, in `/home/debian/work/onnxruntime_benchmark`:
 
 ```bash
-./onnxruntime_benchmark.sh                                     # all models, 2 threads, 10 runs
-./onnxruntime_benchmark.sh --threads 1 --runs 50 mobilenetv2_100_Opset17.onnx
+./onnxruntime_benchmark.sh                                     # all models, 10 runs
+./onnxruntime_benchmark.sh --runs 50 mobilenetv2_100_Opset17-npu2.onnx
 ```
 
 It prints one line per model: the time to make the session, the first run and the average of the runs after it,
@@ -49,13 +73,36 @@ in ms.
 For everything else run the benchmark itself; `onnxruntime_perf_test -h` lists its options.
 
 ```bash
-onnxruntime_perf_test -I -m times -r 50 -x 2 -p profile mobilenetv2_100_Opset17.onnx   # time of each node
+onnxruntime_perf_test -I -m times -r 50 --plugin_ep_libs "axera|$PWD/libaxera_ep.so" \
+    --plugin_eps AxeraExecutionProvider mobilenetv2_100_Opset17-npu2.onnx
 ```
 
-**Not run on the board yet.** In QEMU on the computer the benchmark ran all six models (2026-12-23); that says
-nothing about the times on the board.
+### On the CPU
+
+To compare, the models as they are before the compilation run on the CPU. `-DCPU=ON` copies them to the board,
+too (280 MB):
+
+```bash
+llm630 cmake -DCPU=ON build/onnxruntime_benchmark
+llm630 cmake --build build/onnxruntime_benchmark --target deploy
+./onnxruntime_benchmark.sh --device cpu --threads 2             # on the board
+```
+
+## Tested
+
+**Not run on the board yet**: no time on the NPU is known, and whether the execution provider works with
+Axera's real libraries is not tested.
+
+On the PC (2026-12-23):
+
+- All six models were compiled. In Pulsar2's simulator the compiled models gave nearly what the models before
+  gave, for pictures that the quantization had not used.
+- In QEMU, with stand-ins for Axera's libraries ([`test/`](test/)), ONNX Runtime loaded the execution provider,
+  gave it the node `EPContext` of a test model, and the results were the ones of the stand-in. That is what
+  `ctest -LE board` runs.
 
 ## Limits
 
-- CPU only. ONNX Runtime has no execution provider for Axera's NPU.
 - The input is made by the benchmark, not a picture.
+- The execution provider copies each input and output between ONNX Runtime's memory and the NPU's.
+- One picture at a time, and only models that `models/build.sh onnx` has made.
