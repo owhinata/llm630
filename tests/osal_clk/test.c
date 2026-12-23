@@ -5,8 +5,9 @@
  * The device of the test has one clock and up to two interrupts. The test plays the driver
  * (it switches the clock on and off and starts commands, which raise an interrupt), the
  * processor (it answers an interrupt at a time that the test sets) and the workqueue.
- * Two things must never happen, whatever a test looks at: the clock stops while an interrupt
- * of the device is pending, and the code sleeps with a spinlock held.
+ * Three things must never happen, whatever a test looks at: the clock stops while an interrupt
+ * of the device is pending, the code calls what may sleep with a spinlock held or where the
+ * caller cannot sleep, and a message says that the clock is off while it runs.
  */
 #include <stdarg.h>
 #include <stdio.h>
@@ -36,7 +37,7 @@ static struct platform_device the_pdev;
 static struct delayed_work *late;	/* the work that the code under test last queued */
 static void (*after_look)(void);	/* runs once, when a look at an interrupt found it at rest */
 static bool atomic;
-static int locks_held, sleeps;
+static int locks_held, sleeps, messages;
 static void *memory[4];
 static void (*action)(void *);
 static void *action_data;
@@ -85,16 +86,17 @@ static void pass(unsigned long us)
 
 ktime_t ktime_get(void) { return (ktime_t)now * 1000; }
 
+/* For what takes a mutex or waits in the kernel. */
 static void may_sleep(const char *what)
 {
 	CHECK(!locks_held, "%s with a spinlock held", what);
+	CHECK(!atomic, "%s where the caller cannot sleep", what);
 }
 
 void usleep_range(unsigned long min, unsigned long max)
 {
 	(void)min;
 	may_sleep("usleep_range()");
-	CHECK(!atomic, "usleep_range() where the caller cannot sleep");
 	sleeps++;
 	pass(max);
 }
@@ -159,19 +161,24 @@ int devm_add_action(struct device *dev, void (*fn)(void *), void *data)
 void kmock_log(struct device *dev, const char *text)
 {
 	(void)dev;
-	(void)text;
-	may_sleep("a message");
+	CHECK(!locks_held, "a message with a spinlock held");
+	CHECK(!strstr(text, "is off") || the_clk.count == 0,
+	      "a message says that the clock is off while it has %d starts", the_clk.count);
+	messages++;
 }
 
+/* Finding an interrupt of a device takes the mutex of its domain. */
 int platform_irq_count(struct platform_device *pdev)
 {
 	(void)pdev;
+	may_sleep("platform_irq_count()");
 	return irq_count;
 }
 
 int platform_get_irq_optional(struct platform_device *pdev, unsigned int index)
 {
 	(void)pdev;
+	may_sleep("platform_get_irq_optional()");
 	return index + 1;
 }
 
@@ -251,7 +258,9 @@ unsigned long clk_get_rate(struct clk *clk)
 /* The test's side. */
 
 static void *clk;	/* what the driver got from AX_OSAL_DEV_devm_clk_get() */
-static unsigned int waits, lates;
+static unsigned int waits, lates, atomics;
+
+static bool queued(void) { return late && late->queued; }
 
 static void begin(const char *what, int interrupts)
 {
@@ -268,10 +277,12 @@ static void begin(const char *what, int interrupts)
 	after_look = NULL;
 	atomic = false;
 	sleeps = 0;
+	messages = 0;
 	clk = AX_OSAL_DEV_devm_clk_get(&the_pdev, "clk");
 	CHECK(clk == &the_clk && action, "the clock has no entry");
 	waits = clk_irq_waits;
 	lates = clk_late_stops;
+	atomics = clk_atomic_stops;
 }
 
 /* The driver is gone: its interrupts are free, then the clock is given back. */
@@ -286,7 +297,7 @@ static void end(void)
 		action(action_data);
 	action = NULL;
 	CHECK(the_clk.count == 0, "%d starts of the clock are left at the end", the_clk.count);
-	CHECK(!late || !late->queued, "the work is still queued at the end");
+	CHECK(!queued(), "the work is still queued at the end");
 	CHECK(!locks_held, "a spinlock is held at the end");
 	CHECK(ax_clk_owners.next == &ax_clk_owners, "the clock still has its entry at the end");
 	for (i = 0; i < sizeof(memory) / sizeof(memory[0]); i++) {
@@ -311,7 +322,7 @@ static void command(int irq, unsigned long after)
 /* Runs the work when its time has come. False: it is not queued. */
 static bool run_late(void)
 {
-	if (!late || !late->queued)
+	if (!queued())
 		return false;
 	if (late->at > now)
 		pass(late->at - now);
@@ -331,6 +342,7 @@ static void no_interrupt(void)
 	OFF();
 	CHECK(the_clk.count == 0 && !SEEN(), "the clock is not off");
 	CHECK(sleeps == 0 && clk_irq_waits == waits && clk_late_stops == lates, "it waited");
+	CHECK(!late && messages == 0, "the work was queued, or there are %d messages", messages);
 	end();
 }
 
@@ -370,7 +382,8 @@ static void long_wait(void)
 		      runs, the_clk.count);
 	}
 	CHECK(runs >= 9 && runs <= 11, "the work ran %d times in 200 ms", runs);
-	CHECK(the_clk.count == 0 && !SEEN() && !late->queued, "the clock is not off at the end");
+	CHECK(the_clk.count == 0 && !SEEN() && !queued(), "the clock is not off at the end");
+	CHECK(messages == 2, "%d messages, not one for the wait and one for its end", messages);
 	end();
 }
 
@@ -384,7 +397,8 @@ static void on_again(void)
 	CHECK(ON() == 0 && the_clk.count == 1 && SEEN(), "the clock is not on once");
 	answer(1);
 	CHECK(run_late() && the_clk.count == 1 && SEEN(), "the work stopped the driver's clock");
-	CHECK(!late->queued, "the work goes on without a stop to do");
+	CHECK(!queued(), "the work goes on without a stop to do");
+	CHECK(messages == 1, "%d messages, although the work had no stop to do", messages);
 	OFF();
 	CHECK(the_clk.count == 0 && !SEEN(), "the clock is not off");
 	end();
@@ -393,7 +407,8 @@ static void on_again(void)
 /*
  * The second review of PR #18: the work has seen that the first interrupt was answered. Before
  * it does the stop, the driver switches the clock on, starts a command and switches it off,
- * and that command's interrupt is still pending.
+ * and that command's interrupt is still pending. The third review: the work's message about
+ * the first stop comes while the clock runs for the second.
  */
 static void on_and_off_after_the_look(void)
 {
@@ -418,7 +433,7 @@ static void stop_asked_after_the_look(void)
 	CHECK(clk_late_stops == lates + 2, "the second stop was not put off");
 	CHECK(run_late() && the_clk.count == 1, "the work stopped the clock while it was pending");
 	answer(1);
-	CHECK(run_late() && the_clk.count == 0 && !late->queued, "the clock is not off at the end");
+	CHECK(run_late() && the_clk.count == 0 && !queued(), "the clock is not off at the end");
 	end();
 }
 
@@ -443,16 +458,54 @@ static void two_interrupts(void)
 
 static void cannot_sleep(void)
 {
-	begin("a caller that cannot sleep: no wait, and the clock stays on", 1);
+	begin("a caller that cannot sleep, an interrupt is pending: the work waits for it", 1);
 	ON();
 	command(1, NEVER);
 	atomic = true;
 	OFF();
 	atomic = false;
-	CHECK(sleeps == 0 && clk_irq_waits == waits, "it waited");
-	CHECK(the_clk.count == 1 && clk_late_stops == lates + 1, "the stop is not owed");
+	CHECK(sleeps == 0 && clk_irq_waits == waits && clk_late_stops == lates, "it waited");
+	CHECK(the_clk.count == 1 && !SEEN() && clk_atomic_stops == atomics + 1,
+	      "the stop is not left to the work");
+	CHECK(run_late() && the_clk.count == 1, "the work stopped the clock while it was pending");
 	answer(1);
-	CHECK(run_late() && the_clk.count == 0, "the clock is not off at the end");
+	CHECK(run_late() && the_clk.count == 0 && !queued(), "the clock is not off at the end");
+	CHECK(messages == 0, "%d messages", messages);
+	end();
+}
+
+/*
+ * The third review of PR #18: the caller cannot sleep and no interrupt is pending. Finding
+ * that out and stopping the clock both may sleep, so neither is done before the work runs.
+ */
+static void cannot_sleep_at_rest(void)
+{
+	begin("a caller that cannot sleep, no interrupt is pending: the work does the stop", 1);
+	ON();
+	atomic = true;
+	OFF();
+	atomic = false;
+	CHECK(the_clk.count == 1, "the clock was stopped where the caller cannot sleep");
+	CHECK(!SEEN(), "the driver is told that the clock is on");
+	CHECK(queued() && late->at == now, "the work is not queued for now");
+	CHECK(clk_atomic_stops == atomics + 1 && clk_irq_waits == waits && clk_late_stops == lates,
+	      "the counters are wrong");
+	CHECK(run_late() && the_clk.count == 0 && !queued(), "the work did not stop the clock");
+	CHECK(sleeps == 0 && messages == 0, "it waited, or there are %d messages", messages);
+	end();
+}
+
+static void cannot_sleep_on_again(void)
+{
+	begin("a caller that cannot sleep, then on again before the work: the clock stays on", 1);
+	ON();
+	atomic = true;
+	OFF();
+	atomic = false;
+	CHECK(ON() == 0 && the_clk.count == 1 && SEEN(), "the clock is not on once");
+	CHECK(run_late() && the_clk.count == 1 && !queued(), "the work stopped the driver's clock");
+	OFF();
+	CHECK(the_clk.count == 0 && !SEEN() && !queued(), "the clock is not off");
 	end();
 }
 
@@ -477,7 +530,7 @@ static void device_goes(void)
 	ON();
 	command(1, NEVER);
 	OFF();
-	CHECK(the_clk.count == 1 && late->queued, "the stop is not owed");
+	CHECK(the_clk.count == 1 && queued(), "the stop is not owed");
 	end();
 }
 
@@ -505,6 +558,8 @@ int main(void)
 	stop_asked_after_the_look();
 	two_interrupts();
 	cannot_sleep();
+	cannot_sleep_at_rest();
+	cannot_sleep_on_again();
 	started_twice();
 	device_goes();
 	start_fails();
