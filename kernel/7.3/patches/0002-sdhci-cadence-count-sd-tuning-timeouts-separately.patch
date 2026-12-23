@@ -1,0 +1,46 @@
+Finish the tuning of Axera's SD host when steps time out
+
+The sweep has 40 steps, and a step that times out does not advance it. Counting the
+timeouts as steps ended the sweep early, and the card was not usable. On the LLM630 up
+to 43 timeouts were seen before the sweep went on; it then succeeded 7 times out of 7.
+
+--- a/drivers/mmc/host/sdhci-cadence.c
++++ b/drivers/mmc/host/sdhci-cadence.c
+@@ -79,6 +79,7 @@
+  * but I am not quite sure if it is official.  Use only 0 to 39 for safety.
+  */
+ #define SDHCI_CDNS_MAX_TUNING_LOOP	40
++#define SDHCI_AXERA_MAX_TUNING_TIMEOUTS	200
+ 
+ /* AX630C SD CMD/DAT input pads have a separate voltage selector. */
+ #define SDHCI_AXERA_SD_PAD_BASE		0x104f1000
+@@ -608,7 +609,7 @@
+ {
+ 	struct sdhci_cdns_priv *priv = sdhci_cdns_priv(host);
+ 	unsigned long flags;
+-	int i, ret = -EIO;
++	int steps = 0, timeouts = 0, ret = -EIO;
+ 	u16 ctrl;
+ 
+ 	/* Axera SD uses the SDHCI hardware sweep, not the eMMC HRS06 scan. */
+@@ -617,10 +618,17 @@
+ 	sdhci_reset_tuning(host);
+ 	sdhci_start_tuning(host);
+ 
+-	for (i = 0; i < SDHCI_CDNS_MAX_TUNING_LOOP; i++) {
++	/*
++	 * The sweep has about 40 steps. A step that times out does not advance it
++	 * and is sent again, so the two are counted separately.
++	 */
++	while (steps < SDHCI_CDNS_MAX_TUNING_LOOP &&
++	       timeouts < SDHCI_AXERA_MAX_TUNING_TIMEOUTS) {
+ 		sdhci_send_tuning(host, opcode);
+-		if (!host->tuning_done) {
+-			/* A bad phase can time out; let the hardware sweep continue. */
++		if (host->tuning_done) {
++			steps++;
++		} else {
++			timeouts++;
+ 			spin_lock_irqsave(&host->lock, flags);
+ 			sdhci_reset(host, SDHCI_RESET_CMD | SDHCI_RESET_DATA);
+ 			spin_unlock_irqrestore(&host->lock, flags);

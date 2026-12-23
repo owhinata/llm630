@@ -69,6 +69,7 @@ nav:
       - technical/board.md
       - technical/boot_flow.md
       - technical/kernel_6.18.md
+      - technical/kernel_7.3.md
       - technical/axera_osal.md
       - technical/thermal.md
       - technical/rootfs.md

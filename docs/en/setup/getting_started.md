@@ -67,7 +67,7 @@ Connect the board's USB-C data port (OTG) to the computer. Make sure that `adb d
 
 `install` performs the following steps in this order.
 
-1. It backs up the 15 boot-related partitions to `backups/DATE/` on the computer.
+1. It backs up the 15 boot-related partitions to `backups/DATE/` on the computer. If Debian is running from slot A (an update), it also backs up the modules of the running kernel.
 2. It unpacks Debian 13 into the directory `/debian13` of the stock root file system. If `/debian13` already exists, it renames that directory to `/debian13.old` and keeps it.
 3. It copies the stock kernel and device tree from slot A to slot B, but only if the stock system is running from slot A (the first installation).
 4. It writes the device tree and then the 6.18 kernel to slot A. After each write, it reads the data back and verifies the hash.
@@ -110,17 +110,53 @@ rootfs/build.sh
 - The new Debian takes over `/home`, the Wi-Fi settings and the SSH host keys. The update does not change the `/home` on the microSD card.
 - Other changes to Debian (such as packages installed with `apt install`) are not carried over.
 
+## Replace only the kernel
+
+`./install.sh kernel VERSION` replaces only the kernel in slot A and keeps the installed Debian. `VERSION` is `6.18` or `7.3`. For the configuration of 7.3 and its differences from 6.18, see [The Linux 7.3 kernel](../technical/kernel_7.3.md).
+
+```bash
+kernel/7.3/build.sh        # generates the build artifacts in build/kernel-7.3
+./install.sh kernel 7.3    # replaces the kernel with Linux 7.3
+./install.sh kernel 6.18   # goes back to Linux 6.18
+```
+
+!!! danger "This overwrites the kernel on the eMMC"
+    Use it only on the LLM630 Compute Kit. Do not power off the board until it finishes.
+    Before it writes, `kernel` shows what it will do and asks for confirmation. Type `yes` to continue.
+
+It has two prerequisites.
+
+- Debian is running from slot A. If the stock system is running, run `./install.sh install` first.
+- The build artifacts of `kernel/VERSION/build.sh` exist (`kernel_signed.img`, `dtb_signed.img` and the modules in `build/kernel-VERSION`). `kernel/7.3/build.sh` reads the archive of Axera's SDK from `kernel/7.3/dl/`.
+
+`kernel` performs the following steps in this order.
+
+1. It checks that slot B holds a kernel other than the one to be written.
+2. It backs up two partitions, the device tree and the kernel of slot A, and the modules of the running kernel (`/lib/modules/RELEASE`) to `backups/DATE/` on the computer.
+3. It transfers the device tree, the kernel and the modules in `build/kernel-VERSION` to the board and verifies their hashes. It unpacks the modules into a directory apart from the installed modules and runs `depmod` there. If anything fails up to this point, the installed modules and slot A are unchanged.
+4. It puts the modules into `/lib/modules` of Debian. Modules of the same release are replaced, and the modules of other kernels stay.
+5. It writes the device tree and then the kernel to slot A. After each write, it reads the data back and verifies the hash.
+6. It reboots the board and waits until Debian has finished booting.
+
+When it finishes, it prints `runs RELEASE; the kernel before is in BACKUP`. Running `./install.sh kernel 7.3` took 45 seconds and 43 seconds (measured on 2026-12-23, 2 runs, replacing 7.3.10 with 7.3.10).
+
+It differs from `install` as follows.
+
+- `kernel` does not change slot B. In Debian, it changes only `/lib/modules`.
+- A backup made by `kernel` contains `12-dtb.img`, `14-kernel.img` and `modules-RELEASE.tar` (the modules of the kernel before the write). A kernel must be used with the modules of the same build. When this backup is given to `restore`, it writes all three back.
+- `install` always writes the kernel in `build/kernel-6.18` and replaces Debian with the contents of `rootfs.tar`. After `install`, the kernel is 6.18 again, and the modules added by `kernel` are not carried over.
+
 ## Restore the stock kernel
 
 ```bash
 ./install.sh restore backups/DATE
 ```
 
-`restore` writes `12-dtb.img` and `14-kernel.img` (the device tree and the kernel of slot A) from the specified backup to slot A. A backup holds 15 partitions, but `restore` uses only these two.
+`restore` writes `12-dtb.img` and `14-kernel.img` (the device tree and the kernel of slot A) from the specified backup to slot A. A backup made by `install` or `backup` holds 15 partitions, and a backup made by `kernel` holds these two partitions. In both cases, `restore` uses only these two partitions. If the backup has `modules-RELEASE.tar` (the modules of the kernel, saved when Debian is running from slot A), `restore` also writes `/lib/modules/RELEASE` of Debian back. The files to write back are decided by the records in `SHA256SUMS` of the backup. If a recorded file is missing or its hash does not match, `restore` exits without writing anything.
 
 The backup that contains the stock kernel is the first one. Run `restore` with the first backup and reboot the board, and the stock system boots.
 
-`restore` does not restore slot B or the root file system. `/debian13` and `/debian13.old` stay.
+`restore` does not restore slot B. It does not restore the root file system either, except for the modules above. `/debian13` and `/debian13.old` stay.
 
 `./install.sh backup` only creates a backup. It does not overwrite the boot-related partitions.
 
@@ -132,4 +168,9 @@ The backup that contains the stock kernel is the first one. Run `restore` with t
 | `this board has other partitions than the LLM630 Compute Kit` | The partition layout does not match that of the LLM630 Compute Kit. `install.sh` cannot be used on this board. |
 | `less than 4 GB free` | The root file system partition of the eMMC needs at least 4 GB of free space. |
 | `slot A was changed since the start: restart the board first` | The board has not been rebooted since slot A was written. Reboot it and run the command again. |
-| `the stock system started instead` | 6.18 failed to boot, and the stock system booted. The log of the failed boot is in `/sys/fs/pstore`. |
+| `the stock system started instead` | The kernel in slot A (6.18 or 7.3) failed to boot, and the stock system booted. The log of the failed boot is in `/sys/fs/pstore` or `/var/lib/systemd/pstore` of the stock system. |
+| `this needs our Debian, running from slot A; see: ./install.sh install` | `kernel` was run, but Debian is not running from slot A. Run `./install.sh install` first. |
+| `usage: ./install.sh kernel VERSION, after kernel/VERSION/build.sh` | The version is missing, or `build/kernel-VERSION` does not contain `kernel_signed.img` and `dtb_signed.img`. Run `kernel/VERSION/build.sh`. |
+| `the modules of RELEASE are not complete; those on the board are as before` | The transfer, the unpacking or `depmod` of the modules failed. The installed modules and slot A are unchanged. Run the command again. |
+| `the backup has lost FILE`, `SHA256SUMS of the backup does not name FILE`, `the backup is damaged` | The files of the backup given to `restore` do not match the records in `SHA256SUMS`: a file is missing, there are modules without a record, or the content is damaged. Nothing was written to the board. Specify another backup. |
+| `no modules in build/kernel-VERSION` | `build/kernel-VERSION` does not contain the build artifacts of the modules. Run `kernel/VERSION/build.sh`. |

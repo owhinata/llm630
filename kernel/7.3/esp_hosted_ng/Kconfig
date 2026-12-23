@@ -1,0 +1,6 @@
+config ESP_HOSTED_NG_SDIO
+	tristate "Espressif ESP-Hosted-NG over SDIO"
+	depends on MMC && CFG80211 && BT
+	help
+	  Wi-Fi and Bluetooth through an ESP32 connected by SDIO, such as the
+	  ESP32-C6 on the M5Stack LLM630 Compute Kit.

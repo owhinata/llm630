@@ -4,13 +4,20 @@
 # Usage: ./install.sh check          # what is on the board; changes nothing
 #        ./install.sh backup         # copy all boot partitions to backups/<date>
 #        ./install.sh install        # back up, install, restart; asks before it writes
+#        ./install.sh kernel VERSION # give the installed Debian another kernel, 6.18 or 7.3; asks, too
 #        ./install.sh restore DIR    # write kernel and dtb of a backup to slot A; asks, too
-#   Needs the results of kernel/6.18/build.sh and rootfs/build.sh.
+#   Needs the results of kernel/6.18/build.sh and rootfs/build.sh; "kernel" those of
+#   kernel/VERSION/build.sh.
 #
 # Slot A gets the 6.18 kernel, slot B keeps the stock one, or gets a copy of it when the board
 # still runs it from A. The stock root file system stays; Debian goes to its directory
 # /debian13. An installed Debian becomes /debian13.old; its /home, Wi-Fi networks and SSH host
 # keys are taken over. The /home on the microSD card is not touched.
+#
+# "kernel" saves dtb and kernel of slot A and the modules of that kernel in backups/, writes
+# dtb and kernel of build/kernel-VERSION there, adds their modules to /lib/modules and
+# restarts. The rest of Debian and slot B stay as they are. "restore" writes the three back.
+# tests/install_modules.sh tests the handling of the modules without a board.
 set -euo pipefail
 
 TOP="$(cd "$(dirname "$0")" && pwd)"
@@ -20,6 +27,8 @@ ROOTFS="$TOP/build/rootfs/rootfs.tar"
 DISK=/dev/mmcblk0
 MNT=/run/llm630-install
 STAGING=$MNT/llm630-install
+TMP=/tmp                      # on the board, for small files on their way
+MODDIR=/lib/modules           # Debian's modules; find_board knows where they are
 WRITTEN=/run/llm630-written   # on the board until it restarts: slot A was changed
 # Name and size in KiB of the partitions; number 16 is the root file system.
 PARTITIONS=(spl:768 ddrinit:512 atf:256 atf_b:256 uboot:1536 uboot_b:1536 env:1024 logo:6144
@@ -76,8 +85,8 @@ find_board() {
         echo \$i \$(sed -n s/^PARTNAME=//p \$d/uevent) \$(cat \$d/size); i=\$((i + 1)); done")"
     [ "$got" = "${want%$'\n'}" ] || fail "this board has other partitions than the LLM630 Compute Kit"
     case "$(board 'uname -r')" in
-        4.19.*) SYSTEM=stock ;;
-        6.18.*) SYSTEM=debian ;;
+        4.19.*) SYSTEM=stock MODDIR=/debian13/lib/modules ;;
+        6.18.* | 7.3.*) SYSTEM=debian MODDIR=/lib/modules ;;
         *) fail "unknown system on the board" ;;
     esac
     if [ "$SYSTEM" = debian ]; then
@@ -101,7 +110,7 @@ open_staging() {
 }
 close_staging() { board "rm -r $STAGING; umount $MNT; rmdir $MNT"; }
 
-backup() {
+backup() {  # [partition numbers; all without]
     local dir i=0 file
     dir="$TOP/backups/$(date +%Y%m%d-%H%M%S)"
     mkdir -p "$dir"
@@ -109,33 +118,83 @@ backup() {
     open_staging
     for p in "${PARTITIONS[@]}"; do
         i=$((i + 1)) file="$dir/$(printf %02d $i)-${p%:*}.img"
+        [ $# = 0 ] || [[ " $* " = *" $i "* ]] || continue
         board "cp ${DISK}p$i $STAGING/part; chmod a+r $STAGING/part"
         adb pull "$STAGING/part" "$file" > /dev/null
         [ "$(hash_of "$file")" = "$(board_hash $i $((${p#*:} * 1024)))" ] || fail "bad copy of ${p%:*}"
     done
+    backup_modules "$dir"
     close_staging
-    (cd "$dir" && sha256sum ./*.img > SHA256SUMS)
+    (cd "$dir" && find . -maxdepth 1 \( -name '*.img' -o -name 'modules-*.tar' \) | sort |
+        xargs sha256sum > SHA256SUMS)
     chmod a-w "$dir"/*
     BACKUP="$dir"
 }
 
-write_image() {  # file, partition number
+# The kernel of slot A works only with the modules of its own build, so they are saved with it.
+backup_modules() {  # directory of the backup
+    local release file
+    [ "$SYSTEM$SLOT" = debianA ] || return 0
+    release="$(board 'uname -r')"
+    file="$1/modules-$release.tar"
+    board "tar -C $MODDIR -cf $STAGING/modules.tar $release; chmod a+r $STAGING/modules.tar"
+    adb pull "$STAGING/modules.tar" "$file" > /dev/null
+    [ "$(hash_of "$file")" = "$(board "sha256sum < $STAGING/modules.tar" | cut -d' ' -f1)" ] ||
+        fail "bad copy of the modules"
+    board "rm $STAGING/modules.tar"
+}
+
+# Fails when the files of a backup that "restore" writes are not those that were saved. What was
+# saved is what SHA256SUMS names: the two images and, in a backup that has them, the modules of
+# that kernel. A file that is named there and is gone must not look like one that never was.
+# Sets MODULES to the name of the file with the modules, or to nothing.
+check_backup() {  # directory of the backup
+    local names f files=(12-dtb.img 14-kernel.img)
+    [ -f "$1/SHA256SUMS" ] || fail "usage: ./install.sh restore BACKUP_DIR"
+    names="$(awk '{ sub(/^\*?(\.\/)?/, "", $2); print $2 }' "$1/SHA256SUMS")"
+    MODULES="$(grep -x 'modules-[^/]*\.tar' <<< "$names" || true)"
+    [ "$(grep -c . <<< "$MODULES")" -le 1 ] || fail "the backup has the modules of more than one kernel"
+    [ -z "$MODULES" ] || files+=("$MODULES")
+    for f in "$1"/modules-*.tar; do
+        [ ! -e "$f" ] || [ "${f##*/}" = "$MODULES" ] || fail "SHA256SUMS of the backup does not name ${f##*/}"
+    done
+    for f in "${files[@]}"; do
+        [ "$(grep -cxF "$f" <<< "$names")" = 1 ] || fail "SHA256SUMS of the backup does not name $f once"
+        [ -f "$1/$f" ] || fail "the backup has lost $f"
+    done
+    (cd "$1" && awk -v files=" ${files[*]} " '
+        { name = $2; sub(/^\*?(\.\/)?/, "", name) } index(files, " " name " ")' SHA256SUMS |
+        sha256sum -c --quiet -) || fail "the backup is damaged"
+    need_image "$1/12-dtb.img" "$1/14-kernel.img"
+}
+
+# An image goes to the board and is checked there; nothing is written yet.
+stage_image() {  # file, partition number
+    adb push "$1" "$TMP/llm630-$2.img" > /dev/null
+    board "echo '$(hash_of "$1")  $TMP/llm630-$2.img' | sha256sum -c - > /dev/null"
+}
+
+flash_image() {  # file, partition number; after stage_image
     local size
     size="$(stat -c %s "$1")"
     say "writing $(basename "$1") to ${PARTITIONS[$2 - 1]%:*}"
-    board "touch $WRITTEN"
-    adb push "$1" /tmp/llm630.img > /dev/null
-    board "echo '$(hash_of "$1")  /tmp/llm630.img' | sha256sum -c - > /dev/null
-        dd if=/tmp/llm630.img of=${DISK}p$2 bs=1M conv=fsync 2> /dev/null
-        rm /tmp/llm630.img; echo 3 > /proc/sys/vm/drop_caches"
+    board "touch $WRITTEN
+        echo '$(hash_of "$1")  $TMP/llm630-$2.img' | sha256sum -c - > /dev/null
+        dd if=$TMP/llm630-$2.img of=${DISK}p$2 bs=1M conv=fsync 2> /dev/null
+        rm $TMP/llm630-$2.img; echo 3 > /proc/sys/vm/drop_caches"
     [ "$(board_hash "$2" "$size")" = "$(hash_of "$1")" ] ||
         fail "${PARTITIONS[$2 - 1]%:*} was not written correctly: do not switch the board off, try again"
 }
 
-# Slot B must start the stock system when 6.18 does not.
+write_image() {  # file, partition number
+    stage_image "$@"
+    flash_image "$@"
+}
+
+# Slot B must start the stock system when the kernel in slot A does not.
 check_slot_b() {
     [ "$(board_hash 15 "$(stat -c %s "$KERNEL")")" != "$(hash_of "$KERNEL")" ] ||
-        fail "slot B has the 6.18 kernel, not the stock one"
+        fail "slot B has the kernel to write, not the stock one"
     [ "$(board "head -c 8 ${DISK}p15 | od -An -tx4" | awk '{print $2}')" = 55543322 ] ||
         fail "slot B has no kernel"
 }
@@ -184,6 +243,64 @@ install_rootfs() {
     close_staging
 }
 
+# Puts the modules of one kernel, from a tar file on the board, into Debian. Those of other
+# kernels stay. All that can fail is done next to the installed modules; these change only at
+# the end, by renaming, and come back when that fails.
+put_modules() {  # tar file on the board, its hash, release, "depmod" or "as-is"
+    local new=.llm630-new/lib/modules
+    board "cd $MODDIR
+        rm -rf .llm630-new .llm630-old
+        mkdir -p $new
+        if ! { echo '$2  $1' | sha256sum -c - > /dev/null && tar -xf $1 -C $new &&
+                { [ $4 = as-is ] || depmod -b $MODDIR/.llm630-new $3; } &&
+                [ -s $new/$3/modules.dep ]; }; then
+            rm -rf .llm630-new $1
+            echo 'the modules of $3 are not complete; those on the board are as before'
+            exit 1
+        fi
+        [ ! -d $3 ] || mv $3 .llm630-old
+        if ! mv $new/$3 $3; then
+            [ ! -d .llm630-old ] || mv .llm630-old $3
+            rm -rf .llm630-new $1
+            echo 'the modules of $3 could not be put in place; those on the board are as before'
+            exit 1
+        fi
+        rm -rf .llm630-new .llm630-old $1
+        sync"
+}
+
+check_release() {
+    [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+[-+.0-9a-z]*$ ]] || fail "not a kernel release: $1"
+}
+
+install_modules() {  # directory with the name of the kernel's release
+    local release hash
+    release="$(basename "$1")"
+    check_release "$release"
+    say "copying the modules of $release"
+    tar -C "$(dirname "$1")" --owner=0 --group=0 --exclude="$release/build" -cf "$TOP/build/modules.tar" "$release"
+    hash="$(hash_of "$TOP/build/modules.tar")"
+    adb push "$TOP/build/modules.tar" "$TMP/llm630-modules.tar" > /dev/null
+    rm "$TOP/build/modules.tar"
+    put_modules "$TMP/llm630-modules.tar" "$hash" "$release" depmod
+}
+
+# The modules that a backup has for its kernel. Without a Debian on the board there is no place
+# for them.
+restore_modules() {  # modules-RELEASE.tar of a backup
+    local release
+    release="$(basename "$1" .tar)"
+    release="${release#modules-}"
+    check_release "$release"
+    if ! board "[ -d $MODDIR ]"; then
+        say "no Debian on the board: the modules of the backup are left out"
+        return 0
+    fi
+    say "putting back the modules of $release"
+    adb push "$1" "$TMP/llm630-modules.tar" > /dev/null
+    put_modules "$TMP/llm630-modules.tar" "$(hash_of "$1")" "$release" as-is
+}
+
 # Returns when the board runs a new start of the given kernel version.
 restart() {
     local old id
@@ -201,11 +318,14 @@ restart() {
         if [ -z "$id" ] || [ "$id" = "$old" ]; then continue; fi
         case "$(timeout 10 adb shell uname -r 2> /dev/null < /dev/null | tr -d '\r')" in
             "$1".*) return 0 ;;
-            4.19.*) fail "the stock system started instead; its log of the other one is in /sys/fs/pstore" ;;
+            4.19.*) fail "the stock system started instead; its log of the other one is in /sys/fs/pstore or /var/lib/systemd/pstore" ;;
         esac
     done
     fail "the board does not answer on adb after three minutes"
 }
+
+# A test takes the functions above and stops here.
+[ "${BASH_SOURCE[0]}" = "$0" ] || return 0
 
 want=
 case "${1:-}" in
@@ -243,16 +363,53 @@ case "${1:-}" in
             fail "Debian started, but something failed; see: systemctl --failed"
         say "installed; the backup is in $BACKUP"
         ;;
+    kernel)
+        version="${2:-}"
+        KERNEL="$TOP/build/kernel-$version/kernel_signed.img"
+        DTB="$TOP/build/kernel-$version/dtb_signed.img"
+        if [ -z "$version" ] || [ ! -s "$KERNEL" ] || [ ! -s "$DTB" ]; then
+            fail "usage: ./install.sh kernel VERSION, after kernel/VERSION/build.sh"
+        fi
+        modules=("$TOP/build/kernel-$version/modules/lib/modules/$version".*)
+        if [ ${#modules[@]} != 1 ] || [ ! -f "${modules[0]}/modules.dep" ]; then
+            fail "no modules in build/kernel-$version"
+        fi
+        need_image "$KERNEL" "$DTB"
+        find_board
+        [ "$SYSTEM$SLOT" = debianA ] || fail "this needs our Debian, running from slot A; see: ./install.sh install"
+        check_slot_b
+        echo "This works only on the M5Stack LLM630 Compute Kit. It will"
+        echo "- save dtb and kernel of slot A and the modules of that kernel in backups/ on this computer"
+        echo "- put the modules of $(basename "${modules[0]}") into /lib/modules"
+        echo "- write the $version kernel to slot A"
+        echo "- restart the board"
+        confirm "Do not switch the board off until it is done. Continue?"
+        backup 12 14
+        # All that comes over USB first: when that fails, the board is as it was.
+        stage_image "$DTB" 12
+        stage_image "$KERNEL" 14
+        install_modules "${modules[0]}"
+        flash_image "$DTB" 12
+        flash_image "$KERNEL" 14
+        restart "$version"
+        timeout 120 adb shell systemctl is-system-running --wait < /dev/null > /dev/null ||
+            fail "Debian started, but something failed; see: systemctl --failed"
+        say "runs $(text 'uname -r'); the kernel before is in $BACKUP"
+        ;;
     restore)
         dir="${2:-}"
-        [ -f "$dir/SHA256SUMS" ] || fail "usage: ./install.sh restore BACKUP_DIR"
-        (cd "$dir" && grep -E '(12-dtb|14-kernel)\.img$' SHA256SUMS | sha256sum -c --quiet -) ||
-            fail "the backup is damaged"
-        need_image "$dir/12-dtb.img" "$dir/14-kernel.img"
+        check_backup "$dir"
         find_board
-        confirm "Write kernel and dtb of $dir to slot A?"
-        write_image "$dir/12-dtb.img" 12
-        write_image "$dir/14-kernel.img" 14
+        if [ -z "$MODULES" ]; then
+            confirm "Write kernel and dtb of $dir to slot A?"
+        else
+            confirm "Write kernel and dtb of $dir to slot A, and the modules of that kernel to Debian?"
+        fi
+        stage_image "$dir/12-dtb.img" 12
+        stage_image "$dir/14-kernel.img" 14
+        [ -z "$MODULES" ] || restore_modules "$dir/$MODULES"
+        flash_image "$dir/12-dtb.img" 12
+        flash_image "$dir/14-kernel.img" 14
         say "done; restart the board to use them"
         ;;
     *)

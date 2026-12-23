@@ -47,6 +47,8 @@ We wrote the following two components in `kernel/6.18/axera_osal/`. We did not u
 - **OSAL** (`osal_*.c`): implements the functions that the drivers call, using the functions of the 6.18 kernel. It is built as `ax_osal.ko`.
 - **Conversion script** ([prepare.py](https://github.com/owhinata/llm630/blob/528092698774ce892c6c54ff96a8bbcb22518878/kernel/6.18/axera_osal/prepare.py)): converts the SDK's objects into objects that can be linked into 6.18 modules.
 
+The OSAL for Linux 7.3 is separate and is in `kernel/7.3/axera_osal/`. It adds compatibility functions for the semaphore structure and the platform driver registration, both of which changed in 7.3, and a wait for interrupts before a clock stops. The clock functions are in `osal_clk.c`, separate from `osal_dev.c` ([The Linux 7.3 kernel](kernel_7.3.md#axeras-drivers)).
+
 ### What the OSAL provides
 
 | File | What it provides |
@@ -186,6 +188,7 @@ Only the NPU has a frequency scaling (devfreq) device. Its governor is `performa
 ## Unverified items
 
 - **NPU processing times out for some models.** With some of the models that run the DepthToSpace operation on the NPU (10 of the 28 tested), the NPU processing does not complete and times out after about 31 seconds (2026-12-22). A model that runs after the timeout works normally. Doing the rearrangement (depth-to-space) on the CPU avoids the problem. The cause is unknown. Whether it also occurs on the stock kernel is unverified ([Super-resolution study](super_resolution.md)).
+- **Whether the timing problem of `ax_venc` stopping its clock occurs on 6.18 is unverified.** At the end of its probe, `ax_venc` starts a command and stops the clock of the encoder about 0.3 ms later, without waiting for the interrupt. If the CPU that takes the interrupt cannot handle it in that time, the interrupt cannot be cleared through the registers whose clock has stopped, and the handler is called repeatedly without end. On 2026-12-23, the first boot of Linux 7.3.10 failed in this way. The failure was reproduced by loading `ax_venc` while the CPU was writing to the serial console, and the interrupt kept occurring about 150,000 times per second. The OSAL of `kernel/7.3` waits for the interrupts of the device before it stops the clock and does not stop the clock while an interrupt is pending ([AX_OSAL_DEV_clk_disable_unprepare()](https://github.com/owhinata/llm630/blob/3c85f261269e5e2b87243e64d9a4f5b4c307c01d/kernel/7.3/axera_osal/osal_clk.c#L286-L325)). The OSAL of `kernel/6.18` does not have this fix. With 6.18.70, the boot has not failed, but no test has been run under the same conditions. For the measured values and the fix, see [The Linux 7.3 kernel](kernel_7.3.md#waiting-for-interrupts-before-a-clock-stops).
 - The functions of the video decoder, image analysis (`ax_ive`), stitching of multiple cameras (`ax_avs`) and audio are untested.
 - HDR and the AI-based ISP (AI-ISP) are untested.
 - When a program exits, the drivers sometimes print warnings. They have not affected operation. Whether they also appear on the stock kernel is unverified.
