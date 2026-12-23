@@ -76,21 +76,29 @@ Before the clock functions of the OSAL (`osal_clk.c`) stop a clock, they wait un
 
 With the configuration of the 6.18 kernel (`PREEMPT_NONE`), the kernel does not count preemption (`CONFIG_PREEMPT_COUNT` disabled). In this configuration, the OSAL cannot detect a caller that holds a spinlock with interrupts enabled. On 6.18, the caller therefore neither checks the interrupts nor stops the clock, and passes the stop to the work. The work stops the clock if no interrupt is pending, and checks every 20 ms if one is pending.
 
+The reproduction of the race and the test of the deferred stop were carried out with the following steps. Both tables below are results of these steps.
+
+1. Put a temporary configuration file with the 2 lines `blacklist ax_venc` and `blacklist ax_jenc` in `/etc/modprobe.d/`. `ax_jenc` depends on `ax_venc`, so both are specified.
+2. Reboot. The modules cannot be unloaded, so the board was rebooted before every load.
+3. Before the load, check that `/proc/interrupts` has no line for `ax_venc` and that the 3 counters are 0. This was the state in every run.
+4. Run `modprobe ax_venc` while kernel messages are written under the conditions of the table. The counter values in the tables are increases from the 0 of step 3.
+5. After all tests, delete the configuration file and reboot.
+
 The results with this implementation are as follows (2026-12-24, 6.18.70).
 
 | Item | Result |
 |---|---|
 | Boot, app tests, H.264 encoding | Debian started and loaded the 14 modules of the boot. After the boot, `clk_atomic_stops` was 2, and `clk_irq_waits` and `clk_late_stops` were 0. All tests of camera_detect, webrtc_detect, npu_llm (3 each) and onnxruntime_benchmark (7) passed. While 120 frames were encoded as H.264, the interrupt count of `ax_venc` increased by 120, and `clk_atomic_stops` increased from 2 to 122. `clk_late_stops` stayed 0. After the encoding, the clock of the encoder was stopped (verified with the value of the clock control register) |
-| Reproduction of the race | `ax_venc` was loaded on CPU1 while CPU0 was writing 400-character lines to the serial console (115200 bps). In 2 of 5 runs, `clk_late_stops` became 1 (an interrupt was pending at the first check of the work, and the work stopped the clock after the interrupt had been handled. In the kernel log, the completion of the stop was written 65 ms after the warning about the deferred stop). `clk_irq_waits` stayed 0. The interrupt occurred only once in every run |
-| Deferred clock stop | `ax_venc` was loaded while 280-character lines were written at 9600 bps (the task that writes the lines ran with `SCHED_FIFO`, 1 run). `clk_late_stops` became 1, and the completion of the stop was written 639 ms after the warning about the deferred stop. The clock of the encoder kept running until the interrupt had been handled (verified with the value of the clock control register). The interrupt occurred only once |
+| Reproduction of the race | `ax_venc` was loaded on CPU1 while CPU0 was writing 400-character lines to the serial console (115200 bps; 5 runs, with a reboot before each). In 2 of 5 runs, `clk_late_stops` increased from 0 to 1 (an interrupt was pending at the first check of the work, and the work stopped the clock after the interrupt had been handled. In the kernel log, the completion of the stop was written 65 ms after the warning about the deferred stop). In all 5 runs, `clk_atomic_stops` increased from 0 to 1 and `clk_irq_waits` stayed 0. The interrupt occurred only once in every run |
+| Deferred clock stop | After a reboot with the same steps, `ax_venc` was loaded while 280-character lines were written at 9600 bps (the task that writes the lines ran with `SCHED_FIFO`, 1 run). `clk_late_stops` and `clk_atomic_stops` increased from 0 to 1, and the completion of the stop was written 639 ms after the warning about the deferred stop. The clock of the encoder kept running until the interrupt had been handled (verified with the value of the clock control register). The interrupt occurred only once |
 
 The following table shows the results with the implementation before this change ([2764fd0](https://github.com/owhinata/llm630/blob/2764fd0edf1d8f54da2e61fc700caf4f9907b6d9/kernel/6.18/axera_osal/osal_clk.c#L289-L331)), in which the caller waits for the interrupts in place (2026-12-23, 6.18.70). In that implementation, a caller judged as able to sleep waited for the interrupts in place.
 
 | Item | Result |
 |---|---|
 | Boot, app tests, H.264 encoding | Debian started and loaded the 14 modules of the boot. All tests of camera_detect, webrtc_detect, npu_llm (3 each) and onnxruntime_benchmark (7) passed. While 120 frames were encoded as H.264, the interrupt count of `ax_venc` increased by 120. `clk_irq_waits`, `clk_late_stops` and `clk_atomic_stops` stayed 0 throughout |
-| Reproduction of the race | `ax_venc` was loaded on CPU1 while CPU0 was writing 400-character lines to the serial console (115200 bps). In 2 of 3 runs, `clk_irq_waits` became 1 (an interrupt was pending when the clock was to stop, and the OSAL waited until it was handled). In 2 runs with 80-character lines, no wait occurred. The interrupt occurred only once in every run |
-| Deferred clock stop | `ax_venc` was loaded while 280-character lines were written at 9600 bps. In 1 run with a higher priority (`SCHED_FIFO`) of the task that writes the lines, `clk_late_stops` became 1, and the clock stopped after the interrupt had been handled. In 1 run without the higher priority, `clk_irq_waits` stayed 0. The interrupt occurred only once in both runs |
+| Reproduction of the race | `ax_venc` was loaded on CPU1 while CPU0 was writing 400-character lines to the serial console (115200 bps; with a reboot before each run). In 2 of 3 runs, `clk_irq_waits` increased from 0 to 1 (an interrupt was pending when the clock was to stop, and the OSAL waited until it was handled). In 2 runs with 80-character lines, no wait occurred (`clk_irq_waits` stayed 0). The interrupt occurred only once in every run |
+| Deferred clock stop | After a reboot with the same steps, `ax_venc` was loaded while 280-character lines were written at 9600 bps. In 1 run with a higher priority (`SCHED_FIFO`) of the task that writes the lines, `clk_late_stops` increased from 0 to 1, and the clock stopped after the interrupt had been handled. In 1 run without the higher priority, `clk_irq_waits` stayed 0. The interrupt occurred only once in both runs |
 
 6.18 and 7.3 differ in the following 2 points.
 
