@@ -52,7 +52,9 @@ inference.
 
 The OSAL here (`axera_osal/osal_clk.c`) waits for the interrupts of a device before it stops the device's
 clock, up to 100 ms. When an interrupt is still pending then, the clock stays on and stops after the interrupt
-has been answered. `/sys/module/ax_osal/parameters/clk_irq_waits` counts the waits and `clk_late_stops` the
-clocks that stayed on. With the interrupt of `ax_venc` held back for 0.3 s, the clock stayed on until 25 ms
-after the handler had run, and the interrupt came once (measured 2026-12-23). `tests/osal_clk.sh` runs this
-code on the computer, without a board. The OSAL of `kernel/6.18` does not wait.
+has been answered. A caller that cannot sleep leaves both the check and the stop to a work.
+`/sys/module/ax_osal/parameters/clk_irq_waits` counts the waits, `clk_late_stops` the clocks that stayed on
+and `clk_atomic_stops` the callers that could not sleep. With the interrupt of `ax_venc` held back for 0.3 s,
+the clock stayed on until 25 ms after the handler had run, and the interrupt came once (measured 2026-12-23,
+with the build before the handling of a caller that cannot sleep; that build is not on the board).
+`tests/osal_clk.sh` runs this code on the computer, without a board. The OSAL of `kernel/6.18` does not wait.
