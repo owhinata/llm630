@@ -4,13 +4,18 @@
 # Usage: ./install.sh check          # what is on the board; changes nothing
 #        ./install.sh backup         # copy all boot partitions to backups/<date>
 #        ./install.sh install        # back up, install, restart; asks before it writes
+#        ./install.sh kernel VERSION # give the installed Debian another kernel, 6.18 or 7.3; asks, too
 #        ./install.sh restore DIR    # write kernel and dtb of a backup to slot A; asks, too
-#   Needs the results of kernel/6.18/build.sh and rootfs/build.sh.
+#   Needs the results of kernel/6.18/build.sh and rootfs/build.sh; "kernel" those of
+#   kernel/VERSION/build.sh.
 #
 # Slot A gets the 6.18 kernel, slot B keeps the stock one, or gets a copy of it when the board
 # still runs it from A. The stock root file system stays; Debian goes to its directory
 # /debian13. An installed Debian becomes /debian13.old; its /home, Wi-Fi networks and SSH host
 # keys are taken over. The /home on the microSD card is not touched.
+#
+# "kernel" saves dtb and kernel of slot A in backups/, writes those of build/kernel-VERSION
+# there, adds their modules to /lib/modules and restarts. Debian and slot B stay as they are.
 set -euo pipefail
 
 TOP="$(cd "$(dirname "$0")" && pwd)"
@@ -77,7 +82,7 @@ find_board() {
     [ "$got" = "${want%$'\n'}" ] || fail "this board has other partitions than the LLM630 Compute Kit"
     case "$(board 'uname -r')" in
         4.19.*) SYSTEM=stock ;;
-        6.18.*) SYSTEM=debian ;;
+        6.18.* | 7.3.*) SYSTEM=debian ;;
         *) fail "unknown system on the board" ;;
     esac
     if [ "$SYSTEM" = debian ]; then
@@ -101,7 +106,7 @@ open_staging() {
 }
 close_staging() { board "rm -r $STAGING; umount $MNT; rmdir $MNT"; }
 
-backup() {
+backup() {  # [partition numbers; all without]
     local dir i=0 file
     dir="$TOP/backups/$(date +%Y%m%d-%H%M%S)"
     mkdir -p "$dir"
@@ -109,6 +114,7 @@ backup() {
     open_staging
     for p in "${PARTITIONS[@]}"; do
         i=$((i + 1)) file="$dir/$(printf %02d $i)-${p%:*}.img"
+        [ $# = 0 ] || [[ " $* " = *" $i "* ]] || continue
         board "cp ${DISK}p$i $STAGING/part; chmod a+r $STAGING/part"
         adb pull "$STAGING/part" "$file" > /dev/null
         [ "$(hash_of "$file")" = "$(board_hash $i $((${p#*:} * 1024)))" ] || fail "bad copy of ${p%:*}"
@@ -184,6 +190,25 @@ install_rootfs() {
     close_staging
 }
 
+# Puts the modules of one kernel into the Debian that runs. Those of other kernels stay.
+install_modules() {  # directory with the name of the kernel's release
+    local release tar=/tmp/llm630-modules.tar
+    release="$(basename "$1")"
+    [[ "$release" =~ ^[0-9]+\.[0-9]+\.[0-9]+[-+.0-9a-z]*$ ]] || fail "not a kernel release: $release"
+    say "copying the modules of $release"
+    tar -C "$(dirname "$1")" --owner=0 --group=0 --exclude="$release/build" -cf "$TOP/build/modules.tar" "$release"
+    adb push "$TOP/build/modules.tar" $tar > /dev/null
+    board "echo '$(hash_of "$TOP/build/modules.tar")  $tar' | sha256sum -c - > /dev/null
+        cd /lib/modules
+        rm -rf llm630-new llm630-old; mkdir llm630-new
+        tar -xf $tar -C llm630-new; rm $tar
+        [ ! -d $release ] || mv $release llm630-old
+        mv llm630-new/$release $release
+        rm -rf llm630-new llm630-old
+        depmod $release; sync"
+    rm "$TOP/build/modules.tar"
+}
+
 # Returns when the board runs a new start of the given kernel version.
 restart() {
     local old id
@@ -201,7 +226,7 @@ restart() {
         if [ -z "$id" ] || [ "$id" = "$old" ]; then continue; fi
         case "$(timeout 10 adb shell uname -r 2> /dev/null < /dev/null | tr -d '\r')" in
             "$1".*) return 0 ;;
-            4.19.*) fail "the stock system started instead; its log of the other one is in /sys/fs/pstore" ;;
+            4.19.*) fail "the stock system started instead; its log of the other one is in /sys/fs/pstore or /var/lib/systemd/pstore" ;;
         esac
     done
     fail "the board does not answer on adb after three minutes"
@@ -242,6 +267,36 @@ case "${1:-}" in
         timeout 120 adb shell systemctl is-system-running --wait < /dev/null > /dev/null ||
             fail "Debian started, but something failed; see: systemctl --failed"
         say "installed; the backup is in $BACKUP"
+        ;;
+    kernel)
+        version="${2:-}"
+        KERNEL="$TOP/build/kernel-$version/kernel_signed.img"
+        DTB="$TOP/build/kernel-$version/dtb_signed.img"
+        if [ -z "$version" ] || [ ! -s "$KERNEL" ] || [ ! -s "$DTB" ]; then
+            fail "usage: ./install.sh kernel VERSION, after kernel/VERSION/build.sh"
+        fi
+        modules=("$TOP/build/kernel-$version/modules/lib/modules/$version".*)
+        if [ ${#modules[@]} != 1 ] || [ ! -f "${modules[0]}/modules.dep" ]; then
+            fail "no modules in build/kernel-$version"
+        fi
+        need_image "$KERNEL" "$DTB"
+        find_board
+        [ "$SYSTEM$SLOT" = debianA ] || fail "this needs our Debian, running from slot A; see: ./install.sh install"
+        check_slot_b
+        echo "This works only on the M5Stack LLM630 Compute Kit. It will"
+        echo "- save dtb and kernel of slot A in backups/ on this computer"
+        echo "- put the modules of $(basename "${modules[0]}") into /lib/modules"
+        echo "- write the $version kernel to slot A"
+        echo "- restart the board"
+        confirm "Do not switch the board off until it is done. Continue?"
+        backup 12 14
+        install_modules "${modules[0]}"
+        write_image "$DTB" 12
+        write_image "$KERNEL" 14
+        restart "$version"
+        timeout 120 adb shell systemctl is-system-running --wait < /dev/null > /dev/null ||
+            fail "Debian started, but something failed; see: systemctl --failed"
+        say "runs $(text 'uname -r'); the kernel before is in $BACKUP"
         ;;
     restore)
         dir="${2:-}"
