@@ -22,6 +22,7 @@
 #define IRQS 2
 
 struct clk {
+	bool got;	/* the device has it */
 	int count;	/* starts without their stop, as the clock framework counts them */
 	int fail;	/* what the next clk_prepare_enable() returns */
 };
@@ -39,6 +40,8 @@ static void (*after_look)(void);	/* runs once, when a look at an interrupt found
 static bool atomic;
 static int locks_held, sleeps, messages;
 static void *memory[4];
+static bool no_memory;		/* devm_kzalloc() fails */
+static int no_action;		/* what devm_add_action_or_reset() fails with */
 static void (*action)(void *);
 static void *action_data;
 
@@ -143,16 +146,38 @@ void *devm_kzalloc(struct device *dev, size_t size, int flags)
 
 	(void)dev;
 	(void)flags;
-	for (i = 0; i < sizeof(memory) / sizeof(memory[0]); i++) {
+	may_sleep("devm_kzalloc()");
+	for (i = 0; !no_memory && i < sizeof(memory) / sizeof(memory[0]); i++) {
 		if (!memory[i])
 			return memory[i] = calloc(1, size);
 	}
 	return NULL;
 }
 
-int devm_add_action(struct device *dev, void (*fn)(void *), void *data)
+void devm_kfree(struct device *dev, const void *p)
+{
+	size_t i;
+
+	(void)dev;
+	for (i = 0; i < sizeof(memory) / sizeof(memory[0]); i++) {
+		if (memory[i] && memory[i] == p) {
+			free(memory[i]);
+			memory[i] = NULL;
+			return;
+		}
+	}
+	fail("devm_kfree() of what devm_kzalloc() did not give");
+}
+
+/* As in the kernel: when the action cannot be kept, it runs at once. */
+int devm_add_action_or_reset(struct device *dev, void (*fn)(void *), void *data)
 {
 	(void)dev;
+	may_sleep("devm_add_action_or_reset()");
+	if (no_action) {
+		fn(data);
+		return no_action;
+	}
 	action = fn;
 	action_data = data;
 	return 0;
@@ -206,11 +231,32 @@ struct clk *devm_clk_get(struct device *dev, const char *id)
 {
 	(void)dev;
 	(void)id;
+	may_sleep("devm_clk_get()");
+	the_clk.got = true;
 	return &the_clk;
+}
+
+/* The clock framework follows what it gets: only the clock of the test will do. */
+static bool is_clock(struct clk *clk, const char *what)
+{
+	CHECK(clk == &the_clk, "%s got %p, which is not the clock", what, (void *)clk);
+	CHECK(clk != &the_clk || the_clk.got, "%s got the clock after it was given back", what);
+	return clk == &the_clk;
+}
+
+void devm_clk_put(struct device *dev, struct clk *clk)
+{
+	(void)dev;
+	if (!is_clock(clk, "devm_clk_put()"))
+		return;
+	CHECK(clk->count == 0, "the clock was given back with %d starts", clk->count);
+	clk->got = false;
 }
 
 int clk_enable(struct clk *clk)
 {
+	if (!is_clock(clk, "clk_enable()"))
+		return -EINVAL;
 	clk->count++;
 	return 0;
 }
@@ -218,6 +264,8 @@ int clk_enable(struct clk *clk)
 int clk_prepare_enable(struct clk *clk)
 {
 	may_sleep("clk_prepare_enable()");
+	if (!is_clock(clk, "clk_prepare_enable()"))
+		return -EINVAL;
 	if (clk->fail)
 		return clk->fail;
 	clk->count++;
@@ -229,6 +277,8 @@ void clk_disable_unprepare(struct clk *clk)
 	int irq;
 
 	may_sleep("clk_disable_unprepare()");
+	if (!is_clock(clk, "clk_disable_unprepare()"))
+		return;
 	if (clk->count == 0) {
 		fail("the clock was stopped more often than started");
 		return;
@@ -240,19 +290,20 @@ void clk_disable_unprepare(struct clk *clk)
 		      "the clock stopped while interrupt %d was pending", irq);
 }
 
-bool __clk_is_enabled(struct clk *clk) { return clk->count > 0; }
+bool __clk_is_enabled(struct clk *clk)
+{
+	return is_clock(clk, "__clk_is_enabled()") && clk->count > 0;
+}
 
 int clk_set_rate(struct clk *clk, unsigned long rate)
 {
-	(void)clk;
 	(void)rate;
-	return 0;
+	return is_clock(clk, "clk_set_rate()") ? 0 : -EINVAL;
 }
 
 unsigned long clk_get_rate(struct clk *clk)
 {
-	(void)clk;
-	return 0;
+	return is_clock(clk, "clk_get_rate()") ? 24000000 : 0;
 }
 
 /* The test's side. */
@@ -262,7 +313,8 @@ static unsigned int waits, lates, atomics;
 
 static bool queued(void) { return late && late->queued; }
 
-static void begin(const char *what, int interrupts)
+/* A test starts with a device that has its interrupts and not yet its clock. */
+static void prepare(const char *what, int interrupts)
 {
 	int irq;
 
@@ -278,11 +330,18 @@ static void begin(const char *what, int interrupts)
 	atomic = false;
 	sleeps = 0;
 	messages = 0;
-	clk = AX_OSAL_DEV_devm_clk_get(&the_pdev, "clk");
-	CHECK(clk == &the_clk && action, "the clock has no entry");
+	no_memory = false;
+	no_action = 0;
 	waits = clk_irq_waits;
 	lates = clk_late_stops;
 	atomics = clk_atomic_stops;
+}
+
+static void begin(const char *what, int interrupts)
+{
+	prepare(what, interrupts);
+	clk = AX_OSAL_DEV_devm_clk_get(&the_pdev, "clk");
+	CHECK(clk == &the_clk && action, "the clock has no entry");
 }
 
 /* The driver is gone: its interrupts are free, then the clock is given back. */
@@ -296,6 +355,7 @@ static void end(void)
 	if (action)
 		action(action_data);
 	action = NULL;
+	the_clk.got = false;
 	CHECK(the_clk.count == 0, "%d starts of the clock are left at the end", the_clk.count);
 	CHECK(!queued(), "the work is still queued at the end");
 	CHECK(!locks_held, "a spinlock is held at the end");
@@ -549,6 +609,50 @@ static void start_fails(void)
 	end();
 }
 
+/*
+ * The fourth review of PR #18: a clock without its entry stops at once, whatever the caller
+ * and the interrupts are. The driver must not get one. ax_npu and ax_vo go on with the error
+ * that they get in its place, so the test does too.
+ */
+static void no_clock_for_the_driver(int error)
+{
+	CHECK(IS_ERR(clk) && PTR_ERR(clk) == error, "the driver got %p, not the error %d",
+	      clk, error);
+	CHECK(!the_clk.got, "the clock was not given back");
+	CHECK(!action && ax_clk_owners.next == &ax_clk_owners && !memory[0], "an entry is left");
+	CHECK(ON() != 0 && the_clk.count == 0, "an error was switched on");
+	if (the_clk.count)
+		command(1, NEVER);
+	atomic = true;
+	OFF();
+	atomic = false;
+	CHECK(!late, "the work was queued");
+	if (IS_ERR(clk)) {
+		CHECK(AX_OSAL_DEV_clk_enable(clk) == error && !SEEN(), "an error counts as on");
+		CHECK(AX_OSAL_DEV_clk_set_rate(clk, 1) == error && !AX_OSAL_DEV_clk_get_rate(clk),
+		      "an error has a rate");
+	}
+}
+
+static void no_memory_for_the_entry(void)
+{
+	prepare("no memory for the entry: the driver gets the error and no clock", 1);
+	no_memory = true;
+	clk = AX_OSAL_DEV_devm_clk_get(&the_pdev, "clk");
+	no_clock_for_the_driver(-ENOMEM);
+	end();
+}
+
+static void no_release_for_the_entry(void)
+{
+	prepare("the release of the entry cannot be kept: the driver gets the error and no clock",
+		1);
+	no_action = -ENOMEM;
+	clk = AX_OSAL_DEV_devm_clk_get(&the_pdev, "clk");
+	no_clock_for_the_driver(-ENOMEM);
+	end();
+}
+
 int main(void)
 {
 	no_interrupt();
@@ -563,6 +667,8 @@ int main(void)
 	started_twice();
 	device_goes();
 	start_fails();
+	no_memory_for_the_entry();
+	no_release_for_the_entry();
 	if (failed) {
 		printf("# %d of %d tests failed\n", failed, tests);
 		return 1;

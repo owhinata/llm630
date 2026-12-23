@@ -8,6 +8,7 @@
 #ifndef TESTS_OSAL_CLK_KMOCK_H_
 #define TESTS_OSAL_CLK_KMOCK_H_
 
+#include <errno.h>
 #include <stdbool.h>
 #include <stddef.h>
 
@@ -76,7 +77,8 @@ struct platform_device {
 };
 #define GFP_KERNEL 0
 void *devm_kzalloc(struct device *dev, size_t size, int flags);
-int devm_add_action(struct device *dev, void (*action)(void *), void *data);
+void devm_kfree(struct device *dev, const void *p);
+int devm_add_action_or_reset(struct device *dev, void (*action)(void *), void *data);
 void kmock_log(struct device *dev, const char *text);
 #define dev_warn_ratelimited(dev, text) kmock_log(dev, text)
 #define dev_info_ratelimited(dev, text) kmock_log(dev, text)
@@ -91,8 +93,12 @@ bool irq_has_action(unsigned int irq);
 bool synchronize_hardirq(unsigned int irq);
 
 struct clk;
-#define IS_ERR_OR_NULL(ptr) (!(ptr))
+#define ERR_PTR(error) ((void *)(long)(error))
+#define PTR_ERR(ptr) ((long)(ptr))
+#define IS_ERR(ptr) ((unsigned long)(ptr) >= (unsigned long)-4095)
+#define IS_ERR_OR_NULL(ptr) (!(ptr) || IS_ERR(ptr))
 struct clk *devm_clk_get(struct device *dev, const char *id);
+void devm_clk_put(struct device *dev, struct clk *clk);
 int clk_enable(struct clk *clk);
 int clk_prepare_enable(struct clk *clk);
 void clk_disable_unprepare(struct clk *clk);

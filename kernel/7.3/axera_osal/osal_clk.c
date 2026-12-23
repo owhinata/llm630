@@ -5,6 +5,7 @@
 #include <linux/clk-provider.h>
 #include <linux/delay.h>
 #include <linux/device.h>
+#include <linux/err.h>
 #include <linux/interrupt.h>
 #include <linux/irq.h>
 #include <linux/irqdesc.h>
@@ -32,6 +33,9 @@
  * The clock framework counts as before: every stop that the driver asks for is done once,
  * at once or later. "owed" are the stops that are still to be done. While there are some,
  * the clock runs although the driver has it off, and the driver is told that it is off.
+ *
+ * A driver gets a clock only together with this entry, so the functions below find none only
+ * for NULL, which the clock framework takes for a clock that is not there.
  */
 struct ax_clk_owner {
 	struct list_head list;
@@ -179,18 +183,25 @@ static void ax_clk_forget(void *data)
 	spin_unlock_irqrestore(&ax_clk_owners_lock, flags);
 }
 
+/*
+ * Without its entry a clock would stop at once, with an interrupt pending or where the caller
+ * cannot sleep. So a clock whose entry cannot be made is given back, and the driver gets the
+ * error, as it does when devm_clk_get() itself has no memory.
+ */
 void *AX_OSAL_DEV_devm_clk_get(struct platform_device *pdev, const char *id)
 {
 	struct clk *clk = devm_clk_get(&pdev->dev, id);
 	struct ax_clk_owner *owner;
 	unsigned long flags;
+	int ret;
 
 	if (IS_ERR_OR_NULL(clk))
 		return clk;
-	/* Without the entry the clock works as before, it only stops without the wait. */
 	owner = devm_kzalloc(&pdev->dev, sizeof(*owner), GFP_KERNEL);
-	if (!owner)
-		return clk;
+	if (!owner) {
+		devm_clk_put(&pdev->dev, clk);
+		return ERR_PTR(-ENOMEM);
+	}
 	owner->clk = clk;
 	owner->pdev = pdev;
 	spin_lock_init(&owner->lock);
@@ -198,14 +209,26 @@ void *AX_OSAL_DEV_devm_clk_get(struct platform_device *pdev, const char *id)
 	spin_lock_irqsave(&ax_clk_owners_lock, flags);
 	list_add(&owner->list, &ax_clk_owners);
 	spin_unlock_irqrestore(&ax_clk_owners_lock, flags);
-	if (devm_add_action(&pdev->dev, ax_clk_forget, owner))
-		ax_clk_forget(owner);
+	/* On an error ax_clk_forget() has run already: the entry is off the list. */
+	ret = devm_add_action_or_reset(&pdev->dev, ax_clk_forget, owner);
+	if (ret) {
+		devm_kfree(&pdev->dev, owner);
+		devm_clk_put(&pdev->dev, clk);
+		return ERR_PTR(ret);
+	}
 	return clk;
 }
 EXPORT_SYMBOL(AX_OSAL_DEV_devm_clk_get);
 
+/*
+ * ax_npu and ax_vo look only for NULL in what AX_OSAL_DEV_devm_clk_get() gives them and go on
+ * with an error. The clock framework would follow such a pointer, so every function here
+ * refuses it.
+ */
 int AX_OSAL_DEV_clk_enable(void *clk)
 {
+	if (IS_ERR(clk))
+		return PTR_ERR(clk);
 	return clk_enable(clk);
 }
 EXPORT_SYMBOL(AX_OSAL_DEV_clk_enable);
@@ -217,6 +240,8 @@ bool AX_OSAL_DEV_clk_is_enabled(void *clk)
 	unsigned int late = 0, on = 0;
 	unsigned long flags;
 
+	if (IS_ERR(clk))
+		return false;
 	if (owner) {
 		spin_lock_irqsave(&owner->lock, flags);
 		late = owner->owed + owner->taken;
@@ -234,6 +259,8 @@ int AX_OSAL_DEV_clk_prepare_enable(void *clk)
 	bool kept;
 	int ret;
 
+	if (IS_ERR(clk))
+		return PTR_ERR(clk);
 	if (!owner)
 		return clk_prepare_enable(clk);
 	/* A clock that still runs for a stop that is owed stays on in place of that stop. */
@@ -262,6 +289,8 @@ void AX_OSAL_DEV_clk_disable_unprepare(void *clk)
 	unsigned long flags;
 	bool sleeps;
 
+	if (IS_ERR(clk))
+		return;
 	if (!owner) {
 		clk_disable_unprepare(clk);
 		return;
@@ -297,12 +326,16 @@ EXPORT_SYMBOL(AX_OSAL_DEV_clk_disable_unprepare);
 
 int AX_OSAL_DEV_clk_set_rate(void *clk, unsigned long rate)
 {
+	if (IS_ERR(clk))
+		return PTR_ERR(clk);
 	return clk_set_rate(clk, rate);
 }
 EXPORT_SYMBOL(AX_OSAL_DEV_clk_set_rate);
 
 unsigned long AX_OSAL_DEV_clk_get_rate(void *clk)
 {
+	if (IS_ERR(clk))
+		return 0;
 	return clk_get_rate(clk);
 }
 EXPORT_SYMBOL(AX_OSAL_DEV_clk_get_rate);
