@@ -138,10 +138,10 @@ write_image() {  # file, partition number
         fail "${PARTITIONS[$2 - 1]%:*} was not written correctly: do not switch the board off, try again"
 }
 
-# Slot B must start the stock system when 6.18 does not.
+# Slot B must start the stock system when the kernel in slot A does not.
 check_slot_b() {
     [ "$(board_hash 15 "$(stat -c %s "$KERNEL")")" != "$(hash_of "$KERNEL")" ] ||
-        fail "slot B has the 6.18 kernel, not the stock one"
+        fail "slot B has the kernel to write, not the stock one"
     [ "$(board "head -c 8 ${DISK}p15 | od -An -tx4" | awk '{print $2}')" = 55543322 ] ||
         fail "slot B has no kernel"
 }
