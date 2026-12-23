@@ -36,7 +36,7 @@ Source: [`install.sh`](https://github.com/owhinata/llm630/blob/3b972e253d5cf4dcc
 | Device tree | `m5stack-llm630-compute-kit.dts` | The same as for 6.18. The DTB is identical byte for byte |
 | Version string of the kernel | `6.18.70+` | `7.3.10+` |
 | Size of `Image` | 13,776,904 bytes | 14,858,248 bytes |
-| OSAL for Axera's drivers | `kernel/6.18/axera_osal/` | `kernel/7.3/axera_osal/`, with the 3 additions in "[Axera's drivers](#axeras-drivers)" below |
+| OSAL for Axera's drivers | `kernel/6.18/axera_osal/` | `kernel/7.3/axera_osal/`, with additions for the 2 items in "[Differences that the build does not detect](#differences-that-the-build-does-not-detect)" below and an implementation of the behavior of `strncpy()`. The clock functions (`osal_clk.c`) are the same file as for 6.18 |
 
 - onekvm's commit and its base (`v6.18.57`) are the same as for 6.18. `build.sh prepare` excludes the 8 conflicting files from the diff and applies it with `git apply --3way`. Patch `0003` adds the changes of 7 of the 8 files, adapted to 7.3. The remaining file (`drivers/usb/dwc3/drd.c`) stays as in 7.3.10, because onekvm's change to it is only a comment. In `i2c-designware-platdrv.c`, unlike onekvm's change, the probe fails when an extra reset cannot be deasserted ([patch `0003`](https://github.com/owhinata/llm630/blob/21890a3e09e7d752f15c908a0597d554f41cb2b5/kernel/7.3/patches/0003-onekvm-changes-that-conflict-with-linux-7.3.patch)).
 - On arm64, 7.3 does not offer `PREEMPT_NONE` or `PREEMPT_VOLUNTARY`. The stock 4.19 is built with `CONFIG_PREEMPT=y`, so Axera's object files are made for a kernel with preemption.
