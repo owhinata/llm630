@@ -117,6 +117,8 @@ llm630 cmake --build build/onnxruntime_benchmark --target deploy
 ./onnxruntime_benchmark.sh --device cpu --threads 2             # ボード上で実行する
 ```
 
+MobileNet v2 の変換前のモデルは、ボード上の CPU で、推論時間の平均が 156 ms でした（2026-12-23、2 スレッド、10 回の平均、`onnxruntime_perf_test` が生成する入力）。同じ条件で、NPU 用に変換したモデルは 1.15 ms でした。
+
 ### テスト
 
 ```bash
@@ -133,7 +135,7 @@ llm630 ctest --test-dir build/onnxruntime_benchmark             # -LE board を�
 | `not_compiled` | PC（QEMU） | スクリプトが、変換前の形式のモデルを `--device npu` で実行せず、エラーで終了することを検証する |
 | `script` | PC | `onnxruntime_perf_test` のスタブを使い、デバイスに合わないモデル（説明文にだけ `EPContext` と EP の名前を含むモデル、別の EP 用に変換したモデルを含む）と、値が欠けた出力に対するスクリプトの動作を検証する |
 
-PC（QEMU）のテストは、Axera のライブラリの代わりにスタブ（[test/](https://github.com/owhinata/llm630/tree/589e0ea190daf42d6fcac5c28898291c5e8070c7/apps/onnxruntime_benchmark/test)）を使うので、NPU を必要としません。2026-12-23 に、`deploy`、`mobilenetv2`、`ep`、`benchmark` の 4 個が成功することを確認しました。その後、スクリプトにモデルの検査と出力の検査を追加し、`cpu`、`not_compiled`、`script` を追加しました。PC 上の 5 個のテストは、この変更の後も成功しています（2026-12-23）。ボード上の 2 個は、この変更の後は再実行していません。
+PC（QEMU）のテストは、Axera のライブラリの代わりにスタブ（[test/](https://github.com/owhinata/llm630/tree/589e0ea190daf42d6fcac5c28898291c5e8070c7/apps/onnxruntime_benchmark/test)）を使うので、NPU を必要としません。2026-12-23 に、7 個のテスト（ボード上の 2 個、PC 上の 5 個）がすべて成功することを確認しました。
 
 ## オプション
 
@@ -167,7 +169,7 @@ EP は、ONNX Runtime のプラグイン EP の API を使う共有ライブラ�
 - ボードの起動直後は、セッションの作成時間が不正な値になることがあります。`onnxruntime_perf_test` は、セッションの作成時間をシステムの時刻で測定します。ネットワークに接続したボードは、起動後に時刻を同期するので、その間に作成したセッションの作成時間は不正な値になります。推論時間の平均は影響を受けませんでした。
 - EP を指定せずに `NAME-npu2.onnx` を実行すると、ONNX Runtime は、`EPContext` ノードを実行できる EP がないというエラーを返します。
 - EP は、`EPContext` ノード以外のノードを実行しません。そのため、変換前のモデルは、EP を指定しても CPU だけで実行されます。スクリプトは、測定の前にすべてのモデルを検査し、デバイスに合わないモデルがあると、エラーで終了します。`onnxruntime_perf_test` を直接実行するときは、この検査がないので、変換前のモデルを指定すると、CPU での推論時間が測定されます。
-- モデルの検査は、[epcontext.py](https://github.com/owhinata/llm630/blob/589e0ea190daf42d6fcac5c28898291c5e8070c7/apps/onnxruntime_benchmark/src/epcontext.py) が、モデルのグラフのノードを読んで行います。ファイルのほかの部分（モデルの説明文など）に同じ文字列があっても、判定に影響しません。Python の標準ライブラリだけを使います。
+- モデルの検査は、[epcontext.py](https://github.com/owhinata/llm630/blob/589e0ea190daf42d6fcac5c28898291c5e8070c7/apps/onnxruntime_benchmark/src/epcontext.py) が、モデルのグラフのノードを読んで行います。ファイルのほかの部分（モデルの説明文など）に同じ文字列があっても、判定に影響しません。Python の標準ライブラリだけを使います。ボード上での検査時間は、1 個のモデルにつき 0.12〜0.17 s でした（2026-12-23。0.17 s は、170 MB の Inception v4 の変換前のモデル）。
 
     | デバイス | 受け付けるモデル |
     |---|---|
@@ -179,7 +181,6 @@ EP は、ONNX Runtime のプラグイン EP の API を使う共有ライブラ�
 
 ## 未確認事項
 
-- CPU（`--device cpu`）での推論時間は、未測定です。
-- スクリプトにモデルの検査と出力の検査を追加した後は、ボード上での実行を確認していません。確認したのは、PC 上のテストです。
+- CPU（`--device cpu`）での推論時間は、MobileNet v2 以外の 5 個が未測定です。
 - 分類モデルの推論時間のうち、NPU の推論時間と、入出力のコピーなどの時間の内訳は、未測定です。
 - 顔検出モデルを TensorFlow Lite から変換した ONNX が、元のモデルと同じ顔を検出するかは、未確認です。比較したのは、変換後の float の ONNX と、それを NPU 用に変換したモデルです。

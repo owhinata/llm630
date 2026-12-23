@@ -99,6 +99,8 @@ llm630 cmake --build build/onnxruntime_benchmark --target deploy
 ./onnxruntime_benchmark.sh --device cpu --threads 2             # on the board
 ```
 
+MobileNet v2 took 156 ms on average that way (2026-12-23, 2 threads, 10 runs), and 1.15 ms on the NPU.
+
 ## Tested
 
 On the board, 2026-12-23, Linux 6.18.70, 50 runs, the input made by the benchmark:
@@ -117,9 +119,9 @@ On the board, 2026-12-23, Linux 6.18.70, 50 runs, the input made by the benchmar
 - With pictures that the quantization had not used, the four classifiers gave on the board exactly what they
   give in Pulsar2's simulator, and the class of the model before for 8 to 10 of 10 pictures (3 of 4 for
   Inception v4). The detectors found 13 of the 15 objects and 2 of the 2 faces that the models before found.
-- `ctest` passed its four tests of that day, two on the board (`deploy`, `mobilenetv2`) and two on the PC
-  (`ep`, `benchmark`). The script has changed since (it checks the models and the benchmark's result), and
-  the tests on the board have not run again; the five tests on the PC pass.
+- `ctest` passes its seven tests, two on the board (`deploy`, `mobilenetv2`) and five on the PC.
+- On the board the script refuses models that are not for the device, as on the PC. `epcontext.py` takes
+  0.12 to 0.17 s for a model there (0.17 s for the 170 MB of Inception v4 before the compilation).
 - A session that is made while the board sets its clock (the first minute after a start, when it has a
   network) gets a wrong time in the first column.
 
