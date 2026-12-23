@@ -173,5 +173,5 @@ The handling of the configuration with `CONFIG_PREEMPT_COUNT` disabled and the w
 - Ethernet (communication over a connected cable) and Bluetooth.
 - Processing that uses `ax_vdec`, `ax_ive`, `ax_avs` or `ax_audio`. They were verified only as far as loading and the creation of the device files.
 - Why the boot failure, which has not occurred with 6.18.70, occurred with 7.3.10 before the fix.
-- Whether 6.18.70 with the OSAL from before the fix repeats the interrupt as 7.3.10 did, under the same conditions as in the reproduction. With the OSAL with the fix, the wait for the interrupt also occurred with 6.18.70.
+- Whether 6.18.70 with the OSAL from before the fix repeats the interrupt as 7.3.10 did, under the same conditions as in the reproduction. With the OSAL of the implementation before this change, in which a caller judged as able to sleep waits for the interrupts in place, an interrupt was also pending when the clock was to stop with 6.18.70, under the conditions of the reproduction (2026-12-23, in 2 of 3 runs).
 - The automatic switch after a failed boot was verified once, at the first boot. The time of the switch after a panic or a hang was not measured with 7.3 ([Boot flow](boot_flow.md)).
