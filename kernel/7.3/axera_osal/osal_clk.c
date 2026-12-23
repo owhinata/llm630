@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0
-/* Clocks for Axera's driver objects. tests/osal_clk.sh runs this file on the computer. */
+/*
+ * Clocks for Axera's driver objects. tests/osal_clk.sh runs this file on the computer.
+ * kernel/6.18 and kernel/7.3 have the same file.
+ */
 
 #include <linux/clk.h>
 #include <linux/clk-provider.h>
@@ -298,6 +301,9 @@ void AX_OSAL_DEV_clk_disable_unprepare(void *clk)
 	/*
 	 * A caller of clk_disable_unprepare() may sleep. One that cannot gets neither the look
 	 * at the interrupts nor the stop here: the work does both, as soon as it can run.
+	 * in_atomic() sees a spinlock only where the kernel counts preemption (kernel/7.3).
+	 * Under PREEMPT_NONE (kernel/6.18) a caller that holds one with interrupts on looks
+	 * like one that may sleep, and gets what clk_disable_unprepare() itself would do.
 	 */
 	sleeps = !in_atomic() && !irqs_disabled();
 	spin_lock_irqsave(&owner->lock, flags);

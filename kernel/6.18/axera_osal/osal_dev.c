@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0
-/* Device files, platform devices, memory and I2C for Axera's driver objects. */
+/* Device files, platform devices, memory and I2C for Axera's driver objects. Clocks: osal_clk.c */
 
 #include <linux/capability.h>
 #include <linux/cdev.h>
-#include <linux/clk.h>
-#include <linux/clk-provider.h>
 #include <linux/device.h>
 #include <linux/devfreq.h>
 #include <linux/hrtimer.h>
@@ -596,48 +594,6 @@ int AX_OSAL_DEV_of_property_read_u32(struct platform_device *pdev, const char *n
 	return of_property_read_u32(pdev->dev.of_node, name, out);
 }
 EXPORT_SYMBOL(AX_OSAL_DEV_of_property_read_u32);
-
-void *AX_OSAL_DEV_devm_clk_get(struct platform_device *pdev, const char *id)
-{
-	return devm_clk_get(&pdev->dev, id);
-}
-EXPORT_SYMBOL(AX_OSAL_DEV_devm_clk_get);
-
-int AX_OSAL_DEV_clk_enable(void *clk)
-{
-	return clk_enable(clk);
-}
-EXPORT_SYMBOL(AX_OSAL_DEV_clk_enable);
-
-bool AX_OSAL_DEV_clk_is_enabled(void *clk)
-{
-	return __clk_is_enabled(clk);
-}
-EXPORT_SYMBOL(AX_OSAL_DEV_clk_is_enabled);
-
-int AX_OSAL_DEV_clk_prepare_enable(void *clk)
-{
-	return clk_prepare_enable(clk);
-}
-EXPORT_SYMBOL(AX_OSAL_DEV_clk_prepare_enable);
-
-void AX_OSAL_DEV_clk_disable_unprepare(void *clk)
-{
-	clk_disable_unprepare(clk);
-}
-EXPORT_SYMBOL(AX_OSAL_DEV_clk_disable_unprepare);
-
-int AX_OSAL_DEV_clk_set_rate(void *clk, unsigned long rate)
-{
-	return clk_set_rate(clk, rate);
-}
-EXPORT_SYMBOL(AX_OSAL_DEV_clk_set_rate);
-
-unsigned long AX_OSAL_DEV_clk_get_rate(void *clk)
-{
-	return clk_get_rate(clk);
-}
-EXPORT_SYMBOL(AX_OSAL_DEV_clk_get_rate);
 
 void *AX_OSAL_DEV_devm_reset_control_get_optional(struct platform_device *pdev, const char *id,
 						  int flag)
