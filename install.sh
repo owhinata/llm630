@@ -144,14 +144,26 @@ backup_modules() {  # directory of the backup
     board "rm $STAGING/modules.tar"
 }
 
-# Fails when the files of a backup that "restore" writes are not those that were saved.
+# Fails when the files of a backup that "restore" writes are not those that were saved. What was
+# saved is what SHA256SUMS names: the two images and, in a backup that has them, the modules of
+# that kernel. A file that is named there and is gone must not look like one that never was.
+# Sets MODULES to the name of the file with the modules, or to nothing.
 check_backup() {  # directory of the backup
-    local files
+    local names f files=(12-dtb.img 14-kernel.img)
     [ -f "$1/SHA256SUMS" ] || fail "usage: ./install.sh restore BACKUP_DIR"
-    files="$(cd "$1" && find . -maxdepth 1 \( -name 12-dtb.img -o -name 14-kernel.img -o \
-        -name 'modules-*.tar' \) | sort)"
-    [ "$(grep -c . <<< "$files")" -le 3 ] || fail "the backup has the modules of more than one kernel"
-    (cd "$1" && for f in $files; do grep -F "  $f" SHA256SUMS || exit 1; done |
+    names="$(awk '{ sub(/^\*?(\.\/)?/, "", $2); print $2 }' "$1/SHA256SUMS")"
+    MODULES="$(grep -x 'modules-[^/]*\.tar' <<< "$names" || true)"
+    [ "$(grep -c . <<< "$MODULES")" -le 1 ] || fail "the backup has the modules of more than one kernel"
+    [ -z "$MODULES" ] || files+=("$MODULES")
+    for f in "$1"/modules-*.tar; do
+        [ ! -e "$f" ] || [ "${f##*/}" = "$MODULES" ] || fail "SHA256SUMS of the backup does not name ${f##*/}"
+    done
+    for f in "${files[@]}"; do
+        [ "$(grep -cxF "$f" <<< "$names")" = 1 ] || fail "SHA256SUMS of the backup does not name $f once"
+        [ -f "$1/$f" ] || fail "the backup has lost $f"
+    done
+    (cd "$1" && awk -v files=" ${files[*]} " '
+        { name = $2; sub(/^\*?(\.\/)?/, "", name) } index(files, " " name " ")' SHA256SUMS |
         sha256sum -c --quiet -) || fail "the backup is damaged"
     need_image "$1/12-dtb.img" "$1/14-kernel.img"
 }
@@ -387,17 +399,15 @@ case "${1:-}" in
     restore)
         dir="${2:-}"
         check_backup "$dir"
-        modules=("$dir"/modules-*.tar)
-        [ -e "${modules[0]}" ] || modules=()
         find_board
-        if [ ${#modules[@]} = 0 ]; then
+        if [ -z "$MODULES" ]; then
             confirm "Write kernel and dtb of $dir to slot A?"
         else
             confirm "Write kernel and dtb of $dir to slot A, and the modules of that kernel to Debian?"
         fi
         stage_image "$dir/12-dtb.img" 12
         stage_image "$dir/14-kernel.img" 14
-        [ ${#modules[@]} = 0 ] || restore_modules "${modules[0]}"
+        [ -z "$MODULES" ] || restore_modules "$dir/$MODULES"
         flash_image "$dir/12-dtb.img" 12
         flash_image "$dir/14-kernel.img" 14
         say "done; restart the board to use them"

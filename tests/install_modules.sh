@@ -7,8 +7,9 @@
 # side in a temporary directory, with a depmod that fails on request.
 set -euo pipefail
 
+INSTALL="$(cd "$(dirname "$0")/.." && pwd)/install.sh"
 # shellcheck source-path=SCRIPTDIR source=../install.sh
-source "$(cd "$(dirname "$0")/.." && pwd)/install.sh"
+source "$INSTALL"
 
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
@@ -125,10 +126,34 @@ is "$(on_board 7.3.10+)" first "the modules of the first build are back"
 is "$(cat "$MODDIR/7.3.10+/modules.dep")" "updates/ax_osal.ko:" "with their modules.dep"
 is "$(on_board 7.4.1+)" new "those of 7.4.1+ stay"
 
-echo "# a backup with a damaged file"
+echo "# a backup that has lost the modules that its SHA256SUMS names"
 need_image() { :; }   # the images of this test are no images
-(check_backup "$T/backup")
-ok "a good backup passes"
+check_backup "$T/backup"
+is "$MODULES" modules-7.3.10+.tar "a good backup passes, with its modules to write"
+mkdir "$T/lost" "$T/adb"
+cp "$T/backup/12-dtb.img" "$T/backup/14-kernel.img" "$T/backup/SHA256SUMS" "$T/lost/"
+fails "the check of the backup" check_backup "$T/lost"
+printf '#!/bin/sh\necho "$*" >> "%s"\nexit 1\n' "$T/adb/calls" > "$T/adb/adb"
+chmod +x "$T/adb/adb"
+touch "$T/adb/calls"
+fails "restore of that backup" env PATH="$T/adb:$PATH" "$INSTALL" restore "$T/lost"
+is "$(wc -l < "$T/adb/calls")" 0 "nothing went to the board"
+
+echo "# a backup from before the modules were saved"
+mkdir "$T/old"
+cp "$T/backup/12-dtb.img" "$T/backup/14-kernel.img" "$T/old/"
+(cd "$T/old" && sha256sum 12-dtb.img 14-kernel.img > SHA256SUMS)
+check_backup "$T/old"
+is "$MODULES" "" "it passes, with no modules to write"
+cp "$T/backup/modules-7.3.10+.tar" "$T/old/"
+fails "modules that SHA256SUMS does not name" check_backup "$T/old"
+rm -f "$T/old/modules-7.3.10+.tar"
+(cd "$T/old" && sha256sum 14-kernel.img > SHA256SUMS)
+fails "an image that SHA256SUMS does not name" check_backup "$T/old"
+(cd "$T/old" && sha256sum 12-dtb.img 14-kernel.img > SHA256SUMS && rm -f 12-dtb.img)
+fails "an image that is gone" check_backup "$T/old"
+
+echo "# a backup with a damaged file"
 chmod u+w "$T/backup/modules-7.3.10+.tar"
 echo damaged >> "$T/backup/modules-7.3.10+.tar"
 fails "the check of the backup" check_backup "$T/backup"
