@@ -1,6 +1,6 @@
 # Boot slots and recovery
 
-The board has two boot slots, A and B, each with a kernel and a device tree. After the [installation](getting_started.md), slot A holds Linux 6.18 and slot B holds the stock kernel. If the board is reset before 6.18 finishes booting, the stock system boots automatically at the next boot.
+The board has two boot slots, A and B, each with a kernel and a device tree. After the [installation](getting_started.md), slot A holds Linux 6.18 and slot B holds the stock kernel. If the board is reset before the kernel of slot A finishes booting, the stock system boots automatically at the next boot.
 
 ## Boot slot selection
 
@@ -48,12 +48,14 @@ To go back from the stock system to Debian, just reboot.
 
 ## Log of a failed boot
 
-The 6.18 kernel saves its console log in the same memory area as the stock kernel (`ramoops`). When the stock system has booted instead, you can read the log of the failed boot from there.
+The kernel of slot A saves its console log in the same memory area as the stock kernel (`ramoops`). When the stock system has booted instead, you can read the log of the failed boot from there.
 
 ```bash
-ls /sys/fs/pstore                 # run on the stock system
-ls /var/lib/systemd/pstore        # run on Debian; the log of the previous boot
+ls /sys/fs/pstore /var/lib/systemd/pstore   # run on the stock system; check both
+ls /var/lib/systemd/pstore                  # run on Debian; the log of the previous boot
 ```
+
+On the stock system, `systemd-pstore` moves the log from `/sys/fs/pstore` to `/var/lib/systemd/pstore` at boot. When 7.3.10 in slot A failed to boot and the stock system booted, `/sys/fs/pstore` was empty, and the console log of the failed boot was in `/var/lib/systemd/pstore/console-ramoops-0` (2026-12-23).
 
 With the [serial console](connections.md#serial) connected, you can watch the boot log in real time.
 
@@ -75,5 +77,5 @@ To restore the stock kernel in slot A, run `restore` with a backup on the comput
     The stock system and Debian are in the same root file system partition. If that partition is damaged, neither boots. The boot slots can recover only from problems with the kernel and the device tree.
 
 - The 6.18 kernel resets the board if no process has opened `/dev/watchdog` about 5 minutes after boot. On Debian, systemd opens `/dev/watchdog`, so this reset does not occur.
-- When `install.sh` does not copy the stock kernel to slot B (for example, when it updates Debian), it checks the kernel partition of slot B before it writes to slot A. It checks two things: that the partition has an image header (magic number), and that its contents are not the same as the 6.18 image that it is about to write. If either check fails, it does not write. It does not check that the kernel is the stock one (a 6.18 kernel from another build also passes).
+- When `install.sh` does not copy the stock kernel to slot B (for example, when it updates Debian), it checks the kernel partition of slot B before it writes to slot A. It checks two things: that the partition has an image header (magic number), and that its contents are not the same as the kernel image that it is about to write. If either check fails, it does not write. It does not check that the kernel is the stock one (a 6.18 kernel from another build also passes). `install.sh kernel` performs the same check.
 - The slot selection bits and the boot-success flag are in a register of the SoC and are lost when the power is switched off. That is why the board always boots from A right after power on.

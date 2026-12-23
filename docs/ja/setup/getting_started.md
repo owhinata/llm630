@@ -110,6 +110,41 @@ rootfs/build.sh
 - `/home`、Wi-Fi の設定、SSH のホスト鍵は、新しい Debian に引き継がれます。microSD の `/home` は変更しません。
 - Debian に加えたそのほかの変更（`apt install` でインストールしたパッケージなど）は、引き継がれません。
 
+## カーネルだけを入れ替える
+
+`./install.sh kernel VERSION` は、インストール済みの Debian を残したまま、スロット A のカーネルだけを入れ替えます。`VERSION` は `6.18` または `7.3` です。7.3 の構成と 6.18 との違いは、[Linux 7.3 カーネル](../technical/kernel_7.3.md)を参照してください。
+
+```bash
+kernel/7.3/build.sh        # ビルド成果物は build/kernel-7.3 に生成される
+./install.sh kernel 7.3    # Linux 7.3 に入れ替える
+./install.sh kernel 6.18   # Linux 6.18 に戻す
+```
+
+!!! danger "eMMC のカーネルを書き換えます"
+    LLM630 Compute Kit 以外では使わないでください。完了するまで電源を切らないでください。
+    `kernel` は、書き込みの前に処理内容を表示し、確認を求めます。`yes` と入力すると続行します。
+
+前提は、次の 2 つです。
+
+- Debian がスロット A から動作していること。出荷時のシステムが動作しているときは、先に `./install.sh install` を実行します。
+- `kernel/VERSION/build.sh` のビルド成果物（`build/kernel-VERSION` の `kernel_signed.img`、`dtb_signed.img`、モジュール）があること。`kernel/7.3/build.sh` は、Axera の SDK のアーカイブを `kernel/7.3/dl/` から読み込みます。
+
+`kernel` は、次の順序で処理します。
+
+1. スロット B に、書き込むカーネルとは別のカーネルがあることを確認します。
+2. スロット A のデバイスツリーとカーネルの 2 つのパーティションだけを、PC の `backups/日時/` にバックアップします。
+3. `build/kernel-VERSION` のモジュールを、Debian の `/lib/modules` に追加します。ほかのカーネルのモジュールは残します。
+4. スロット A に、デバイスツリー、カーネルの順に書き込みます。それぞれ、書き込んだ内容を読み戻してハッシュを検証します。
+5. ボードを再起動し、Debian の起動が完了するのを待ちます。
+
+完了すると、`runs バージョン; the kernel before is in バックアップ` と表示します。`./install.sh kernel 7.3` の実行は 56 秒でした（2026-12-23 の測定）。
+
+`install` との違いは、次のとおりです。
+
+- `kernel` は、スロット B を変更しません。Debian で変更するのは、`/lib/modules` だけです。
+- `kernel` のバックアップに含まれるのは、`12-dtb.img` と `14-kernel.img` だけです。`restore` には、このバックアップも指定できます。
+- `install` は、常に `build/kernel-6.18` のカーネルを書き込み、Debian を `rootfs.tar` の内容と入れ替えます。`install` を実行すると、カーネルは 6.18 に戻り、`kernel` で追加したモジュールは引き継がれません。
+
 ## 出荷時のカーネルに戻す
 
 ```bash
@@ -132,4 +167,7 @@ rootfs/build.sh
 | `this board has other partitions than the LLM630 Compute Kit` | パーティションの構成が、LLM630 Compute Kit の構成と一致しません。このボードには使えません。 |
 | `less than 4 GB free` | eMMC のルートファイルシステムのパーティションに、4 GB 以上の空き容量が必要です。 |
 | `slot A was changed since the start: restart the board first` | スロット A に書き込んだ後、ボードを再起動していません。再起動してから、もう一度実行します。 |
-| `the stock system started instead` | 6.18 の起動に失敗し、出荷時のシステムが起動しました。失敗した起動のログは `/sys/fs/pstore` にあります。 |
+| `the stock system started instead` | スロット A のカーネル（6.18 または 7.3）の起動に失敗し、出荷時のシステムが起動しました。失敗した起動のログは、出荷時のシステムの `/sys/fs/pstore` または `/var/lib/systemd/pstore` にあります。 |
+| `this needs our Debian, running from slot A; see: ./install.sh install` | `kernel` の実行時に、Debian がスロット A から動作していません。先に `./install.sh install` を実行します。 |
+| `usage: ./install.sh kernel VERSION, after kernel/VERSION/build.sh` | バージョンの指定がないか、`build/kernel-VERSION` に `kernel_signed.img` と `dtb_signed.img` がありません。`kernel/VERSION/build.sh` を実行します。 |
+| `no modules in build/kernel-VERSION` | `build/kernel-VERSION` に、モジュールのビルド成果物がありません。`kernel/VERSION/build.sh` を実行します。 |

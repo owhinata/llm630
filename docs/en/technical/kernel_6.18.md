@@ -37,7 +37,7 @@ The onekvm tree is still at 6.18.57, while kernel.org's 6.18 keeps receiving upd
 - `build.sh` creates the diff between `v6.18.57` and onekvm's commit and applies it to the stable release with `git apply --3way`. It does not fetch the history, so it fetches only 3 commits.
 - The diff applied to 6.18.70 without conflicts. The resulting source was identical to onekvm's 6.18.57 with kernel.org's diff (from 6.18.58 to 6.18.70) applied, except for the 2 files that the patches of this repository change (2026-12-21).
 
-To update to a newer stable release, change `LINUX_STABLE_TAG` and `LINUX_STABLE_COMMIT` in `versions.env`. If a change in the stable release overlaps with a change of onekvm, `build.sh prepare` reports a conflict and stops. It stops before it applies the patches in `patches/`, so in that case you have to resolve the conflict manually and change `build.sh` accordingly. No conflict has occurred up to 6.18.70, so this procedure is unverified.
+To update to a newer stable release, change `LINUX_STABLE_TAG` and `LINUX_STABLE_COMMIT` in `versions.env`. If a change in the stable release overlaps with a change of onekvm, `build.sh prepare` reports a conflict and stops. It stops before it applies the patches in `patches/`, so in that case you have to resolve the conflict manually and change `build.sh` accordingly. No conflict has occurred up to 6.18.70, so this procedure is unverified for updates of the 6.18 stable release. With 7.3.10, 8 files conflicted. [`kernel/7.3/build.sh`](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/build.sh#L26-L30) applies the diff without those 8 files and adds the changes for 7.3 with a patch.
 
 ## Stages of build.sh
 
@@ -151,9 +151,13 @@ The following versions were examined as targets for the kernel update (December 
 | 5.15.73 | A branch of dianjixz/module_kit_linux, OpenIPC | There is an example of Axera's drivers working |
 | **6.18 LTS** | kernel.org's stable release and onekvm/linux-6.18-ax620e | Used on an AX630C board (the NanoKVM Pro) |
 | 7.1 | [GoogleBot42/open-nanokvm-pro](https://github.com/GoogleBot42/open-nanokvm-pro) | The port is documented in detail |
-| 7.3 | [cocoa-xu/linux-ax620e](https://github.com/cocoa-xu/linux-ax620e) | Supports the AX620QE only |
+| 7.3 | [cocoa-xu/linux-ax620e](https://github.com/cocoa-xu/linux-ax620e) | Supports the AX620QE only. `kernel/7.3` in this repository does not use this tree |
 
 6.18 was selected because it is a long-term support (LTS) release and because there is an example of it working on the AX630C. With every version, the challenge is that the source of Axera's drivers is not public. This was solved by relinking the object files of the SDK ([Using Axera's drivers on Linux 6.18 (OSAL)](axera_osal.md)).
+
+Linux 7.3 can also be built with [`kernel/7.3`](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/README.md) in this repository ([The Linux 7.3 kernel](kernel_7.3.md)). It applies the same setup as `kernel/6.18` to kernel.org's stable release `v7.3.10`. The boot was verified in slot A of the board on 2026-12-23. Of the 136 files that onekvm changes, 8 files conflicted with 7.3.10. `kernel/7.3/build.sh` applies the diff without those 8 files. Patch [`0003`](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/patches/0003-onekvm-changes-that-conflict-with-linux-7.3.patch) adds the changes for 7.3 to 7 of them. The remaining file (`drivers/usb/dwc3/drd.c`) stays as it is in 7.3.10.
+
+The default kernel is still 6.18. `install.sh install`, `rootfs/build.sh` and the builds of the apps use the files of `kernel/6.18`. The projected end of maintenance is December 2028 for 6.18 and October 2028 for 7.3 (checked on kernel.org on 2026-12-23).
 
 ## Unverified items
 

@@ -110,6 +110,41 @@ rootfs/build.sh
 - The new Debian takes over `/home`, the Wi-Fi settings and the SSH host keys. The update does not change the `/home` on the microSD card.
 - Other changes to Debian (such as packages installed with `apt install`) are not carried over.
 
+## Replace only the kernel
+
+`./install.sh kernel VERSION` replaces only the kernel in slot A and keeps the installed Debian. `VERSION` is `6.18` or `7.3`. For the configuration of 7.3 and its differences from 6.18, see [The Linux 7.3 kernel](../technical/kernel_7.3.md).
+
+```bash
+kernel/7.3/build.sh        # generates the build artifacts in build/kernel-7.3
+./install.sh kernel 7.3    # replaces the kernel with Linux 7.3
+./install.sh kernel 6.18   # goes back to Linux 6.18
+```
+
+!!! danger "This overwrites the kernel on the eMMC"
+    Use it only on the LLM630 Compute Kit. Do not power off the board until it finishes.
+    Before it writes, `kernel` shows what it will do and asks for confirmation. Type `yes` to continue.
+
+It has two prerequisites.
+
+- Debian is running from slot A. If the stock system is running, run `./install.sh install` first.
+- The build artifacts of `kernel/VERSION/build.sh` exist (`kernel_signed.img`, `dtb_signed.img` and the modules in `build/kernel-VERSION`). `kernel/7.3/build.sh` reads the archive of Axera's SDK from `kernel/7.3/dl/`.
+
+`kernel` performs the following steps in this order.
+
+1. It checks that slot B holds a kernel other than the one to be written.
+2. It backs up only two partitions, the device tree and the kernel of slot A, to `backups/DATE/` on the computer.
+3. It adds the modules in `build/kernel-VERSION` to `/lib/modules` of Debian. The modules of other kernels stay.
+4. It writes the device tree and then the kernel to slot A. After each write, it reads the data back and verifies the hash.
+5. It reboots the board and waits until Debian has finished booting.
+
+When it finishes, it prints `runs RELEASE; the kernel before is in BACKUP`. One run of `./install.sh kernel 7.3` took 56 seconds (measured on 2026-12-23).
+
+It differs from `install` as follows.
+
+- `kernel` does not change slot B. In Debian, it changes only `/lib/modules`.
+- A backup made by `kernel` contains only `12-dtb.img` and `14-kernel.img`. `restore` accepts this backup, too.
+- `install` always writes the kernel in `build/kernel-6.18` and replaces Debian with the contents of `rootfs.tar`. After `install`, the kernel is 6.18 again, and the modules added by `kernel` are not carried over.
+
 ## Restore the stock kernel
 
 ```bash
@@ -132,4 +167,7 @@ The backup that contains the stock kernel is the first one. Run `restore` with t
 | `this board has other partitions than the LLM630 Compute Kit` | The partition layout does not match that of the LLM630 Compute Kit. `install.sh` cannot be used on this board. |
 | `less than 4 GB free` | The root file system partition of the eMMC needs at least 4 GB of free space. |
 | `slot A was changed since the start: restart the board first` | The board has not been rebooted since slot A was written. Reboot it and run the command again. |
-| `the stock system started instead` | 6.18 failed to boot, and the stock system booted. The log of the failed boot is in `/sys/fs/pstore`. |
+| `the stock system started instead` | The kernel in slot A (6.18 or 7.3) failed to boot, and the stock system booted. The log of the failed boot is in `/sys/fs/pstore` or `/var/lib/systemd/pstore` of the stock system. |
+| `this needs our Debian, running from slot A; see: ./install.sh install` | `kernel` was run, but Debian is not running from slot A. Run `./install.sh install` first. |
+| `usage: ./install.sh kernel VERSION, after kernel/VERSION/build.sh` | The version is missing, or `build/kernel-VERSION` does not contain `kernel_signed.img` and `dtb_signed.img`. Run `kernel/VERSION/build.sh`. |
+| `no modules in build/kernel-VERSION` | `build/kernel-VERSION` does not contain the build artifacts of the modules. Run `kernel/VERSION/build.sh`. |

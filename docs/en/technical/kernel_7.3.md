@@ -1,0 +1,124 @@
+# The Linux 7.3 kernel
+
+This page explains the configuration that runs Linux 7.3 (kernel.org's stable release 7.3.10) on this board. It is the configuration of [the Linux 6.18 kernel](kernel_6.18.md) moved to 7.3, and this page explains the differences from 6.18. Booting on the board and the main features were verified on 2026-12-23.
+
+`install.sh install`, [the root file system](rootfs.md) and the app builds use 6.18 (`kernel/6.18`). 7.3 is used on a board that has the 6.18 system installed, by replacing only the kernel.
+
+## Build and install
+
+Put the archive of Axera's SDK in `kernel/7.3/dl/` and run the following.
+
+```bash
+kernel/7.3/build.sh       # the build artifacts are in build/kernel-7.3
+./install.sh kernel 7.3   # replaces only the kernel of the installed Debian
+./install.sh kernel 6.18  # goes back to 6.18
+```
+
+!!! danger "This overwrites the kernel on the eMMC"
+    Use it only on the LLM630 Compute Kit. Do not power off the board until it finishes.
+
+For the prerequisites, the steps and the error messages of `install.sh kernel`, see [Replace only the kernel](../setup/getting_started.md#replace-only-the-kernel).
+
+- The stages of `build.sh` are the same as for 6.18 ([Stages of build.sh](kernel_6.18.md#stages-of-buildsh)).
+- The modules of 6.18 and 7.3 are installed in separate directories (`/lib/modules/6.18.70+` and `/lib/modules/7.3.10+`). When the kernel is replaced, the modules of the other one stay.
+- If 7.3 fails to boot, the stock system in slot B boots automatically ([Boot slots and recovery](../setup/boot_slots.md)).
+
+Source: [`install.sh`](https://github.com/owhinata/llm630/blob/85b0ebe3e37ff6e3c6a7fbed809a8533e9f99323/install.sh#L271-L300)
+
+## Differences from 6.18
+
+| Item | 6.18 | 7.3 |
+|---|---|---|
+| Base | `v6.18.70` | `v7.3.10` |
+| onekvm's changes (136 files) | Applied without conflicts | 128 files are applied. The 8 files that conflict are excluded, and patch `0003` adds the changes of 7 of them for 7.3 |
+| Patches | `0001`, `0002` | `0001` (for the cfg80211 and the workqueues of 7.3), `0002`, `0003`, `0004` |
+| Preemption | None (`PREEMPT_NONE`) | Yes (`PREEMPT_LAZY`) |
+| Device tree | `m5stack-llm630-compute-kit.dts` | The same as for 6.18. The DTB is identical byte for byte |
+| Version string of the kernel | `6.18.70+` | `7.3.10+` |
+| Size of `Image` | 13,776,904 bytes | 14,858,248 bytes |
+| OSAL for Axera's drivers | `kernel/6.18/axera_osal/` | `kernel/7.3/axera_osal/`, with the 3 additions in "[Axera's drivers](#axeras-drivers)" below |
+
+- onekvm's commit and its base (`v6.18.57`) are the same as for 6.18. `build.sh prepare` excludes the 8 conflicting files from the diff and applies it with `git apply --3way`. Patch `0003` adds the changes of 7 of the 8 files, adapted to 7.3. The remaining file (`drivers/usb/dwc3/drd.c`) stays as in 7.3.10, because onekvm's change to it is only a comment.
+- On arm64, 7.3 does not offer `PREEMPT_NONE` or `PREEMPT_VOLUNTARY`. The stock 4.19 is built with `CONFIG_PREEMPT=y`, so Axera's object files are made for a kernel with preemption.
+
+Source: [`build.sh`](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/build.sh#L26-L30), [`versions.env`](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/versions.env)
+
+### Changes for the kernel API
+
+Building the 6.18.70 configuration with 7.3.10 gave errors or warnings in the following places (2026-12-23).
+
+| Target | Change in 7.3 | Fix |
+|---|---|---|
+| onekvm's clock driver | `round_rate` of `clk_ops` and `divider_round_rate()` do not exist | Rewritten with `determine_rate` (`0004`) |
+| onekvm's Ethernet driver (stmmac) | The arguments of `fix_mac_speed` and `init` changed | Arguments adapted (`0004`) |
+| ESP-Hosted-NG | The cfg80211 functions for keys and stations take the wireless device instead of the network device. The cookie of `mgmt_tx` is passed by value, and `probe_client` became `probe_peer` | Arguments adapted (`0001`) |
+| ESP-Hosted-NG | `alloc_workqueue()` prints a warning at boot when neither `WQ_PERCPU` nor `WQ_UNBOUND` is given | `WQ_PERCPU` given (`0001`) |
+| OSAL | `strncpy()` does not exist | The same behavior is implemented in the OSAL |
+
+## Axera's drivers
+
+Axera's drivers are the object files for 4.19, [relinked](axera_osal.md). The OSAL for 7.3 is in `kernel/7.3/axera_osal/`. It is the OSAL for 6.18 with the following 3 additions. The conversion script (`prepare.py`) replaces 41 symbols with the `ax_compat_*` functions of the OSAL (36 for 6.18).
+
+### Differences that the build does not detect
+
+The types of the kernel functions (34) and data (5) that the object files call directly, and the layout of the structures (49 values), were compared between 6.18.70 and 7.3.10 (2026-12-23). The following 2 items differ. The link succeeds in both cases, so the build does not detect them.
+
+| Difference | 6.18.70 | 7.3.10 | Affected drivers | Fix |
+|---|---|---|---|---|
+| Size of `struct semaphore` | 24 bytes | 16 bytes | `ax_cmm`, `ax_venc`, `ax_jenc` (they call `down()` and `up()` on semaphores that they allocate themselves) | `down()`, `down_interruptible()` and `up()` that work with the 4.19 layout are implemented in the OSAL, and the symbols are replaced |
+| Arguments of `__platform_driver_register()` | 2 | 3 | `ax_avs` | A function in the OSAL creates a `struct platform_driver` of 7.3 from the structure in the 4.19 layout and registers it |
+
+Source: [`osal_sync.c`](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/axera_osal/osal_sync.c#L99-L172), [`osal_dev.c`](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/axera_osal/osal_dev.c#L525-L605), [`prepare.py`](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/axera_osal/prepare.py#L29-L43)
+
+### Waiting for interrupts before a clock stops
+
+The first boot of 7.3.10 failed, and the board switched to the stock system in slot B (2026-12-23). The console log of the failed boot was filled with an error message from the interrupt handler of `ax_venc`.
+
+The cause was the initialization sequence of `ax_venc`.
+
+- At the end of its probe, `ax_venc` runs one command on the encoder and stops the clock of the encoder without waiting for the interrupt. In the measurement, the clock stopped 316 µs after the start of the command, and the interrupt handler ran 25 µs after the start (2026-12-23, 7.3.10; timestamps of the kernel log when `ax_venc` was loaded by hand after boot).
+- With its clock stopped, every register of the encoder reads as `0xdeadbeef`.
+- If the CPU that receives the interrupt cannot handle it before the clock stops, the interrupt handler runs with the clock stopped. The handler cannot clear the interrupt source, so the interrupt occurs again and again, and the CPU hangs.
+- While the kernel prints one line to the serial console (115200 bps), interrupts are disabled on that CPU. One line takes about 8 ms (calculated from the baud rate). That console output delayed the interrupt in the failed boot is an inference.
+
+The steps to reproduce it and the result are as follows (2026-12-23, 7.3.10). `ax_venc` was loaded on CPU1 while CPU0, which receives the interrupt, printed kernel messages continuously. The interrupt count of `ax_venc` was 109,976 about 1 second after the load and 264,433 one second later. When the clock of the encoder was enabled by a write to its register, the interrupts stopped.
+
+As a fix, a wait for interrupts was added to the function of the OSAL that stops a clock (`AX_OSAL_DEV_clk_disable_unprepare()`).
+
+- It records the device that got the clock.
+- Before the clock stops, it waits until the interrupts of that device (those with a registered handler) are no longer pending in the interrupt controller. The wait is at most 100 ms.
+- `/sys/module/ax_osal/parameters/clk_irq_waits` shows how many times it waited.
+
+With the fix, the module was loaded 7 times under the conditions above, and the interrupt occurred only once each time. In the 2 runs after the counter was added, `clk_irq_waits` went from 0 to 1 both times. A normal boot succeeded 3 times in a row.
+
+This race comes from the initialization sequence of the driver. No boot of 6.18.70 has failed this way, but it was not tested under the same conditions. The OSAL of `kernel/6.18` does not have this fix.
+
+Source: [`osal_dev.c`](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/axera_osal/osal_dev.c#L689-L811)
+
+## Test results
+
+On 2026-12-23, 7.3.10 with the wait for interrupts was written to slot A and verified. The kernel was written twice. The second build fixes the warning of `alloc_workqueue()` that the first build printed at boot. The row "Kernel log" is the result of the second build, and the other rows and figures are results of the first build. The boot, the modules loaded at boot, Wi-Fi, the app tests (4 apps) and H.264 encoding (120 frames) were also verified with the second build.
+
+| Item | Result |
+|---|---|
+| Boot | Debian booted from slot A. 24 seconds from the reboot to the response of adb |
+| Kernel log | 5 lines contain `fail`, `error` or `Cannot`, the same as with 6.18.70. The warning of `alloc_workqueue()` was not printed |
+| Modules | The 14 modules loaded at boot (`ax_osal` and Axera's 13). `ax_avs`, `ax_vdec`, `ax_ive` and `ax_audio` loaded with `modprobe` without errors, and their device files were created |
+| Wi-Fi, eMMC, microSD, adb | Worked |
+| Thermal throttling | With an emulated temperature, the frequencies dropped to 800 MHz (CPU) and 594 MHz (NPU) at 107 ℃ and to 208 MHz (CPU) and 416 MHz (NPU) at 114 ℃, and returned to the original values at 102 ℃ (the same as with 6.18) |
+| camera_detect | All 3 tests passed. 60 frames, 24.3 fps, no dropped frames |
+| webrtc_detect | All 3 tests passed. 60 frames, 24.3 fps, no dropped frames |
+| npu_llm, onnxruntime_benchmark | All 3 and all 7 tests passed |
+| H.264 encoding | `axcamerasrc ! axh264enc` encoded 120 frames of 3840 × 2160. The PC decoded them without errors |
+| JPEG encoding | `camera_detect --save` saved a 1280 × 720 JPEG. The PC decoded it |
+| Continuous run | H.264 encoding of 3600 frames with a load on both CPUs (124 seconds, 29.0 fps) |
+
+## Unverified items
+
+- Going back from 7.3 to 6.18 with `./install.sh kernel 6.18`. Replacing 7.3.10 with 7.3.10 was verified.
+- Continuous runs longer than a few minutes.
+- Ethernet (communication over a connected cable) and Bluetooth.
+- Processing that uses `ax_vdec`, `ax_ive`, `ax_avs` or `ax_audio`. They were verified only as far as loading and the creation of the device files.
+- Why the boot failure, which has not occurred with 6.18.70, occurred with 7.3.10 before the fix.
+- Whether the race occurs with 6.18.70 under the same conditions as in the reproduction.
+- The automatic switch after a failed boot was verified once, at the first boot. The time of the switch after a panic or a hang was not measured with 7.3 ([Boot flow](boot_flow.md)).

@@ -17,6 +17,8 @@
 | ONNX Runtime | [onnxruntime_benchmark](development/onnxruntime_benchmark.md)。NPU 用の execution provider を使い、ONNX Runtime のベンチマークツール `onnxruntime_perf_test` で、NPU 用に変換したモデルを実行。1 回の推論の平均時間は、MobileNet v2（224 × 224）が 1.14 ms、Inception v4（299 × 299）が 15.57 ms（2026-12-23、Linux 6.18.70、50 回の平均、入力はベンチマークツールが生成） |
 | システム | Linux 6.18.70、Debian 13。eMMC、microSD、Wi-Fi（2.4 GHz）、USB（adb）、SSH。起動時間は約 20 秒 |
 
+Linux 7.3.10 でも、起動と、カメラ、H.264、物体検出、LLM、ONNX Runtime を使うアプリのテストの成功を確認しました（2026-12-23）。上の表の性能の数値は、6.18 での測定値です。標準のカーネルは 6.18 です（[Linux 7.3 カーネル](technical/kernel_7.3.md)）。
+
 次の機能は、未対応または未確認です。
 
 - 有線 LAN、Bluetooth、音声、動画デコーダーは未確認です。
@@ -90,7 +92,7 @@ llm630 cmake --build build/camera_detect --target run
 |---|---|
 | **セットアップ** | [ビルドとインストール](setup/getting_started.md)、[ボードへの接続](setup/connections.md)、[Wi-Fi と microSD](setup/wifi_sd.md)、[起動スロットと復旧](setup/boot_slots.md) |
 | **開発** | [アプリのビルドと実行](development/app_basics.md)、[camera_detect](development/camera_detect.md)、[webrtc_detect](development/webrtc_detect.md)、[npu_llm](development/npu_llm.md)、[onnxruntime_benchmark](development/onnxruntime_benchmark.md)、[GStreamer エレメント](development/gstreamer.md)、[モデルの変換](development/model_conversion.md)、[頭部検出モデルの学習と変換](development/head_detector.md) |
-| **技術情報** | [ボードの構成](technical/board.md)、[起動の流れ](technical/boot_flow.md)、[Linux 6.18 カーネル](technical/kernel_6.18.md)、[Axera のドライバーを Linux 6.18 で使う（OSAL）](technical/axera_osal.md)、[温度による周波数制限（サーマルスロットリング）](technical/thermal.md)、[Debian のルートファイルシステム](technical/rootfs.md)、[GStreamer エレメントの実装](technical/gstreamer_elements.md)、[量子化と精度](technical/quantization.md)、[YOLO26 の重複検出](technical/yolo26_double_boxes.md)、[超解像の検討](technical/super_resolution.md) |
+| **技術情報** | [ボードの構成](technical/board.md)、[起動の流れ](technical/boot_flow.md)、[Linux 6.18 カーネル](technical/kernel_6.18.md)、[Linux 7.3 カーネル](technical/kernel_7.3.md)、[Axera のドライバーを Linux 6.18 で使う（OSAL）](technical/axera_osal.md)、[温度による周波数制限（サーマルスロットリング）](technical/thermal.md)、[Debian のルートファイルシステム](technical/rootfs.md)、[GStreamer エレメントの実装](technical/gstreamer_elements.md)、[量子化と精度](technical/quantization.md)、[YOLO26 の重複検出](technical/yolo26_double_boxes.md)、[超解像の検討](technical/super_resolution.md) |
 
 ## ライセンス
 

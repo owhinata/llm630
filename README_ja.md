@@ -27,6 +27,7 @@ Linux 6.18 と Debian 13 を動かすための開発環境です。カメラ、N
 | ディレクトリ | 内容 |
 |---|---|
 | [`kernel/6.18/`](kernel/6.18/README.md) | カーネル、デバイスツリー、Axera のドライバー |
+| [`kernel/7.3/`](kernel/7.3/README.md) | 同じ構成の Linux 7.3。このシステムをインストール済みのボードで使う |
 | [`rootfs/`](rootfs/README.md) | Debian 13。ログイン、起動スロット、インストール |
 | [`rootfs/gst_axera/`](rootfs/gst_axera/README.md) | カメラと H.264 エンコーダーの GStreamer 要素 |
 | [`apps/webrtc_detect/`](apps/webrtc_detect/README.md) | カメラ映像から物体を見つけ、映像をブラウザーに配信する（GStreamer と WebRTC） |
@@ -75,6 +76,10 @@ rootfs/build.sh        # ドライバーと GStreamer の要素を含む Debian
 
 `./install.sh restore backups/日時` は、バックアップのカーネルとデバイスツリーをスロット A に書き戻します。最初のバックアップを指定すると、
 再起動の後に純正のシステムが起動します。スロット B とルートファイルシステムは元に戻しません。`/debian13` と `/debian13.old` は残ります。
+
+`./install.sh kernel 7.3` は、インストール済みの Debian のカーネルだけを [Linux 7.3](kernel/7.3/README.md) に入れ替えます
+(先に `kernel/7.3/build.sh` を実行します)。`./install.sh kernel 6.18` で戻せます。スロット A のカーネルとデバイスツリーを
+`backups/` に保存し、書き込む前に確認を求めます。両方のカーネルのモジュールがボードに残ります。
 
 ## アプリのビルドと実行
 

@@ -28,6 +28,7 @@ StackFlow does not run on this system.
 | Directory | |
 |---|---|
 | [`kernel/6.18/`](kernel/6.18/README.md) | The kernel, its device tree and Axera's drivers |
+| [`kernel/7.3/`](kernel/7.3/README.md) | The same with Linux 7.3, for a board that has this system already |
 | [`rootfs/`](rootfs/README.md) | Debian 13: login, boot slots, installation |
 | [`rootfs/gst_axera/`](rootfs/gst_axera/README.md) | GStreamer elements for the camera and the H.264 encoder |
 | [`apps/webrtc_detect/`](apps/webrtc_detect/README.md) | Finds objects in the camera's picture and shows the video in browsers, with GStreamer and WebRTC |
@@ -76,6 +77,10 @@ After the installation, set up [Wi-Fi and the microSD card](rootfs/README.md).
 `./install.sh restore backups/DATE` writes the kernel and the device tree of a backup back to slot A. With the
 first backup, the stock system starts after a restart. Slot B and the root file system are not restored:
 `/debian13` and `/debian13.old` stay.
+
+`./install.sh kernel 7.3` replaces only the kernel of the installed Debian with [Linux 7.3](kernel/7.3/README.md),
+after `kernel/7.3/build.sh`; `./install.sh kernel 6.18` goes back. It saves the kernel and the device tree of slot A
+in `backups/` and asks before it writes. The modules of both kernels stay on the board.
 
 ## Build and run an app
 

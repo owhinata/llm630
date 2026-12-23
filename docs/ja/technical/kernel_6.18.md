@@ -37,7 +37,7 @@ onekvm のツリーは 6.18.57 のままですが、kernel.org の 6.18 は更�
 - `build.sh` は、`v6.18.57` と onekvm のコミットの差分を作成し、`git apply --3way` で安定版に適用します。履歴は取得しないため、取得するコミットは 3 つだけです。
 - 差分は、6.18.70 にコンフリクトなしで適用できました。適用後のソースは、onekvm の 6.18.57 に kernel.org の差分（6.18.58 から 6.18.70 まで）を適用したものと、このリポジトリのパッチが変更する 2 つのファイルを除いて一致しました（2026-12-21）。
 
-新しい安定版に更新するときは、`versions.env` の `LINUX_STABLE_TAG` と `LINUX_STABLE_COMMIT` を変更します。安定版の変更が onekvm の変更と重なると、`build.sh prepare` はコンフリクトを報告して停止します。`prepare` は `patches/` のパッチを適用する前に停止するので、その場合は、コンフリクトを手作業で解決し、`build.sh` の処理も合わせて変更する必要があります。6.18.70 まではコンフリクトが発生していないので、この手順は未確認です。
+新しい安定版に更新するときは、`versions.env` の `LINUX_STABLE_TAG` と `LINUX_STABLE_COMMIT` を変更します。安定版の変更が onekvm の変更と重なると、`build.sh prepare` はコンフリクトを報告して停止します。`prepare` は `patches/` のパッチを適用する前に停止するので、その場合は、コンフリクトを手作業で解決し、`build.sh` の処理も合わせて変更する必要があります。6.18.70 まではコンフリクトが発生していないので、6.18 の安定版の更新では、この手順は未確認です。7.3.10 では 8 ファイルがコンフリクトしました。[`kernel/7.3/build.sh`](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/build.sh#L26-L30) は、その 8 ファイルを除いて差分を適用し、7.3 用の変更をパッチで追加しています。
 
 ## build.sh のステージ
 
@@ -151,9 +151,13 @@ microSD の SDR104 のチューニングには、40 ステップあります。�
 | 5.15.73 | dianjixz/module_kit_linux のブランチ、OpenIPC | Axera のドライバーが動作した例がある |
 | **6.18 LTS** | kernel.org の安定版と onekvm/linux-6.18-ax620e | AX630C のボード（NanoKVM Pro）で使われている |
 | 7.1 | [GoogleBot42/open-nanokvm-pro](https://github.com/GoogleBot42/open-nanokvm-pro) | 移植の記録が詳しい |
-| 7.3 | [cocoa-xu/linux-ax620e](https://github.com/cocoa-xu/linux-ax620e) | AX620QE だけに対応 |
+| 7.3 | [cocoa-xu/linux-ax620e](https://github.com/cocoa-xu/linux-ax620e) | AX620QE だけに対応。このリポジトリの `kernel/7.3` は、このツリーを使用しない |
 
 6.18 を選定した理由は、長期サポート版（LTS）であることと、AX630C での動作例があることです。どのバージョンでも、Axera のドライバーのソースが公開されていないことが課題になります。この課題は、SDK のオブジェクトファイルを再リンクする方法で解決しました（[Axera のドライバーを Linux 6.18 で使う（OSAL）](axera_osal.md)）。
+
+Linux 7.3 は、このリポジトリの [`kernel/7.3`](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/README.md) でもビルドできます（[Linux 7.3 カーネル](kernel_7.3.md)）。`kernel/6.18` と同じ構成を、kernel.org の安定版 `v7.3.10` に適用したものです。2026-12-23 に、ボードのスロット A で起動を確認しました。onekvm の変更 136 ファイルのうち、8 ファイルが 7.3.10 とコンフリクトしました。`kernel/7.3/build.sh` は、その 8 ファイルを除いて差分を適用します。そのうち 7 ファイルの 7.3 用の変更は、パッチ [`0003`](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/patches/0003-onekvm-changes-that-conflict-with-linux-7.3.patch) で追加します。残りの 1 ファイル（`drivers/usb/dwc3/drd.c`）は、7.3.10 のままです。
+
+標準のカーネルは 6.18 のままです。`install.sh install`、`rootfs/build.sh`、アプリのビルドは、`kernel/6.18` のファイルを使用します。保守期間の終了予定は、6.18 が 2028 年 12 月、7.3 が 2028 年 10 月です（2026-12-23 に kernel.org で確認）。
 
 ## 未確認事項
 
