@@ -90,16 +90,28 @@ llm630 cmake --build build/onnxruntime_benchmark --target deploy
 
 ## Tested
 
-**Not run on the board yet**: no time on the NPU is known, and whether the execution provider works with
-Axera's real libraries is not tested.
+On the board, 2026-12-23, Linux 6.18.70, 50 runs, the input made by the benchmark:
 
-On the PC (2026-12-23):
+| Model | Session (ms) | Average (ms) |
+|---|---|---|
+| Inception v1 | 182 | 5.64 |
+| Inception v4 | 1015 | 15.57 |
+| MobileNet v1 1.0 | 125 | 1.16 |
+| MobileNet v2 1.0 | 108 | 1.14 |
+| SSD MobileNet v1 (COCO) | 6392 | 79.7 |
+| SSD MobileNet v2 (faces) | 179 | 4.07 |
 
-- All six models were compiled. In Pulsar2's simulator the compiled models gave nearly what the models before
-  gave, for pictures that the quantization had not used.
-- In QEMU, with stand-ins for Axera's libraries ([`test/`](test/)), ONNX Runtime loaded the execution provider,
-  gave it the node `EPContext` of a test model, and the results were the ones of the stand-in. That is what
-  `ctest -LE board` runs.
+- Of the detectors' times the node on the NPU took about 3.0 ms and 2.3 ms (ONNX Runtime's profile, `-p`). The
+  rest is the part on the CPU: SSD MobileNet v1 makes its detections with a loop over the 90 classes.
+- With pictures that the quantization had not used, the four classifiers gave on the board exactly what they
+  give in Pulsar2's simulator, and the class of the model before for 8 to 10 of 10 pictures (3 of 4 for
+  Inception v4). The detectors found 13 of the 15 objects and 2 of the 2 faces that the models before found.
+- ONNX Runtime was not in the board's root file system yet: library and benchmark were in a directory of their
+  own (`LD_LIBRARY_PATH`, `PERF_TEST`). The tests on the board (`ctest -L board`) were not run.
+
+On the PC, in QEMU, with stand-ins for Axera's libraries ([`test/`](test/)): ONNX Runtime loads the execution
+provider, gives it the node `EPContext` of a test model, and the results are the ones of the stand-in. That is
+what `ctest -LE board` runs.
 
 ## Limits
 
