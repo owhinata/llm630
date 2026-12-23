@@ -64,4 +64,13 @@ the late stop again, but the board has not gone through either case; only the te
   it stayed 0 through the start, the tests of the apps, H.264 and the loading of `ax_venc`).
 - A driver gets a clock only when the OSAL could record whose it is. Otherwise it gets an error.
 
-`tests/osal_clk.sh` runs this code on the computer, without a board.
+Two more were added after a review (2026-12-24). The build with them has not run on the board:
+
+- A kernel that does not count preemption (`kernel/6.18`) cannot tell a caller that holds a spinlock from one
+  that may sleep. There every caller leaves the check and the stop to the work. The kernel of 7.3 counts
+  preemption, so a caller that may sleep still waits itself.
+- When a device goes away while a stop is put off, its interrupts get up to 100 ms once more. If one is still
+  pending and still has its handler, the clock is left on.
+
+`tests/osal_clk.sh` runs this code on the computer, without a board, once as a kernel that counts preemption
+and once as one that does not.

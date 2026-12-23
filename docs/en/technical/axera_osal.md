@@ -72,9 +72,11 @@ The data structures that the objects and the OSAL share are defined in [ax_osal.
 
 At the end of its probe, `ax_venc` starts a command and stops the clock of the encoder about 0.3 ms later, without waiting for the interrupt. If the CPU that takes the interrupt cannot handle it in that time, the interrupt cannot be cleared through the registers whose clock has stopped, and the handler is called repeatedly without end. On 2026-12-23, the first boot of Linux 7.3.10 failed in this way.
 
-Before the clock functions of the OSAL (`osal_clk.c`) stop a clock, they wait until the interrupts of the device have been handled. They do not stop the clock while an interrupt is pending ([AX_OSAL_DEV_clk_disable_unprepare()](https://github.com/owhinata/llm630/blob/2764fd0edf1d8f54da2e61fc700caf4f9907b6d9/kernel/6.18/axera_osal/osal_clk.c#L289-L331)). This file was written for 7.3, and the same file was added to the OSAL for 6.18. For the details of the behavior, the values measured with 7.3.10 and the test on the PC, see [The Linux 7.3 kernel](kernel_7.3.md#waiting-for-interrupts-before-a-clock-stops).
+Before the clock functions of the OSAL (`osal_clk.c`) stop a clock, they wait until the interrupts of the device have been handled. They do not stop the clock while an interrupt is pending ([AX_OSAL_DEV_clk_disable_unprepare()](https://github.com/owhinata/llm630/blob/4a83420bdbb3677da459a3976e8ccf6419adae04/kernel/6.18/axera_osal/osal_clk.c#L313-L358)). This file was written for 7.3, and the same file was added to the OSAL for 6.18. For the details of the behavior, the values measured with 7.3.10 and the test on the PC, see [The Linux 7.3 kernel](kernel_7.3.md#waiting-for-interrupts-before-a-clock-stops).
 
-The results with 6.18.70 are as follows (2026-12-23).
+With the configuration of the 6.18 kernel (`PREEMPT_NONE`), the kernel does not count preemption (`CONFIG_PREEMPT_COUNT` disabled). In this configuration, the OSAL cannot detect a caller that holds a spinlock with interrupts enabled. On 6.18, the caller therefore neither checks the interrupts nor stops the clock, and passes the stop to the work. The work stops the clock if no interrupt is pending, and checks every 20 ms if one is pending.
+
+The following table shows the results with 6.18.70 (2026-12-23). This measurement was made with the implementation before this change ([2764fd0](https://github.com/owhinata/llm630/blob/2764fd0edf1d8f54da2e61fc700caf4f9907b6d9/kernel/6.18/axera_osal/osal_clk.c#L289-L331)), in which a caller judged as able to sleep waits for the interrupts in place. The current implementation, in which the work carries out every stop, has not been run on the board.
 
 | Item | Result |
 |---|---|
@@ -85,7 +87,7 @@ The results with 6.18.70 are as follows (2026-12-23).
 6.18 and 7.3 differ in the following 2 points.
 
 - On 6.18, the task that writes a kernel message also sends it to the serial console. On 7.3, a dedicated thread sends it. The procedure of the reproduction therefore differs.
-- With the configuration of the 6.18 kernel (`CONFIG_PREEMPT_NONE`), the OSAL cannot tell a caller that holds a spinlock with interrupts enabled from a caller that can sleep. Such a caller is handled like a caller that can sleep (the OSAL waits for the interrupts and then stops the clock). A caller that has interrupts disabled is told apart on 6.18 as well.
+- On 6.18, the work carries out every stop (see above). `clk_atomic_stops` increases on every stop. `clk_irq_waits` increases only for the wait when the device is released. On 7.3, a caller that can sleep waits for the interrupts in place. At the time of the measurement in the table above, a caller that did not have interrupts disabled waited for the interrupts in place on 6.18 as well.
 
 ### Converting the objects for 6.18
 
@@ -208,7 +210,7 @@ Only the NPU has a frequency scaling (devfreq) device. Its governor is `performa
 ## Unverified items
 
 - **NPU processing times out for some models.** With some of the models that run the DepthToSpace operation on the NPU (10 of the 28 tested), the NPU processing does not complete and times out after about 31 seconds (2026-12-22). A model that runs after the timeout works normally. Doing the rearrangement (depth-to-space) on the CPU avoids the problem. The cause is unknown. Whether it also occurs on the stock kernel is unverified ([Super-resolution study](super_resolution.md)).
-- **Whether a boot of 6.18.70 fails with the OSAL from before the fix is unverified.** No normal boot of 6.18.70 has failed. Under the conditions of the reproduction, an interrupt was pending when the clock was to stop with 6.18.70 as well ([Waiting for interrupts before a clock stops](#waiting-for-interrupts-before-a-clock-stops)). No test was run under these conditions with the OSAL from before the fix. The handling of a stop requested from a context that cannot sleep and of a clock that cannot be recorded has not been executed on the board (it was verified by the test on the PC).
+- **Whether a boot of 6.18.70 fails with the OSAL from before the fix is unverified.** No normal boot of 6.18.70 has failed. Under the conditions of the reproduction, an interrupt was pending when the clock was to stop with 6.18.70 as well ([Waiting for interrupts before a clock stops](#waiting-for-interrupts-before-a-clock-stops)). No test was run under these conditions with the OSAL from before the fix. The current implementation, in which the work carries out every stop, and the handling of a clock that cannot be recorded have not been executed on the board (they were verified by the test on the PC). Whether Axera's drivers contain a call that requests a stop of a clock with a spinlock held is also unverified.
 - The functions of the video decoder, image analysis (`ax_ive`), stitching of multiple cameras (`ax_avs`) and audio are untested.
 - HDR and the AI-based ISP (AI-ISP) are untested.
 - When a program exits, the drivers sometimes print warnings. They have not affected operation. Whether they also appear on the stock kernel is unverified.

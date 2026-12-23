@@ -70,10 +70,13 @@ objects of the drivers from it. They may not be redistributed, and neither may t
   shows them in the terminal. The first program after a start reads
   [`/etc/ax_syslog.conf`](../../rootfs/files/etc/ax_syslog.conf). Until then, `ax_osal`'s parameter `log_level`
   (3 to 7) applies.
-- `ax_osal` waits for the interrupts of a device before it stops the device's clock (`axera_osal/osal_clk.c`,
-  the same file as in [`kernel/7.3`](../7.3/README.md), where a start failed without it). On 6.18.70 the stop
-  of `ax_venc`'s clock had to wait in 2 of 3 runs that loaded the module while CPU0 wrote lines of 400
-  characters to the serial console (measured 2026-12-23); in normal starts it did not.
+- `ax_osal` does not stop the clock of a device while an interrupt of the device is pending
+  (`axera_osal/osal_clk.c`, the same file as in [`kernel/7.3`](../7.3/README.md), where a start failed without
+  it). The kernel of 6.18 does not count preemption (`PREEMPT_NONE`), so the OSAL cannot tell a caller that
+  holds a spinlock from one that may sleep. Every caller leaves the check of the interrupts and the stop to a
+  work. This code has not run on the board. The measurement on 6.18.70 (2026-12-23) was made with the code
+  before it, in which the caller waited: the stop of `ax_venc`'s clock had to wait in 2 of 3 runs that loaded
+  the module while CPU0 wrote lines of 400 characters to the serial console; in normal starts it did not.
 - The modules cannot be unloaded.
 - Use modules and kernel of the same build. The kernel does not notice a difference.
 
