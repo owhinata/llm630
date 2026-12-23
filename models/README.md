@@ -24,6 +24,17 @@ A conversion takes about a minute. It has two steps, each in its own container w
 [webrtc_detect](../apps/webrtc_detect/README.md) and [camera_detect](../apps/camera_detect/README.md) use the result.
 Next to it is a file `.axmodel.names` with the names of the classes, which both read.
 
+## ONNX from TensorFlow Lite
+
+```bash
+models/build.sh tflite [MODEL.tflite]    # models/out/MODEL.onnx
+```
+
+Writes a TensorFlow Lite model as ONNX with [tf2onnx](https://github.com/onnx/tensorflow-onnx), in a container
+with TensorFlow (1.7 GB, built the first time). 8-bit numbers become float. Without a file it converts Coral's
+face detector, `ssd_mobilenet_v2_face_quant_postprocess.tflite`, which it downloads; that is for
+[onnxruntime_benchmark](../apps/onnxruntime_benchmark/README.md). This step does not make an axmodel.
+
 ## Train a head detector
 
 The official models do not know heads. [`train/`](train/) trains one for the cartoon faces of

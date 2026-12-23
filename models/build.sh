@@ -3,18 +3,23 @@
 #
 # Usage: models/build.sh fetch
 #        models/build.sh yolo [MODEL.pt] [SIZE] [NPU1|NPU2]
+#        models/build.sh tflite [MODEL.tflite]
 #   fetch   Download the compiler (1.1 GB), YOLO26n, YOLO11n and pictures; build the container that writes ONNX
 #   yolo    Convert a YOLO26 or YOLO11 detection model to models/out/MODEL-SIZE-NPU.axmodel
 #           (default: the official YOLO26n, 640, NPU2)
+#   tflite  Write a TensorFlow Lite model as ONNX, models/out/MODEL.onnx; 8-bit numbers become float
+#           (default: Coral's face detector, which it downloads). The first time it builds a
+#           container with TensorFlow (1.7 GB).
 # IMAGES=file.zip uses your own pictures for the quantization.
 # CALIBRATION=KL|MSE|Percentile chooses how Pulsar2 sets the 8-bit ranges (default MinMax).
 set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
 DL="$DIR/dl" WORK="$DIR/work" OUT="$DIR/out"
-PULSAR2=pulsar2:8.0-lite EXPORT=llm630-yolo-export
+PULSAR2=pulsar2:8.0-lite EXPORT=llm630-yolo-export TFLITE=llm630-tflite-onnx
 HF=https://huggingface.co/AXERA-TECH/Pulsar2/resolve/main
 ASSETS=https://github.com/ultralytics/assets/releases/download
+CORAL=https://github.com/google-coral/test_data/raw/104342d2d3480b3e66203073dac24f4e2dbb4c41
 
 get() {  # file sha256 url
     if [ ! -f "$DL/$1" ]; then
@@ -57,6 +62,26 @@ case "${1:-}" in
         cp "$work/output/compiled.axmodel" "$OUT/$name.axmodel"
         cp "$work/model.names" "$OUT/$name.axmodel.names"   # what the classes are called
         echo "$OUT/$name.axmodel"
+        ;;
+    tflite)
+        if [ $# -lt 2 ]; then
+            mkdir -p "$DL"
+            get ssd_mobilenet_v2_face_quant_postprocess.tflite \
+                4c33a81508aed53a2b55b91693957d777f051e24cd62f69270f512957d422aa2 \
+                "$CORAL/ssd_mobilenet_v2_face_quant_postprocess.tflite"
+        fi
+        model="${2:-$DL/ssd_mobilenet_v2_face_quant_postprocess.tflite}"
+        name="$(basename "$model" .tflite)"
+        work="$WORK/$name"
+        rm -rf "$work" && mkdir -p "$work" "$OUT"
+        cp "$model" "$work/model.tflite"
+        docker build -q -t "$TFLITE" -f "$DIR/Dockerfile.tflite" "$DIR" > /dev/null
+        # --dequantize: float instead of 8 bits. The part after the network of a detector
+        # (TFLite_Detection_PostProcess) becomes ONNX's NonMaxSuppression.
+        docker run --rm --network none -u "$(id -u):$(id -g)" -v "$work:/data" "$TFLITE" \
+            python -m tf2onnx.convert --opset 17 --tflite model.tflite --dequantize --output model.onnx
+        cp "$work/model.onnx" "$OUT/$name.onnx"
+        echo "$OUT/$name.onnx"
         ;;
     *) sed -n '2,/^set/p' "$0" | grep '^#' >&2; exit 1 ;;
 esac
