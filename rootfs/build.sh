@@ -12,7 +12,7 @@ TOP="$(dirname "$DIR")"
 OUT="$TOP/build/rootfs"
 KERNEL=7.3                    # the kernel that install.sh install writes; see VERSION there
 MODULES="$TOP/build/kernel-$KERNEL/modules/lib/modules"
-SDK="$TOP/kernel/$KERNEL/work/axera-sdk/lib"
+SDK="$TOP/kernel/$KERNEL/work/axera-sdk"
 IMG=llm630-rootfs-builder
 
 if [ $# -ne 0 ]; then
@@ -35,10 +35,11 @@ rm -rf "$OUT/add" && mkdir -p "$OUT/add"/{usr/lib/modules,opt/axera/lib,etc/ssh/
 cp -r "$DIR/files/." "$OUT/add/"
 cp -r "$MODULES/." "$OUT/add/usr/lib/modules/"
 rm -f "$OUT"/add/usr/lib/modules/*/build   # link to the source on this computer
-cp "$SDK"/*.so "$OUT/add/opt/axera/lib/"
+cp "$SDK"/lib/*.so "$OUT/add/opt/axera/lib/"
 (
     cd "$TOP"
-    apps/llm630.sh cmake -G Ninja -S rootfs/gst_axera -B build/gst_axera
+    # The SDK whose libraries go into Debian, also when build/gst_axera remembers another one
+    apps/llm630.sh cmake -G Ninja -S rootfs/gst_axera -B build/gst_axera -DAX_SDK_DIR:PATH="$SDK"
     apps/llm630.sh cmake --build build/gst_axera
     apps/llm630.sh cmake --install build/gst_axera --prefix "$OUT/add"
     # ONNX Runtime and onnxruntime_perf_test; built only the first time

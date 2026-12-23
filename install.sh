@@ -70,11 +70,47 @@ need_image() {  # files
     done
 }
 
-# Debian brings the modules of one kernel, the one that rootfs/build.sh took them from. With
-# another kernel it starts without Axera's drivers, so a file made for one is not installed.
+# The modules that kernel/VERSION/build.sh made with its kernel: one directory, which has the
+# name of the kernel's release. Sets BUILT to it.
+built_modules() {  # version
+    local dirs=("$TOP/build/kernel-$1/modules/lib/modules/$1".*)
+    if [ ${#dirs[@]} != 1 ] || [ ! -f "${dirs[0]}/modules.dep" ]; then
+        fail "no modules in build/kernel-$1"
+    fi
+    check_release "$(basename "${dirs[0]}")"
+    BUILT="${dirs[0]}"
+}
+
+# Every module below a directory with its hash, in the order of the names.
+module_hashes() {  # directory with the modules of one release
+    (cd "$1" && find . -name '*.ko' -type f -exec sha256sum {} + | sort -k 2)
+}
+
+# The same for the modules of one release in the file with Debian. tar runs the command once
+# for each module, with the module on standard input and its name in TAR_FILENAME.
+rootfs_module_hashes() {  # file with Debian, release
+    # shellcheck disable=SC2016  # the shell that tar starts expands it
+    tar -xf "$1" --wildcards "./usr/lib/modules/$2/*.ko" \
+        --to-command='echo "$(sha256sum | cut -d" " -f1)  ./${TAR_FILENAME#./usr/lib/modules/*/}"' \
+        2> /dev/null | sort -k 2
+}
+
+# Debian brings the modules of one kernel: those that rootfs/build.sh found in build/kernel-X.
+# A kernel of another release would start it without Axera's drivers, and one of another build
+# with drivers that were not made for it. So "install" takes a file with Debian only when it
+# has the modules of the kernel to write: the same files under the name of its release, with
+# a modules.dep that knows them.
 check_rootfs() {  # file with Debian, version of the kernel to write
-    tar -tf "$1" --wildcards "./usr/lib/modules/$2.*/modules.dep" > /dev/null 2>&1 ||
-        fail "$1 has no modules of Linux $2: run rootfs/build.sh after kernel/$2/build.sh"
+    local release built dep
+    built_modules "$2"
+    release="$(basename "$BUILT")"
+    built="$(module_hashes "$BUILT")"
+    [ -n "$built" ] || fail "no modules in build/kernel-$2"
+    dep="$(tar -xOf "$1" "./usr/lib/modules/$release/modules.dep" 2> /dev/null || true)"
+    if [ "$(rootfs_module_hashes "$1" "$release" || true)" != "$built" ] ||
+        ! grep -q '^updates/ax_osal\.ko:' <<< "$dep"; then
+        fail "$1 does not have the modules of build/kernel-$2 ($release): run rootfs/build.sh after kernel/$2/build.sh"
+    fi
 }
 
 # Finds the board and sets SUDO, SYSTEM (stock or debian) and SLOT (A or B).
@@ -379,17 +415,14 @@ case "${1:-}" in
         if [ -z "$version" ] || [ ! -s "$KERNEL" ] || [ ! -s "$DTB" ]; then
             fail "usage: ./install.sh kernel VERSION, after kernel/VERSION/build.sh"
         fi
-        modules=("$TOP/build/kernel-$version/modules/lib/modules/$version".*)
-        if [ ${#modules[@]} != 1 ] || [ ! -f "${modules[0]}/modules.dep" ]; then
-            fail "no modules in build/kernel-$version"
-        fi
+        built_modules "$version"
         need_image "$KERNEL" "$DTB"
         find_board
         [ "$SYSTEM$SLOT" = debianA ] || fail "this needs our Debian, running from slot A; see: ./install.sh install"
         check_slot_b
         echo "This works only on the M5Stack LLM630 Compute Kit. It will"
         echo "- save dtb and kernel of slot A and the modules of that kernel in backups/ on this computer"
-        echo "- put the modules of $(basename "${modules[0]}") into /lib/modules"
+        echo "- put the modules of $(basename "$BUILT") into /lib/modules"
         echo "- write the $version kernel to slot A"
         echo "- restart the board"
         confirm "Do not switch the board off until it is done. Continue?"
@@ -397,7 +430,7 @@ case "${1:-}" in
         # All that comes over USB first: when that fails, the board is as it was.
         stage_image "$DTB" 12
         stage_image "$KERNEL" 14
-        install_modules "${modules[0]}"
+        install_modules "$BUILT"
         flash_image "$DTB" 12
         flash_image "$KERNEL" 14
         restart "$version"
