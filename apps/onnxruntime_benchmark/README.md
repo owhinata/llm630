@@ -106,8 +106,9 @@ On the board, 2026-12-23, Linux 6.18.70, 50 runs, the input made by the benchmar
 - With pictures that the quantization had not used, the four classifiers gave on the board exactly what they
   give in Pulsar2's simulator, and the class of the model before for 8 to 10 of 10 pictures (3 of 4 for
   Inception v4). The detectors found 13 of the 15 objects and 2 of the 2 faces that the models before found.
-- ONNX Runtime was not in the board's root file system yet: library and benchmark were in a directory of their
-  own (`LD_LIBRARY_PATH`, `PERF_TEST`). The tests on the board (`ctest -L board`) were not run.
+- `ctest` passes its four tests, two on the board and two on the PC.
+- A session that is made while the board sets its clock (the first minute after a start, when it has a
+  network) gets a wrong time in the first column.
 
 On the PC, in QEMU, with stand-ins for Axera's libraries ([`test/`](test/)): ONNX Runtime loads the execution
 provider, gives it the node `EPContext` of a test model, and the results are the ones of the stand-in. That is
