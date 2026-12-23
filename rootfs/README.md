@@ -1,10 +1,10 @@
 # Root file system: Debian 13
 
-Makes a small Debian 13 (trixie) for the [6.18 kernel](../kernel/6.18/README.md): network, SSH, adb,
+Makes a small Debian 13 (trixie) for the [7.3 kernel](../kernel/7.3/README.md): network, SSH, adb,
 GStreamer, OpenCV's `core` and `imgproc`, Axera's drivers and the libraries of their SDK.
 
 ```bash
-kernel/6.18/build.sh   # once: the drivers and the SDK's libraries
+kernel/7.3/build.sh    # once: the drivers and the SDK's libraries
 rootfs/build.sh        # about 5 minutes; result: build/rootfs/rootfs.tar
 ```
 
@@ -41,7 +41,7 @@ computer with 16 cores (2026-12-23).
 
 ## Boot slots
 
-The board has two slots, each with a kernel and a device tree. On ours, A has 6.18 and B the stock kernel.
+The board has two slots, each with a kernel and a device tree. On ours, A has 7.3 and B the stock kernel.
 
 | | Starts next |
 |---|---|
@@ -60,10 +60,10 @@ system. Both systems are in the same partition: if that is damaged, neither star
 ## Installation
 
 [`install.sh`](../install.sh) at the top of the repository installs kernel and Debian over USB; see
-[Install](../README.md#install). It unpacks `rootfs.tar` to `/debian13` of the stock root file system. The 6.18
+[Install](../README.md#install). It unpacks `rootfs.tar` to `/debian13` of the stock root file system. The 7.3
 kernel then starts it; the stock kernel still starts the stock system. The Debian before is in `/debian13.old`.
 
-**Tested 2026-12-20** with a new `rootfs.tar`: started directly by the kernel, with `/home` on the card.
+**Tested 2026-12-20** with a new `rootfs.tar` and Linux 6.18: started directly by the kernel, with `/home` on the card.
 Wi-Fi, SSH, adb, the serial console, Python, [4K H.264 with GStreamer](gst_axera/README.md),
 [camera_detect](../apps/camera_detect/README.md) and [npu_llm](../apps/npu_llm/README.md)
 worked. Ethernet was not tested.

@@ -1,12 +1,12 @@
 # llm630
 
-Linux 6.18 and Debian 13 for the [M5Stack LLM630 Compute Kit](https://docs.m5stack.com/en/core/LLM630%20Compute%20Kit)
+Linux 7.3 and Debian 13 for the [M5Stack LLM630 Compute Kit](https://docs.m5stack.com/en/core/LLM630%20Compute%20Kit)
 (Axera AX630C), with the camera, the NPU and the video encoder working.
 
 [日本語版はこちら](README_ja.md) | [Documentation](https://owhinata.github.io/llm630/en/)
 
 The board comes with Linux 4.19 and Ubuntu 22.04, and Axera's drivers exist only for that kernel. This
-repository links them again for 6.18, and has apps and GStreamer elements that use them.
+repository links them again for 7.3, and has apps and GStreamer elements that use them.
 
 ## What works
 
@@ -20,6 +20,9 @@ Tested on the board in December 2026:
 | Language model | Qwen2.5 0.5B on the NPU, 11 tokens per second |
 | System | eMMC, microSD, Wi-Fi, USB (adb), SSH; starts in about 20 seconds |
 
+The times were measured with Linux 6.18, the kernel of this system until 2026-12-24, and not again with 7.3.
+With Linux 7.3.10, the tests of the apps on the board pass, and so does H.264 with GStreamer (2026-12-24).
+
 Not tested: Ethernet, Bluetooth, audio and the video decoder. There is no display output yet. M5Stack's
 StackFlow does not run on this system.
 
@@ -27,8 +30,8 @@ StackFlow does not run on this system.
 
 | Directory | |
 |---|---|
-| [`kernel/6.18/`](kernel/6.18/README.md) | The kernel, its device tree and Axera's drivers |
-| [`kernel/7.3/`](kernel/7.3/README.md) | The same with Linux 7.3, for a board that has this system already |
+| [`kernel/7.3/`](kernel/7.3/README.md) | The kernel, its device tree and Axera's drivers |
+| [`kernel/6.18/`](kernel/6.18/README.md) | The same with Linux 6.18, for a board that has this system already; its page also has what both kernels share |
 | [`rootfs/`](rootfs/README.md) | Debian 13: login, boot slots, installation |
 | [`rootfs/gst_axera/`](rootfs/gst_axera/README.md) | GStreamer elements for the camera and the H.264 encoder |
 | [`apps/webrtc_detect/`](apps/webrtc_detect/README.md) | Finds objects in the camera's picture and shows the video in browsers, with GStreamer and WebRTC |
@@ -45,11 +48,11 @@ You need Linux 6.7 or later on an x86-64 computer, with Docker, Git, curl, patch
 are in containers or are downloaded.
 
 1. Get `AX620E_SDK_V3.0.0_C3_20260731124903_NO37.tgz` from Axera's
-   [AX620E-Community-Hub](https://huggingface.co/AXERA-TECH/AX620E-Community-Hub) and put it in `kernel/6.18/dl/`.
+   [AX620E-Community-Hub](https://huggingface.co/AXERA-TECH/AX620E-Community-Hub) and put it in `kernel/7.3/dl/`.
 2. Build in this order:
 
 ```bash
-kernel/6.18/build.sh   # kernel, drivers and the SDK's libraries
+kernel/7.3/build.sh    # kernel, drivers and the SDK's libraries
 rootfs/build.sh        # Debian with the drivers and GStreamer elements
 ```
 
@@ -79,10 +82,10 @@ After the installation, set up [Wi-Fi and the microSD card](rootfs/README.md).
 modules of that kernel when the backup has them. With the first backup, the stock system starts after a restart.
 Slot B and the rest of the root file system are not restored: `/debian13` and `/debian13.old` stay.
 
-`./install.sh kernel 7.3` replaces only the kernel of the installed Debian with [Linux 7.3](kernel/7.3/README.md),
-after `kernel/7.3/build.sh`; `./install.sh kernel 6.18` goes back. It saves the kernel and the device tree of slot A
-and the modules of that kernel in `backups/` and asks before it writes. The modules of both kernels stay on the
-board.
+`./install.sh kernel 6.18` replaces only the kernel of the installed Debian with [Linux 6.18](kernel/6.18/README.md),
+after `kernel/6.18/build.sh` (with the SDK in `kernel/6.18/dl/`, too); `./install.sh kernel 7.3` goes back. It saves
+the kernel and the device tree of slot A and the modules of that kernel in `backups/` and asks before it writes. The
+modules of both kernels stay on the board.
 
 ## Build and run an app
 

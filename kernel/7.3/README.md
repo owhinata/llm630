@@ -2,15 +2,17 @@
 
 ```bash
 kernel/7.3/build.sh       # builds in Docker; results in build/kernel-7.3
-./install.sh kernel 7.3   # replaces the kernel of the installed Debian
-./install.sh kernel 6.18  # and back
 ```
 
-The setup of [Linux 6.18](../6.18/README.md) on kernel.org's stable 7.3 (7.3.10): the changes of
+The kernel of this system: [`install.sh install`](../../README.md#install) writes it, the
+[root file system](../../rootfs/README.md) has its modules, and the apps take Axera's SDK from here
+(`build.sh sdk`). Until 2026-12-24 that was [Linux 6.18](../6.18/README.md), which a board with this system can
+still use: `./install.sh kernel 6.18` replaces only the kernel, and `./install.sh kernel 7.3` goes back.
+
+It is the setup of Linux 6.18 on kernel.org's stable 7.3 (7.3.10): the changes of
 [onekvm/linux-6.18-ax620e](https://github.com/onekvm/linux-6.18-ax620e), the same device tree (the
 DTB is the same, byte for byte), configuration and first program, the Wi-Fi driver, and Axera's drivers with
-our OSAL. This page has what differs; the rest is in the page of 6.18. `install.sh install`, the root file
-system and the apps still take their files from `kernel/6.18`.
+our OSAL. This page has what differs; the rest is in the page of 6.18.
 
 **Runs in slot A with our Debian (tested 2026-12-23):** the 14 modules of Axera's drivers load at boot.
 Wi-Fi, eMMC, microSD, adb and the frequency limits by temperature work, and so do the tests on the board
