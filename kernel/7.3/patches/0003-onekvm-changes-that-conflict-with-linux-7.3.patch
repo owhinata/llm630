@@ -1,0 +1,215 @@
+onekvm's changes to files that 7.3 changed in the same places
+
+build.sh leaves these files out when it applies onekvm's changes to 6.18. This is what the
+changes are on 7.3:
+- lists in Kconfig files and Makefiles, where both added lines;
+- i2c-designware-platdrv.c: 7.3 gets the reset with devm_reset_control_get_optional_
+  exclusive_deasserted(), so the other resets of the AX620E are released after that;
+- hynitron-cst816x.c: 7.3 has the driver with the name of another chip; both names stay.
+
+diff --git a/arch/arm64/Kconfig.platforms b/arch/arm64/Kconfig.platforms
+index d2acfac730..ee67c43a7a 100644
+--- a/arch/arm64/Kconfig.platforms
++++ b/arch/arm64/Kconfig.platforms
+@@ -54,6 +54,17 @@ config ARCH_ASPEED
+ 	  This enables support for ASPEED's SoC family, such as the
+ 	  ast27XX 8th generation Baseboard Management Controller (BMC).
+ 
++config ARCH_AXERA
++	bool "Axera SoC Platforms"
++	select ARM_AMBA
++	select ARM_GIC
++	select COMMON_CLK
++	select GPIOLIB
++	select PINCTRL
++	select RESET_CONTROLLER
++	help
++	  This enables support for Axera AX620E family SoCs such as AX630C.
++
+ config ARCH_AXIADO
+ 	bool "Axiado SoC Family"
+ 	select GPIOLIB
+diff --git a/arch/arm64/boot/dts/Makefile b/arch/arm64/boot/dts/Makefile
+index fc726b215f..93740acb55 100644
+--- a/arch/arm64/boot/dts/Makefile
++++ b/arch/arm64/boot/dts/Makefile
+@@ -10,6 +10,7 @@ subdir-y += apm
+ subdir-y += apple
+ subdir-y += arm
+ subdir-y += aspeed
++subdir-y += axera
+ subdir-y += axiado
+ subdir-y += bitmain
+ subdir-y += blaize
+diff --git a/drivers/clk/Kconfig b/drivers/clk/Kconfig
+index f9592fd9ec..15a3246f97 100644
+--- a/drivers/clk/Kconfig
++++ b/drivers/clk/Kconfig
+@@ -508,6 +508,7 @@ config COMMON_CLK_RPMI
+ source "drivers/clk/actions/Kconfig"
+ source "drivers/clk/analogbits/Kconfig"
+ source "drivers/clk/aspeed/Kconfig"
++source "drivers/clk/axera/Kconfig"
+ source "drivers/clk/bcm/Kconfig"
+ source "drivers/clk/cix/Kconfig"
+ source "drivers/clk/eswin/Kconfig"
+diff --git a/drivers/i2c/busses/i2c-designware-platdrv.c b/drivers/i2c/busses/i2c-designware-platdrv.c
+index 447af5523c..f0b89b7cb0 100644
+--- a/drivers/i2c/busses/i2c-designware-platdrv.c
++++ b/drivers/i2c/busses/i2c-designware-platdrv.c
+@@ -130,6 +130,36 @@ static int i2c_dw_probe_lock_support(struct dw_i2c_dev *dev)
+ 	return 0;
+ }
+ 
++static void dw_i2c_assert_extra_reset(void *data)
++{
++	reset_control_assert(data);
++}
++
++/* Deassert every reset after the one dev->rst already owns. */
++static int dw_i2c_deassert_extra_resets(struct device *device)
++{
++	int count, i, ret;
++
++	count = reset_control_get_count(device);
++	if (count <= 1)
++		return 0;
++
++	for (i = 1; i < count; i++) {
++		struct reset_control *rst;
++
++		rst = devm_reset_control_get_exclusive_by_index(device, i);
++		if (IS_ERR(rst))
++			return dev_err_probe(device, PTR_ERR(rst),
++					     "failed to acquire reset %d\n", i);
++		reset_control_deassert(rst);
++		ret = devm_add_action_or_reset(device, dw_i2c_assert_extra_reset,
++					       rst);
++		if (ret)
++			return ret;
++	}
++	return 0;
++}
++
+ static int dw_i2c_plat_probe(struct platform_device *pdev)
+ {
+ 	u32 flags = (uintptr_t)device_get_match_data(&pdev->dev);
+@@ -164,6 +194,15 @@ static int dw_i2c_plat_probe(struct platform_device *pdev)
+ 	if (IS_ERR(dev->rst))
+ 		return dev_err_probe(device, PTR_ERR(dev->rst), "failed to acquire reset\n");
+ 
++	/*
++	 * AX630C I2C0 has two reset lines (prst + rst). This driver only
++	 * deasserts index 0. Leaving index 1 asserted holds the block in
++	 * reset, so the LT6911 bus never leaves idle.
++	 */
++	ret = dw_i2c_deassert_extra_resets(device);
++	if (ret)
++		return ret;
++
+ 	ret = i2c_dw_fw_parse_and_configure(dev);
+ 	if (ret)
+ 		return ret;
+diff --git a/drivers/input/touchscreen/hynitron-cst816x.c b/drivers/input/touchscreen/hynitron-cst816x.c
+index 47d9cd7412..77698aba5e 100644
+--- a/drivers/input/touchscreen/hynitron-cst816x.c
++++ b/drivers/input/touchscreen/hynitron-cst816x.c
+@@ -11,6 +11,7 @@
+ #include <linux/gpio/consumer.h>
+ #include <linux/i2c.h>
+ #include <linux/input.h>
++#include <linux/input/touchscreen.h>
+ #include <linux/unaligned.h>
+ #include <linux/interrupt.h>
+ #include <linux/module.h>
+@@ -29,6 +30,7 @@ struct cst816x_priv {
+ 	struct i2c_client *client;
+ 	struct gpio_desc *reset;
+ 	struct input_dev *input;
++	struct touchscreen_properties prop;
+ 	unsigned int keycode[CST816X_NUM_KEYS];
+ 	unsigned int keycodemax;
+ };
+@@ -141,6 +143,8 @@ static int cst816x_register_input(struct cst816x_priv *priv)
+ 
+ 	input_set_abs_params(priv->input, ABS_X, 0, 240, 0, 0);
+ 	input_set_abs_params(priv->input, ABS_Y, 0, 240, 0, 0);
++	touchscreen_parse_properties(priv->input, false, &priv->prop);
++	__set_bit(INPUT_PROP_DIRECT, priv->input->propbit);
+ 	input_set_capability(priv->input, EV_KEY, BTN_TOUCH);
+ 
+ 	priv->input->keycode = priv->keycode;
+@@ -173,15 +177,19 @@ static irqreturn_t cst816x_irq_cb(int irq, void *cookie)
+ 	if (!cst816x_process_touch(priv, &tch))
+ 		return IRQ_HANDLED;
+ 
+-	input_report_abs(priv->input, ABS_X, tch.abs_x);
+-	input_report_abs(priv->input, ABS_Y, tch.abs_y);
++	touchscreen_report_pos(priv->input, &priv->prop, tch.abs_x, tch.abs_y,
++			       false);
+ 
+-	if (tch.gest)
+-		input_report_key(priv->input,
+-				 priv->keycode[cst816x_gest_idx(tch.gest)],
+-				 tch.active);
++	if (tch.gest) {
++		u8 index = cst816x_gest_idx(tch.gest);
+ 
+-	input_report_key(priv->input, BTN_TOUCH, tch.active);
++		if (index < priv->keycodemax &&
++		    priv->keycode[index] != KEY_RESERVED)
++			input_report_key(priv->input, priv->keycode[index],
++					 !!tch.active);
++	}
++
++	input_report_key(priv->input, BTN_TOUCH, !!tch.active);
+ 
+ 	input_sync(priv->input);
+ 
+@@ -226,12 +234,16 @@ static int cst816x_probe(struct i2c_client *client)
+ }
+ 
+ static const struct i2c_device_id cst816x_id[] = {
++	{ .name = "cst816d" },
+ 	{ .name = "cst816s" },
+ 	{ }
+ };
+ MODULE_DEVICE_TABLE(i2c, cst816x_id);
+ 
+ static const struct of_device_id cst816x_of_match[] = {
++	/* Factory NanoKVM Go names the CST8xx wire protocol, not a chip SKU. */
++	{ .compatible = "hyn,8xxt", },
++	{ .compatible = "hynitron,cst816d", },
+ 	{ .compatible = "hynitron,cst816s", },
+ 	{ }
+ };
+diff --git a/drivers/misc/Makefile b/drivers/misc/Makefile
+index e8d8d5d88c..e5909f0756 100644
+--- a/drivers/misc/Makefile
++++ b/drivers/misc/Makefile
+@@ -9,6 +9,7 @@ obj-$(CONFIG_AD525X_DPOT_I2C)	+= ad525x_dpot-i2c.o
+ obj-$(CONFIG_AD525X_DPOT_SPI)	+= ad525x_dpot-spi.o
+ obj-$(CONFIG_ATMEL_SSC)		+= atmel-ssc.o
+ obj-$(CONFIG_DUMMY_IRQ)		+= dummy-irq.o
++obj-$(CONFIG_LT6911)		+= lt6911.o
+ obj-$(CONFIG_ICS932S401)	+= ics932s401.o
+ obj-$(CONFIG_LKDTM)		+= lkdtm/
+ obj-$(CONFIG_TI_FPC202)		+= ti_fpc202.o
+@@ -71,3 +72,5 @@ obj-y				+= keba/
+ obj-y				+= amd-sbi/
+ obj-$(CONFIG_MISC_RP1)		+= rp1/
+ obj-$(CONFIG_INTEL_SSEI)	+= issei/
++
++obj-$(CONFIG_LT7911) += lt7911_manage.o
+diff --git a/drivers/pinctrl/Kconfig b/drivers/pinctrl/Kconfig
+index e1ab3a9160..a73a4eb670 100644
+--- a/drivers/pinctrl/Kconfig
++++ b/drivers/pinctrl/Kconfig
+@@ -695,6 +695,7 @@ config PINCTRL_RP1
+ 
+ source "drivers/pinctrl/actions/Kconfig"
+ source "drivers/pinctrl/airoha/Kconfig"
++source "drivers/pinctrl/axera/Kconfig"
+ source "drivers/pinctrl/aspeed/Kconfig"
+ source "drivers/pinctrl/bcm/Kconfig"
+ source "drivers/pinctrl/berlin/Kconfig"

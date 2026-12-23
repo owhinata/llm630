@@ -1,0 +1,50 @@
+# Linux 7.3 for the LLM630 Compute Kit
+
+```bash
+kernel/7.3/build.sh       # builds in Docker; results in build/kernel-7.3
+./install.sh kernel 7.3   # replaces the kernel of the installed Debian
+./install.sh kernel 6.18  # and back
+```
+
+The setup of [Linux 6.18](../6.18/README.md) on kernel.org's stable 7.3 (7.3.10): the changes of
+[onekvm/linux-6.18-ax620e](https://github.com/onekvm/linux-6.18-ax620e), the same device tree (the
+DTB is the same, byte for byte), configuration and first program, the Wi-Fi driver, and Axera's drivers with
+our OSAL. This page has what differs; the rest is in the page of 6.18. `install.sh install`, the root file
+system and the apps still take their files from `kernel/6.18`.
+
+**Runs in slot A with our Debian (tested 2026-12-23):** the 14 modules of Axera's drivers load at boot.
+Wi-Fi, eMMC, microSD, adb and the frequency limits by temperature work, and so do the tests on the board
+of camera_detect, webrtc_detect, npu_llm and onnxruntime_benchmark, 4K H.264 with GStreamer, and JPEG.
+`ax_vdec`, `ax_ive`, `ax_avs` and `ax_audio` load and make their devices. Ethernet was not tested with a
+cable, and no test ran longer than some minutes.
+
+`install.sh kernel` keeps the modules of both kernels in `/lib/modules`, saves the kernel and the device tree
+of slot A in `backups/`, and asks before it writes.
+
+| File | Difference from 6.18 |
+|---|---|
+| `versions.env` | `LINUX_STABLE_TAG=v7.3.10` |
+| `build.sh` | Leaves out eight files of onekvm's changes, which do not fit 7.3 |
+| `patches/0001` | ESP-Hosted-NG with the cfg80211 and the workqueues of 7.3 |
+| `patches/0003` | Those eight files in the form for 7.3 |
+| `patches/0004` | onekvm's clock and Ethernet drivers with the interfaces of 7.3 |
+| `axera_osal/` | Below |
+
+## Axera's drivers
+
+Their objects are made for 4.19. Linux 7.3 differs from 6.18 in two places that the build does not show:
+
+- `struct semaphore` has 16 bytes, not 24. `ax_cmm`, `ax_venc` and `ax_jenc` call `down()` and `up()` with
+  semaphores of their own, so the OSAL has these functions for the layout of 4.19.
+- `__platform_driver_register()` has a third argument. Only `ax_avs` calls it; the OSAL registers a driver
+  of this kernel in its place.
+
+This kernel preempts (`PREEMPT_LAZY`; on arm64, 7.3 offers nothing less). Linux 6.18 here does not, and
+the stock 4.19, for which the objects are made, does.
+
+`ax_venc` starts a command at the end of its probe and stops the clock of the encoder about 0.3 ms later,
+without waiting for the interrupt. When the processor cannot take the interrupt in that time, because it
+writes a line to the serial console, the handler finds the clock off, cannot clear the interrupt and is called
+without end. The first start of 7.3 failed like this. The OSAL here waits for the interrupts of a device before
+it stops the device's clock; `/sys/module/ax_osal/parameters/clk_irq_waits` counts how often it had to. The
+OSAL of `kernel/6.18` does not wait.

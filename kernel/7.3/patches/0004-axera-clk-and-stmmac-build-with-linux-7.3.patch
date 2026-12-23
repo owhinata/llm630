@@ -1,0 +1,88 @@
+onekvm's clock and Ethernet drivers: build with Linux 7.3
+
+Clocks have determine_rate() in place of round_rate(). stmmac passes the interface to
+fix_mac_speed() and the device, not the platform device, to init().
+
+diff --git a/drivers/clk/axera/clk.c b/drivers/clk/axera/clk.c
+index cd05745930..8dff26ccce 100644
+--- a/drivers/clk/axera/clk.c
++++ b/drivers/clk/axera/clk.c
+@@ -190,13 +190,13 @@ static unsigned long axera_clkdiv_recalc_rate(struct clk_hw *hw,
+                                CLK_DIVIDER_ROUND_CLOSEST, dclk->width);
+ }
+ 
+-static long axera_clkdiv_round_rate(struct clk_hw *hw, unsigned long rate,
+-                                    unsigned long *prate)
++static int axera_clkdiv_determine_rate(struct clk_hw *hw,
++                                       struct clk_rate_request *req)
+ {
+     struct axera_clk_divider *dclk = to_axera_clk_divider(hw);
+ 
+-    return divider_round_rate(hw, rate, prate, dclk->table,
+-                              dclk->width, CLK_DIVIDER_ROUND_CLOSEST);
++    return divider_determine_rate(hw, req, dclk->table,
++                                  dclk->width, CLK_DIVIDER_ROUND_CLOSEST);
+ }
+ 
+ static int axera_clkdiv_set_rate(struct clk_hw *hw, unsigned long rate,
+@@ -232,7 +232,7 @@ static int axera_clkdiv_set_rate(struct clk_hw *hw, unsigned long rate,
+ 
+ static const struct clk_ops axera_clkdiv_ops = {
+     .recalc_rate = axera_clkdiv_recalc_rate,
+-    .round_rate = axera_clkdiv_round_rate,
++    .determine_rate = axera_clkdiv_determine_rate,
+     .set_rate = axera_clkdiv_set_rate,
+ };
+ 
+@@ -598,20 +598,20 @@ static unsigned long clk_pll_recalc_rate(struct clk_hw *hw,unsigned long parent_
+     return rate_int;
+ }
+ 
+-static long clk_pll_round_rate(struct clk_hw *hw, unsigned long rate,
+-                               unsigned long *prate)
++static int clk_pll_determine_rate(struct clk_hw *hw,
++                                  struct clk_rate_request *req)
+ {
+     struct axera_pll_cfg *pll_cfg = to_pll_clk(hw);
+ 
+-    if (rate < pll_cfg->min_rate)
+-        rate = pll_cfg->min_rate;
+-    else if (rate > pll_cfg->max_rate)
+-        rate = pll_cfg->max_rate;
+-     return rate;
++    if (req->rate < pll_cfg->min_rate)
++        req->rate = pll_cfg->min_rate;
++    else if (req->rate > pll_cfg->max_rate)
++        req->rate = pll_cfg->max_rate;
++    return 0;
+ }
+ static const struct clk_ops ax_clk_pll_ops = {
+     .set_rate = clk_pll_set_rate,
+-    .round_rate = clk_pll_round_rate,
++    .determine_rate = clk_pll_determine_rate,
+     .recalc_rate = clk_pll_recalc_rate,
+ };
+ 
+diff --git a/drivers/net/ethernet/stmicro/stmmac/dwmac-axera.c b/drivers/net/ethernet/stmicro/stmmac/dwmac-axera.c
+index 5b278d272c..c099f2075b 100644
+--- a/drivers/net/ethernet/stmicro/stmmac/dwmac-axera.c
++++ b/drivers/net/ethernet/stmicro/stmmac/dwmac-axera.c
+@@ -94,7 +94,8 @@ static void axera_phy_gpio_reset(struct axera_eqos *eqos)
+ 	fsleep(75000);
+ }
+ 
+-static void axera_eqos_fix_speed(void *priv, int speed, unsigned int mode)
++static void axera_eqos_fix_speed(void *priv, phy_interface_t interface,
++				 int speed, unsigned int mode)
+ {
+ 	struct axera_eqos *eqos = priv;
+ 	u32 sel;
+@@ -120,7 +121,7 @@ static void axera_eqos_fix_speed(void *priv, int speed, unsigned int mode)
+ 			 sel << EMAC_RGMII_TX_SEL);
+ }
+ 
+-static int axera_dwmac_init(struct platform_device *pdev, void *priv)
++static int axera_dwmac_init(struct device *dev, void *priv)
+ {
+ 	struct axera_eqos *eqos = priv;
+ 
