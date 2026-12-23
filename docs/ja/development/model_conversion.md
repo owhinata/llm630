@@ -119,7 +119,7 @@ models/build.sh onnx ssd_mobilenet_v1_12.onnx --mean 127.5 127.5 127.5 --std 127
 | パディングを平均に含めない `AveragePool` | パディングを含める `AveragePool` と定数の `Mul`、または `GlobalAveragePool` にする。`dilations`、`ceil_mode`、`auto_pad` を使うノードは、書き換えない | Pulsar2 は、元の形の `AveragePool` を CPU 用にコンパイルする |
 | 最初の `Conv`（`--format BGR` のとき） | 重みのチャンネルの順を入れ替え、RGB を入力とするモデルにする | Pulsar2 は、コンパイル後のモデルの色の順を変更しない |
 
-`models/build.sh test` は、スクリプトが生成する小さなモデルで、これらの書き換えと、`--start` と `--end` による分割を検証します（[test_convert_onnx.py](https://github.com/owhinata/llm630/blob/23e2af106d49d5d5d687ca41e7c3693aafe13ae1/models/test_convert_onnx.py)）。Pulsar2 とボードは使いません。
+`models/build.sh test` は、テスト（[test_convert_onnx.py](https://github.com/owhinata/llm630/blob/23e2af106d49d5d5d687ca41e7c3693aafe13ae1/models/test_convert_onnx.py)）が生成する小さなモデルで、これらの書き換えと、`--start` と `--end` による分割を検証します。先に `models/build.sh fetch` を実行しておきます（テストは、`fetch` がビルドするコンテナの中で実行します）。Pulsar2 とボードは使いません。
 
 ### onnxruntime_benchmark のモデルを変換する
 

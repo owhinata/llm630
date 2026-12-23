@@ -119,7 +119,7 @@ Before compiling, [`convert_onnx.py`](https://github.com/owhinata/llm630/blob/23
 | `AveragePool` that excludes its padding from the average | Replaces it with an `AveragePool` that includes the padding and a `Mul` with a constant, or with `GlobalAveragePool`. A node that uses `dilations`, `ceil_mode` or `auto_pad` is not rewritten | Pulsar2 compiles the original form of `AveragePool` for the CPU |
 | The first `Conv` (with `--format BGR`) | Reverses the channel order of its weights, so that the model takes RGB | Pulsar2 does not change the colour order of the compiled model |
 
-`models/build.sh test` verifies these rewrites and the split with `--start` and `--end`, using small models that the script generates ([test_convert_onnx.py](https://github.com/owhinata/llm630/blob/23e2af106d49d5d5d687ca41e7c3693aafe13ae1/models/test_convert_onnx.py)). It uses neither Pulsar2 nor the board.
+`models/build.sh test` verifies these rewrites and the split with `--start` and `--end`, using small models that the test ([test_convert_onnx.py](https://github.com/owhinata/llm630/blob/23e2af106d49d5d5d687ca41e7c3693aafe13ae1/models/test_convert_onnx.py)) generates. Run `models/build.sh fetch` first: the test runs in the container that `fetch` builds. It uses neither Pulsar2 nor the board.
 
 ### Convert the models of onnxruntime_benchmark
 
