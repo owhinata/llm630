@@ -846,6 +846,34 @@
   
   
     <li class="md-nav__item">
+      <a href="development/onnxruntime_benchmark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    onnxruntime_benchmark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="development/gstreamer/" class="md-nav__link">
         
   
@@ -1319,6 +1347,10 @@
 <td>NPU 上の Qwen2.5 0.5B、11 トークン/秒</td>
 </tr>
 <tr>
+<td>ONNX Runtime</td>
+<td><a href="development/onnxruntime_benchmark/">onnxruntime_benchmark</a>。NPU 用の execution provider を使い、ONNX Runtime のベンチマークツール <code>onnxruntime_perf_test</code> で、NPU 用に変換したモデルを実行。1 回の推論の平均時間は、MobileNet v2（224 × 224）が 1.14 ms、Inception v4（299 × 299）が 15.57 ms（2026-12-23、Linux 6.18.70、50 回の平均、入力はベンチマークツールが生成）</td>
+</tr>
+<tr>
 <td>システム</td>
 <td>Linux 6.18.70、Debian 13。eMMC、microSD、Wi-Fi（2.4 GHz）、USB（adb）、SSH。起動時間は約 20 秒</td>
 </tr>
@@ -1353,7 +1385,7 @@
   A -- "USB（adb）: deploy、run" --&gt; SA</code></pre>
 <p>ボード上のソフトウェアは、次の層で構成されます。</p>
 <pre class="mermaid"><code>flowchart TB
-  APP["アプリ&lt;br&gt;webrtc_detect、camera_detect、npu_llm"]
+  APP["アプリ&lt;br&gt;webrtc_detect、camera_detect、npu_llm、onnxruntime_benchmark"]
   GST["GStreamer エレメント&lt;br&gt;axcamerasrc、axh264enc"]
   SDK["Axera SDK のライブラリ（/opt/axera/lib）"]
   DRV["Axera のドライバー（ax_*.ko）と、Linux 6.18 向けの OS 抽象化層（OSAL、ax_osal）"]
@@ -1394,7 +1426,7 @@
 </tr>
 <tr>
 <td><strong>開発</strong></td>
-<td><a href="development/app_basics/">アプリのビルドと実行</a>、<a href="development/camera_detect/">camera_detect</a>、<a href="development/webrtc_detect/">webrtc_detect</a>、<a href="development/npu_llm/">npu_llm</a>、<a href="development/gstreamer/">GStreamer エレメント</a>、<a href="development/model_conversion/">モデルの変換</a>、<a href="development/head_detector/">頭部検出モデルの学習と変換</a></td>
+<td><a href="development/app_basics/">アプリのビルドと実行</a>、<a href="development/camera_detect/">camera_detect</a>、<a href="development/webrtc_detect/">webrtc_detect</a>、<a href="development/npu_llm/">npu_llm</a>、<a href="development/onnxruntime_benchmark/">onnxruntime_benchmark</a>、<a href="development/gstreamer/">GStreamer エレメント</a>、<a href="development/model_conversion/">モデルの変換</a>、<a href="development/head_detector/">頭部検出モデルの学習と変換</a></td>
 </tr>
 <tr>
 <td><strong>技術情報</strong></td>

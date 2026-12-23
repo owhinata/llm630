@@ -751,6 +751,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../onnxruntime_benchmark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    onnxruntime_benchmark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../gstreamer/" class="md-nav__link">
         
   
@@ -874,6 +902,56 @@
       
     </span>
   </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#onnx-のモデルを変換するonnx-runtime-用" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ONNX のモデルを変換する（ONNX Runtime 用）
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="ONNX のモデルを変換する（ONNX Runtime 用）">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#スクリプトが行う書き換え" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        スクリプトが行う書き換え
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#onnxruntime_benchmark-のモデルを変換する" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        onnxruntime_benchmark のモデルを変換する
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tensorflow-lite-から-onnx-に変換する" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TensorFlow Lite から ONNX に変換する
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1342,7 +1420,7 @@
 
 
 <h1 id="モデルの変換">モデルの変換<a class="headerlink" href="#モデルの変換" title="Permanent link">&para;</a></h1>
-<p>PyTorch のモデルを、NPU 用の <code>.axmodel</code> に変換する手順を説明します。変換には、Axera のコンパイラー Pulsar2 を使います。エクスポートと変換は Docker コンテナの中で実行するので、PC に PyTorch や Pulsar2 をインストールする必要はありません。<code>models/build.sh</code> は、PC の Docker、<code>curl</code>、<code>sha256sum</code> を使います。</p>
+<p>PyTorch のモデル（YOLO26、YOLO11）と ONNX のモデルを、NPU 用の <code>.axmodel</code> に変換する手順を説明します。ONNX のモデルの手順は、<a href="#onnx-のモデルを変換するonnx-runtime-用">ONNX のモデルを変換する（ONNX Runtime 用）</a>にあります。変換には、Axera のコンパイラー Pulsar2 を使います。エクスポートと変換は Docker コンテナの中で実行するので、PC に PyTorch や Pulsar2 をインストールする必要はありません。<code>models/build.sh</code> は、PC の Docker、<code>curl</code>、<code>sha256sum</code> を使います。</p>
 <pre class="mermaid"><code>flowchart LR
   PT["PyTorch のモデル&lt;br&gt;（.pt）"] --&gt; EX["export_yolo.py&lt;br&gt;ONNX にエクスポート"]
   EX --&gt; P2["Pulsar2&lt;br&gt;8 ビットに量子化し、NPU 用にコンパイル"]
@@ -1409,6 +1487,146 @@
 <a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>llm630<span class="w"> </span>cmake<span class="w"> </span>--build<span class="w"> </span>build/webrtc_detect<span class="w"> </span>--target<span class="w"> </span>run
 </code></pre></div>
 <p><code>camera_detect</code> と <code>webrtc_detect</code> は、YOLO26 と YOLO11 の物体検出モデルであれば、クラスの数や名前が違うモデルも使えます。</p>
+<h2 id="onnx-のモデルを変換するonnx-runtime-用">ONNX のモデルを変換する（ONNX Runtime 用）<a class="headerlink" href="#onnx-のモデルを変換するonnx-runtime-用" title="Permanent link">&para;</a></h2>
+<p><code>models/build.sh onnx</code> は、画像 1 枚を入力とする ONNX のモデルを Pulsar2 でコンパイルし、次の 2 つのファイルを出力します。先に <code>models/build.sh fetch</code> を実行しておきます。</p>
+<ul>
+<li><code>models/out/MODEL-npu2.axmodel</code>: NPU 用にコンパイルしたモデル</li>
+<li><code>models/out/MODEL-npu2.onnx</code>: <code>EPContext</code> ノードで上の <code>.axmodel</code> を参照する ONNX。ONNX Runtime は、<a href="../onnxruntime_benchmark/">onnxruntime_benchmark</a> の execution provider を使って、このファイルを NPU で実行します。<code>.axmodel</code> は、このファイルと同じディレクトリに置きます。</li>
+</ul>
+<p>コンパイル後のモデルの入力は、uint8、高さ × 幅 × 3、RGB です。元のモデルが期待する正規化と色の順は、オプションで指定します。</p>
+<p>変換できるのは、入力が次の表のどちらかの形式のモデルです。どちらの形式でも、バッチサイズは 1 です（バッチサイズが動的なモデルは、1 に固定します）。入力の高さと幅が動的なモデルでは、<code>--size</code> で入力サイズを指定します。これ以外の入力のモデルは、エラーになります。</p>
+<table>
+<thead>
+<tr>
+<th>元のモデルの入力</th>
+<th>NPU で実行する範囲</th>
+<th>指定方法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>float、1 × 3 × 高さ × 幅（NCHW）。<code>--mean</code> と <code>--std</code> で正規化した画像</td>
+<td>モデルの全体</td>
+<td><code>--start</code> と <code>--end</code> を指定しない</td>
+</tr>
+<tr>
+<td>uint8、1 × 高さ × 幅 × 3（NHWC）。正規化する前の画像</td>
+<td><code>--start</code> から <code>--end</code> までの範囲</td>
+<td><code>--start</code> と <code>--end</code> を指定する</td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>models/build.sh onnx MODEL.onnx [NPU1|NPU2] [オプション]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>オプション、環境変数</th>
+<th>既定値</th>
+<th>意味</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>NPU2</code> / <code>NPU1</code></td>
+<td><code>NPU2</code></td>
+<td>NPU の全体を使うか（<code>NPU2</code>）、半分を使うか（<code>NPU1</code>）</td>
+</tr>
+<tr>
+<td><code>--format RGB</code> / <code>--format BGR</code></td>
+<td><code>RGB</code></td>
+<td>元のモデルが期待する色の順</td>
+</tr>
+<tr>
+<td><code>--mean R G B</code></td>
+<td><code>0 0 0</code></td>
+<td>元のモデルが期待する平均値（0〜255 の画素値から引く値）</td>
+</tr>
+<tr>
+<td><code>--std R G B</code></td>
+<td><code>255 255 255</code></td>
+<td>元のモデルが期待する標準偏差（平均値を引いた結果を割る値）</td>
+</tr>
+<tr>
+<td><code>--start TENSOR</code></td>
+<td>なし</td>
+<td>このテンソルから <code>--end</code> までの範囲だけを NPU で実行する。<code>--end</code> と一緒に指定する</td>
+</tr>
+<tr>
+<td><code>--end TENSOR...</code></td>
+<td>なし</td>
+<td>これらのテンソルより後の部分を、CPU で実行する部分として残す</td>
+</tr>
+<tr>
+<td><code>--size 高さ 幅</code></td>
+<td>なし</td>
+<td>入力サイズ。元のモデルの入力の高さと幅が動的なときに指定する。入力サイズが固定のモデルに、異なる値を指定するとエラーになる</td>
+</tr>
+<tr>
+<td><code>IMAGES=画像.zip</code></td>
+<td>COCO128 の 64 枚</td>
+<td>キャリブレーション用画像</td>
+</tr>
+<tr>
+<td><code>CALIBRATION=KL</code> など</td>
+<td><code>MinMax</code></td>
+<td><a href="#キャリブレーション方式">キャリブレーション方式</a></td>
+</tr>
+</tbody>
+</table>
+<p>次の 3 つは、正規化だけを指定する例、BGR を期待するモデルの例、範囲を指定する検出モデルの例です。</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="c1"># float、1 × 3 × 224 × 224、(画像 - mean) / std: モデルの全体を NPU で実行する</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>models/build.sh<span class="w"> </span>onnx<span class="w"> </span>mobilenetv2_100_Opset17.onnx<span class="w"> </span>--mean<span class="w"> </span><span class="m">123</span>.675<span class="w"> </span><span class="m">116</span>.28<span class="w"> </span><span class="m">103</span>.53<span class="w"> </span>--std<span class="w"> </span><span class="m">58</span>.395<span class="w"> </span><span class="m">57</span>.12<span class="w"> </span><span class="m">57</span>.375
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="c1"># BGR を期待し、平均値だけを引くモデル（Caffe のモデル）</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>models/build.sh<span class="w"> </span>onnx<span class="w"> </span>inception-v1-12.onnx<span class="w"> </span>--format<span class="w"> </span>BGR<span class="w"> </span>--mean<span class="w"> </span><span class="m">123</span><span class="w"> </span><span class="m">117</span><span class="w"> </span><span class="m">104</span><span class="w"> </span>--std<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="m">1</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="c1"># 画像そのものを入力とする検出モデル: 2 つのテンソルの間のネットワークだけを NPU で実行する</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>models/build.sh<span class="w"> </span>onnx<span class="w"> </span>ssd_mobilenet_v1_12.onnx<span class="w"> </span>--mean<span class="w"> </span><span class="m">127</span>.5<span class="w"> </span><span class="m">127</span>.5<span class="w"> </span><span class="m">127</span>.5<span class="w"> </span>--std<span class="w"> </span><span class="m">127</span>.5<span class="w"> </span><span class="m">127</span>.5<span class="w"> </span><span class="m">127</span>.5<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">    </span>--size<span class="w"> </span><span class="m">300</span><span class="w"> </span><span class="m">300</span><span class="w"> </span>--start<span class="w"> </span>Preprocessor/sub:0<span class="w"> </span>--end<span class="w"> </span>concat:0<span class="w"> </span>concat_1:0
+</code></pre></div>
+<p><code>--start</code> と <code>--end</code> を指定すると、<code>--end</code> より後の部分は、出力する ONNX にそのまま残り、CPU で実行されます。<code>--start</code> より前の部分（画像を正規化する処理）は ONNX から除かれ、コンパイル後のモデルが同じ処理を行います。スクリプトは、次の 3 点を検証します。</p>
+<ul>
+<li><code>--start</code> より前の部分の処理が、<code>--mean</code>、<code>--std</code>、<code>--format</code> の指定と一致すること</li>
+<li>CPU に残す部分の出力が、元のモデルの出力と一致すること</li>
+<li>CPU に残す部分が参照するテンソルのうち、分割後に供給元がなくなるもの（<code>--start</code> より前の部分のテンソルと、NPU で実行する部分の内部のテンソル）は、その値が画像の値に依存しないこと。検査するのは、これらのテンソルだけです。<code>--end</code> で指定したテンソルは、推論のたびに execution provider から CPU に残す部分へ渡されるので、画像の値に依存していても問題ありません。スクリプトは、グラフの依存関係をたどって判定します（<a href="https://github.com/owhinata/llm630/blob/23e2af106d49d5d5d687ca41e7c3693aafe13ae1/models/convert_onnx.py#L443-L485">changing</a>）。依存しない値（入力の形状だけで決まる値など）は、定数として ONNX に残します。依存する可能性がある値は、定数にせず、エラーで終了します</li>
+</ul>
+<h3 id="スクリプトが行う書き換え">スクリプトが行う書き換え<a class="headerlink" href="#スクリプトが行う書き換え" title="Permanent link">&para;</a></h3>
+<p><a href="https://github.com/owhinata/llm630/blob/23e2af106d49d5d5d687ca41e7c3693aafe13ae1/models/convert_onnx.py"><code>convert_onnx.py</code></a> は、コンパイルの前に、モデルの次の 3 か所を、同じ結果になる形に書き換えます。</p>
+<table>
+<thead>
+<tr>
+<th>対象</th>
+<th>書き換え</th>
+<th>理由</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>LRN</code></td>
+<td><code>Mul</code>、<code>Conv</code>、2 個の <code>Sqrt</code>、<code>Mul</code>、<code>Div</code> に分解し、その範囲を 16 ビットに量子化する。<code>beta</code> が 0.75 のときだけ対応する</td>
+<td>Pulsar2 は <code>LRN</code> に対応していない。測定では、この範囲を 8 ビットに量子化した Inception v1 は、誤った結果を出力した</td>
+</tr>
+<tr>
+<td>パディングを平均に含めない <code>AveragePool</code></td>
+<td>パディングを含める <code>AveragePool</code> と定数の <code>Mul</code>、または <code>GlobalAveragePool</code> にする。<code>dilations</code>、<code>ceil_mode</code>、<code>auto_pad</code> を使うノードは、書き換えない</td>
+<td>Pulsar2 は、元の形の <code>AveragePool</code> を CPU 用にコンパイルする</td>
+</tr>
+<tr>
+<td>最初の <code>Conv</code>（<code>--format BGR</code> のとき）</td>
+<td>重みのチャンネルの順を入れ替え、RGB を入力とするモデルにする</td>
+<td>Pulsar2 は、コンパイル後のモデルの色の順を変更しない</td>
+</tr>
+</tbody>
+</table>
+<p><code>models/build.sh test</code> は、テスト（<a href="https://github.com/owhinata/llm630/blob/23e2af106d49d5d5d687ca41e7c3693aafe13ae1/models/test_convert_onnx.py">test_convert_onnx.py</a>）が生成する小さなモデルで、これらの書き換えと、<code>--start</code> と <code>--end</code> による分割を検証します。先に <code>models/build.sh fetch</code> を実行しておきます（テストは、<code>fetch</code> がビルドするコンテナの中で実行します）。Pulsar2 とボードは使いません。</p>
+<h3 id="onnxruntime_benchmark-のモデルを変換する">onnxruntime_benchmark のモデルを変換する<a class="headerlink" href="#onnxruntime_benchmark-のモデルを変換する" title="Permanent link">&para;</a></h3>
+<p><code>models/build.sh benchmark</code> は、<a href="../onnxruntime_benchmark/#モデル">onnxruntime_benchmark</a> が使う 6 個のモデルを変換します。float の ONNX のモデル 5 個（合計 259 MB）と、Coral の顔検出モデル（TensorFlow Lite）をダウンロードし、顔検出モデルを <code>tflite</code> で ONNX に変換した後、6 個のモデルを、それぞれのオプションを付けた <code>onnx</code> で変換します。</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>models/build.sh<span class="w"> </span>benchmark
+</code></pre></div>
+<h3 id="tensorflow-lite-から-onnx-に変換する">TensorFlow Lite から ONNX に変換する<a class="headerlink" href="#tensorflow-lite-から-onnx-に変換する" title="Permanent link">&para;</a></h3>
+<p><code>models/build.sh tflite</code> は、<a href="https://github.com/onnx/tensorflow-onnx">tf2onnx</a> を使って、TensorFlow Lite のモデルを float の ONNX に変換します。8 ビットに量子化されたモデルも、float の ONNX になります。初回の実行時に、TensorFlow を含むコンテナ（1.7 GB）をビルドします。</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>models/build.sh<span class="w"> </span>tflite<span class="w"> </span><span class="o">[</span>MODEL.tflite<span class="o">]</span><span class="w">    </span><span class="c1"># models/out/MODEL.onnx</span>
+</code></pre></div>
+<p>モデルを指定しないときは、Coral の顔検出モデル（<code>ssd_mobilenet_v2_face_quant_postprocess.tflite</code>）をダウンロードして変換します。検出モデルの後処理は、ONNX の <code>NonMaxSuppression</code> になります。この処理は TensorFlow Lite の後処理と完全には同じではありません。変換後のモデルが元のモデルと同じ顔を検出するかは、未確認です。</p>
 <h2 id="測定結果">測定結果<a class="headerlink" href="#測定結果" title="Permanent link">&para;</a></h2>
 <h3 id="yolo26">YOLO26<a class="headerlink" href="#yolo26" title="Permanent link">&para;</a></h3>
 <p>2026-12-20 に、6.18 のカーネルで起動したボード上で、COCO val2017 の最初の 500 枚を使って測定しました。</p>
@@ -1575,7 +1793,8 @@
 <ul>
 <li><code>NPU1</code> は NPU の半分を使います。<code>NPU1</code> で変換した YOLO11n の NPU の推論時間は、2.48 ms（320 × 320）と 11.7 ms（640 × 640）でした。</li>
 <li>YOLO26 には 2 つの検出ヘッドがあります。変換では、1 つの物体に 1 つの検出枠を出力するヘッド（one-to-one ヘッド）を使います。ただし、このヘッドも、同じ物体に 2 つの検出枠を出力することがあります。<code>camera_detect</code> と <code>webrtc_detect</code> は、同じクラスの検出枠どうしの重なり（IoU）が 0.6 を超えるとき、信頼度スコアの低いほうを除きます。変換したモデルの出力を自分のプログラムでデコードするときも、同じ処理を入れてください。</li>
-<li>YOLO26 と YOLO11 の物体検出モデル以外のモデルには、それぞれに合わせたエクスポートの処理と Pulsar2 の設定が必要です。Pulsar2 自体は、NPU が対応する演算だけで構成された ONNX であれば変換できます。AX630C では、<code>--target_hardware AX620E</code> を指定します。</li>
+<li><a href="#onnx-のモデルを変換するonnx-runtime-用">ONNX のモデルを変換する（ONNX Runtime 用）</a>の表にある 2 つの形式の入力を持つ ONNX のモデルは、<code>models/build.sh onnx</code> で変換できます。Pulsar2 の設定は、スクリプトが生成します。それ以外の種類のモデルには、それぞれに合わせたエクスポートの処理と Pulsar2 の設定が必要です。Pulsar2 自体は、NPU が対応する演算だけで構成された ONNX であれば変換できます。AX630C では、<code>--target_hardware AX620E</code> を指定します。</li>
+<li>2026-12-23 の測定では、Pulsar2 は、入力が 1 × 3 × 高さ × 幅（NCHW）のモデルでだけ、キャリブレーション用画像を読み込めました。入力が 1 × 高さ × 幅 × 3（NHWC）のモデルでは、読み込めませんでした。</li>
 <li>Pulsar2 は、コンテナの中で root として実行する必要があります。root 以外のユーザーで実行すると、Pulsar2 はライセンスを検出できません（<code>H0007</code>）。</li>
 <li>YOLO26、YOLO11 と、その重みのライセンスは AGPL-3.0 です。</li>
 </ul>

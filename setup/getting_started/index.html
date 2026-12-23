@@ -897,6 +897,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../development/onnxruntime_benchmark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    onnxruntime_benchmark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../development/gstreamer/" class="md-nav__link">
         
   
@@ -1365,9 +1393,10 @@
 <p>ドライバーとライブラリは、ビルドのときにこのアーカイブから抽出します。Axera のファイルは再配布できないので、リポジトリには含まれていません。</p>
 <h2 id="3-ビルドする">3. ビルドする<a class="headerlink" href="#3-ビルドする" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>kernel/6.18/build.sh<span class="w">   </span><span class="c1"># カーネル、ドライバー、SDK のライブラリ</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>rootfs/build.sh<span class="w">        </span><span class="c1"># ドライバーと GStreamer エレメントを含む Debian（約 5 分）</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>rootfs/build.sh<span class="w">        </span><span class="c1"># ドライバー、GStreamer エレメント、ONNX Runtime を含む Debian</span>
 </code></pre></div>
 <p>どちらのスクリプトも、ビルドを Docker コンテナの中で実行します。ビルド成果物は <code>build/</code> に生成されます。</p>
+<p><code>rootfs/build.sh</code> の初回の実行は、ONNX Runtime のビルドで約 14 分長くかかり、2 回目以降は約 5 分です（2026-12-23、16 コアの PC での測定）。</p>
 <table>
 <thead>
 <tr>

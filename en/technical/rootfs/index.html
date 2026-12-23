@@ -746,6 +746,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../development/onnxruntime_benchmark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    onnxruntime_benchmark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../development/gstreamer/" class="md-nav__link">
         
   
@@ -1138,6 +1166,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#onnx-runtime" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ONNX Runtime
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1467,20 +1506,22 @@
 </div>
 <h2 id="build-process">Build process<a class="headerlink" href="#build-process" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>kernel/6.18/build.sh<span class="w">   </span><span class="c1"># run once first: the drivers and the SDK's libraries</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>rootfs/build.sh<span class="w">        </span><span class="c1"># about 5 minutes. The build output is build/rootfs/rootfs.tar</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>rootfs/build.sh<span class="w">        </span><span class="c1"># about 5 minutes from the second run. The build output is build/rootfs/rootfs.tar</span>
 </code></pre></div>
+<p>The first run of <code>rootfs/build.sh</code> also builds ONNX Runtime. In the measurement of 2026-12-23, on a computer with 16 cores (6 parallel jobs), this build took about 14 minutes (837 seconds, not including the download of the source). A later run on the same day took 270 seconds.</p>
 <pre class="mermaid"><code>flowchart LR
   K["Build output of kernel/6.18/build.sh&lt;br&gt;Modules, the SDK's libraries"] --&gt; ADD["Collects the files that are not&lt;br&gt;from Debian packages"]
   F["rootfs/files/&lt;br&gt;Configuration files"] --&gt; ADD
   G["rootfs/gst_axera/&lt;br&gt;GStreamer elements"] --&gt; ADD
+  O["rootfs/onnxruntime/&lt;br&gt;ONNX Runtime, onnxruntime_perf_test"] --&gt; ADD
   KEY["SSH public key"] --&gt; ADD
   ADD --&gt; MM["mmdebstrap&lt;br&gt;Builds Debian in a Docker container"]
   PK["rootfs/packages&lt;br&gt;List of packages"] --&gt; MM
   MM --&gt; TAR["build/rootfs/rootfs.tar"]
   TAR --&gt; INS["install.sh&lt;br&gt;Unpacks it to /debian13 on the board"]</code></pre>
-<p><a href="https://github.com/owhinata/llm630/blob/753e18380d11a2eec60a149f196c7e7966b9b4a1/rootfs/build.sh">rootfs/build.sh</a> does the following in order.</p>
+<p><a href="https://github.com/owhinata/llm630/blob/e7b5bf4bd9951ac234f36db07919c06c3cdba448/rootfs/build.sh">rootfs/build.sh</a> does the following in order.</p>
 <ol>
-<li>It collects the files that are not part of Debian packages: the configuration files in <code>rootfs/files/</code>, the 6.18 modules, the SDK's libraries (placed in <code>/opt/axera/lib</code>), the built GStreamer elements (<a href="../gstreamer_elements/">GStreamer element internals</a>) and the SSH public key.</li>
+<li>It collects the files that are not part of Debian packages: the configuration files in <code>rootfs/files/</code>, the 6.18 modules, the SDK's libraries (placed in <code>/opt/axera/lib</code>), the built GStreamer elements (<a href="../gstreamer_elements/">GStreamer element internals</a>), the built <a href="#onnx-runtime">ONNX Runtime</a> and the SSH public key.</li>
 <li>In a Docker container, <code>mmdebstrap</code> builds a Debian for arm64. It installs only the packages in <a href="https://github.com/owhinata/llm630/blob/678bd66c8f6b4dd0ee16e3aba14bbb633bae9805/rootfs/packages">rootfs/packages</a> and their dependencies. It does not install recommended packages.</li>
 <li>It unpacks the collected files and regenerates the module dependencies (<code>depmod</code>) and the library cache (<code>ldconfig</code>). It locks root and creates the group <code>axera</code> and the user <code>debian</code>. It deletes the SSH host keys.</li>
 <li>
@@ -1520,6 +1561,37 @@
 </tbody>
 </table>
 <p>In the build of 2026-12-20, there were 457 packages, and <code>rootfs.tar</code> was about 1.0 GB. This size includes Axera's modules and libraries. <code>gstreamer1.0-nice</code> was added later.</p>
+<h3 id="onnx-runtime">ONNX Runtime<a class="headerlink" href="#onnx-runtime" title="Permanent link">&para;</a></h3>
+<p>In addition to the Debian packages, ONNX Runtime 1.32.0 and its benchmark tool <code>onnxruntime_perf_test</code> are installed. <a href="https://github.com/owhinata/llm630/blob/a9c772659e4c113df61bfbc39e25de62a28db2bf/rootfs/onnxruntime/CMakeLists.txt">rootfs/onnxruntime/CMakeLists.txt</a> downloads the source of ONNX Runtime (with a fixed SHA-256) and cross-builds only the library and <code>onnxruntime_perf_test</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Library</td>
+<td><code>/usr/local/lib/libonnxruntime.so.1.32.0</code>, with the symbolic link <code>libonnxruntime.so.1</code></td>
+</tr>
+<tr>
+<td>Benchmark tool</td>
+<td><code>/usr/local/bin/onnxruntime_perf_test</code></td>
+</tr>
+<tr>
+<td>Public headers</td>
+<td><code>build/onnxruntime/include</code> (on the computer). Not installed in the root file system</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>ONNX Runtime is built from the source because no distribution contains <code>onnxruntime_perf_test</code>. Neither the Debian 13 packages (1.21) nor the official archive for aarch64 (1.32.0) contains it (verified on 2026-12-23).</li>
+<li><code>rootfs/build.sh</code> builds ONNX Runtime after the GStreamer elements. It is built only in the first run.</li>
+<li>The public headers are used to build the execution provider of <a href="../../development/onnxruntime_benchmark/">onnxruntime_benchmark</a>.</li>
+<li><code>patch</code> and <code>python3</code> were added to the build container (<a href="https://github.com/owhinata/llm630/blob/e7b5bf4bd9951ac234f36db07919c06c3cdba448/rootfs/Dockerfile">rootfs/Dockerfile</a>) for this build.</li>
+<li>In the build of 2026-12-23, <code>rootfs.tar</code> with ONNX Runtime was 995 MB (970 MB on 2026-12-20).</li>
+</ul>
 <h2 id="users-and-permissions">Users and permissions<a class="headerlink" href="#users-and-permissions" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

@@ -897,6 +897,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../development/onnxruntime_benchmark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    onnxruntime_benchmark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../development/gstreamer/" class="md-nav__link">
         
   
@@ -1365,9 +1393,10 @@
 <p>The build extracts the drivers and the libraries from this archive. Axera's files may not be redistributed, so the repository does not contain them.</p>
 <h2 id="3-build">3. Build<a class="headerlink" href="#3-build" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>kernel/6.18/build.sh<span class="w">   </span><span class="c1"># kernel, drivers and the SDK's libraries</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>rootfs/build.sh<span class="w">        </span><span class="c1"># Debian with the drivers and GStreamer elements (about 5 minutes)</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>rootfs/build.sh<span class="w">        </span><span class="c1"># Debian with the drivers, GStreamer elements and ONNX Runtime</span>
 </code></pre></div>
 <p>Both scripts run the build in Docker containers. They generate the build artifacts in <code>build/</code>.</p>
+<p>The first run of <code>rootfs/build.sh</code> takes about 14 minutes longer because it builds ONNX Runtime; later runs take about 5 minutes (measured on 2026-12-23 on a computer with 16 cores).</p>
 <table>
 <thead>
 <tr>
