@@ -17,7 +17,8 @@ model takes a picture as it comes from a camera: 8 bits, height x width x 3, red
   --size HEIGHT WIDTH the size of the picture, when MODEL does not say it
   --method NAME       how Pulsar2 chooses the 8-bit ranges (default MinMax)
 It writes LRN, and AveragePool that leaves its padding out, with other nodes that give the same:
-Pulsar2 cannot compile them for the NPU as they are.
+Pulsar2 cannot compile them for the NPU as they are. For --format BGR it turns the weights of the
+first Conv, so that the part for the NPU takes red first: Pulsar2 does not change the order.
 
 wrap makes DIR/NAME.onnx: the model as ONNX Runtime with the execution provider of
 apps/onnxruntime_benchmark runs it. Its node EPContext names NAME.axmodel, which must be next
@@ -68,15 +69,17 @@ def tensor(model, pattern):
 
 
 def split_lrn(model):
-    """LRN as Mul, Conv, Pow and Div, which give the same: Pulsar2 has no LRN.
+    """LRN as Mul, Conv, Sqrt and Div, which give the same: Pulsar2 has no LRN.
 
     LRN divides each value by (bias + alpha / size * the sum of the squares of
     the `size` channels around it) ** beta. The Conv with a kernel of 1 x 1
-    makes that sum, and adds bias.
+    makes that sum, and adds bias. beta must be 0.75: the power is the square
+    root times the square root of that.
 
     Also returns the tensors before and after each: between them the numbers
     need 16 bits. The sums are 1 nearly everywhere and large in a few places,
-    and with 8 bits for that range the values near 1 become 0.
+    and with 8 bits for that range the values near 1 become 0. Pow is not in
+    it because the compiled Pow gave wrong numbers with 16 bits.
     """
     shapes = {v.name: shape_of(v)
               for v in onnx.shape_inference.infer_shapes(model).graph.value_info}
@@ -89,6 +92,8 @@ def split_lrn(model):
         attrs = {a.name: helper.get_attribute_value(a) for a in node.attribute}
         size = attrs["size"]
         alpha, beta = attrs.get("alpha", 1e-4), attrs.get("beta", 0.75)
+        if abs(beta - 0.75) > 1e-6:
+            sys.exit(f"{node.name}: LRN with beta {beta:g}; only 0.75 is done")
         entry, out = node.input[0], node.output[0]
         channels = shapes[entry][1]
         weight = np.zeros((channels, channels, 1, 1), np.float32)
@@ -101,7 +106,6 @@ def split_lrn(model):
             numpy_helper.from_array(
                 np.full(channels, attrs.get("bias", 1.0), np.float32),
                 f"{out}/bias"),
-            numpy_helper.from_array(np.array(beta, np.float32), f"{out}/beta"),
         ])
         nodes.extend([
             helper.make_node("Mul", [entry, entry], [f"{out}/square"],
@@ -109,7 +113,11 @@ def split_lrn(model):
             helper.make_node("Conv", [f"{out}/square", f"{out}/weight",
                                       f"{out}/bias"], [f"{out}/sum"],
                              name=f"{out}/sum", kernel_shape=[1, 1]),
-            helper.make_node("Pow", [f"{out}/sum", f"{out}/beta"],
+            helper.make_node("Sqrt", [f"{out}/sum"], [f"{out}/root"],
+                             name=f"{out}/root"),
+            helper.make_node("Sqrt", [f"{out}/root"], [f"{out}/root2"],
+                             name=f"{out}/root2"),
+            helper.make_node("Mul", [f"{out}/root", f"{out}/root2"],
                              [f"{out}/power"], name=f"{out}/power"),
             helper.make_node("Div", [entry, f"{out}/power"], [out],
                              name=f"{out}/divide"),
@@ -166,6 +174,35 @@ def split_average(model):
     del model.graph.node[:]
     model.graph.node.extend(nodes)
     return model
+
+
+def red_first(part):
+    """A part that expects blue first, changed to expect red first.
+
+    Pulsar2 does not change the order of the colours: with tensor_format BGR
+    and src_format RGB the compiled model took the picture as it came. A Conv
+    gives the same for the other order with its weights in the other order.
+    """
+    entry = part.graph.input[0].name
+    weights = {i.name: i for i in part.graph.initializer}
+    turned = {}
+    for node in part.graph.node:
+        if entry not in node.input:
+            continue
+        attrs = {a.name: helper.get_attribute_value(a) for a in node.attribute}
+        if node.op_type != "Conv" or entry in node.input[1:] \
+                or node.input[1] not in weights or attrs.get("group", 1) != 1:
+            sys.exit(f"--format BGR: {node.name} ({node.op_type}) takes the"
+                     " picture; only a Conv with its own weights can")
+        name = node.input[1]
+        if name not in turned:
+            turned[name] = f"{name}/rgb"
+            part.graph.initializer.append(numpy_helper.from_array(
+                np.ascontiguousarray(
+                    numpy_helper.to_array(weights[name])[:, ::-1]),
+                turned[name]))
+        node.input[1] = turned[name]
+    return part
 
 
 def normalized(picture, args, layout):
@@ -258,6 +295,8 @@ def prepare(args):
     part, nodes = npu_part(model, args)
     # The whole model, for wrap
     onnx.save(model, f"{args.dir}/whole.onnx")
+    if args.format == "BGR":
+        part = red_first(part)
     part, wide = split_lrn(split_average(part))
     # onnxslim works out what the model works out from the shape of its input.
     part = onnxslim.slim(part)
@@ -286,8 +325,7 @@ def prepare(args):
             info.size = len(data)
             tar.addfile(info, io.BytesIO(data))
 
-    # Pulsar2 wants mean and std in the order of the model's colours.
-    order = slice(None, None, -1) if args.format == "BGR" else slice(None)
+    # The part takes red first here, whatever the model does (red_first).
     config = {
         "model_type": "ONNX",
         "target_hardware": "AX620E",
@@ -296,14 +334,14 @@ def prepare(args):
                 "tensor_name": entry.name,
                 "calibration_dataset": "calibration.tar",
                 "calibration_size": -1,
-                "calibration_mean": args.mean[order],
-                "calibration_std": args.std[order],
+                "calibration_mean": args.mean,
+                "calibration_std": args.std,
             }],
             "calibration_method": args.method,
         },
         "input_processors": [{
             "tensor_name": entry.name,
-            "tensor_format": args.format,
+            "tensor_format": "RGB",
             "src_format": "RGB",
             "src_dtype": "U8",
             "src_layout": "NHWC",

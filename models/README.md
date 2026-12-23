@@ -52,14 +52,18 @@ part before `--start`, which makes of the picture what the network takes, is lef
 it. The script checks that this part does what `--mean`, `--std` and `--format` say, and that the part for the
 CPU still gives what the model gave.
 
-Two kinds of nodes are written in another form that gives the same result:
+The script changes three things in the model, each to a form that gives the same result:
 
-- `LRN`, which Pulsar2 does not have, becomes `Mul`, `Conv`, `Pow` and `Div`, with 16 bits instead of 8 for
-  these four. With 8 bits Inception v1 gave wrong results: the divisor is 1 nearly everywhere and large in a
-  few places, and 8 bits for that range turn the values near 1 into 0.
+- `LRN`, which Pulsar2 does not have, becomes `Mul`, `Conv`, two `Sqrt`, `Mul` and `Div`, with 16 bits instead
+  of 8 for them. With 8 bits Inception v1 gave wrong results: the divisor is 1 nearly everywhere and large in a
+  few places, and 8 bits for that range turn the values near 1 into 0. `Pow` would be shorter than the `Sqrt`s,
+  but the compiled `Pow` gave wrong numbers with 16 bits. Only `beta` 0.75 is done.
 - `AveragePool` that leaves its padding out of the average becomes an `AveragePool` with the padding and a
   `Mul` with a constant, or `GlobalAveragePool`. Pulsar2 compiles the first form for the CPU, in the middle
   of the `.axmodel`: 14 times in Inception v4.
+- With `--format BGR` the first `Conv` gets its weights in the other order, so that the model takes red first.
+  Pulsar2 does not change the order of the colours in the compiled model, whatever its configuration says of
+  the model and of the picture.
 
 `benchmark` downloads five float models (259 MB) and Coral's face detector, converts the detector with
 `tflite`, and runs `onnx` for each with its options.
