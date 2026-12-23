@@ -85,11 +85,11 @@ The steps to reproduce it and the result are as follows (2026-12-23, 7.3.10). `a
 
 As a fix, a wait for interrupts was added to the function of the OSAL that stops a clock (`AX_OSAL_DEV_clk_disable_unprepare()`).
 
-- It records the device that got the clock.
+- It records the device that got the clock. When it cannot record it (a failed memory allocation), it releases the clock, and the function that gets the clock (`AX_OSAL_DEV_devm_clk_get()`) returns an error. Of the 8 drivers that get a clock, `ax_npu` and `ax_vo` compare the return value only with NULL and continue with the error value (verified by disassembling the object files). For this reason, the clock functions of the OSAL return without calling the clock functions of the kernel when they are given an error value.
 - Before the clock stops, it waits until the interrupts of that device (those with a registered handler) are no longer pending in the interrupt controller. This wait is at most 100 ms for all interrupts of the device together. After that, it waits for a running handler to finish (this time is not part of the 100 ms).
 - If an interrupt is still pending after 100 ms, it returns to the caller without stopping the clock. It then checks every 20 ms and stops the clock after the interrupt has been handled. This check carries out only the stops that were deferred before it. A stop that the driver requests after the check stays deferred until the next check.
 - While the stop is deferred, the driver sees the clock as stopped (`AX_OSAL_DEV_clk_is_enabled()`). If the driver enables the clock again in that time, the deferred stop is cancelled and the clock keeps running.
-- When it is called from a context that cannot sleep (with a spinlock held or with interrupts disabled), it neither checks the interrupts nor stops the clock there, because both acquire a mutex. It defers the stop, and the work on the workqueue checks and stops without a delay.
+- When it is called from a context that cannot sleep (with a spinlock held or with interrupts disabled), it neither checks the interrupts nor stops the clock there, because both acquire a mutex. It defers the stop and queues the work without specifying a delay. When the work runs, it checks the state of the interrupts and stops the clock if none is pending.
 - `/sys/module/ax_osal/parameters/clk_irq_waits` shows how many times it waited, `clk_late_stops` shows how many times it deferred the stop after the limit, and `clk_atomic_stops` shows how many times it deferred the stop because it was called from a context that cannot sleep.
 
 The following tests were run with the first implementation, which stopped the clock after 100 ms (2026-12-23). The module was loaded 7 times under the conditions above, and the interrupt occurred only once each time. In the 2 runs after the counter was added, `clk_irq_waits` went from 0 to 1 both times. A normal boot succeeded 3 times in a row.
@@ -104,11 +104,11 @@ The deferred stop (the third and fourth items above) was added after the review 
 
 The interrupt of `ax_venc` occurred only once. In one run without the higher priority of the printing thread (one line took about 1 second), the interrupt was not delayed (it was handled 34 µs after the start of the command). In one run with the implementation that measured the limit with `jiffies`, the limit was 97 ms under the same conditions as the table (with the higher priority of the printing thread). The cause of the limit being shorter than 100 ms is presumed to be that `jiffies` falls behind while the CPU that updates it has interrupts disabled (not confirmed). The 102 ms in the table was measured after the limit was changed to be measured with `ktime`.
 
-Sequences that are hard to produce on the board, such as the driver enabling and stopping the clock right after a check, are verified by a test on the PC ([`tests/osal_clk.sh`](https://github.com/owhinata/llm630/blob/971e8d0c6f6fb3a8da0b5d992d03bdf12c955446/tests/osal_clk.sh)). This test builds `osal_clk.c` for the PC and verifies in 12 cases that the clock does not stop while an interrupt is pending and that no function that acquires a mutex is called in a context that cannot sleep. The handling of calls from a context that cannot sleep (the fifth item above) was added after the measurement on the board. It was verified only by the test on the PC, and this build was not written to the board.
+Sequences that are hard to produce on the board, such as the driver enabling and stopping the clock right after a check, are verified by a test on the PC ([`tests/osal_clk.sh`](https://github.com/owhinata/llm630/blob/3c85f261269e5e2b87243e64d9a4f5b4c307c01d/tests/osal_clk.sh)). This test builds `osal_clk.c` for the PC and verifies in 14 cases that the clock does not stop while an interrupt is pending that no function that acquires a mutex is called in a context that cannot sleep, and that a clock that could not be recorded is not given to the driver. The handling of a clock that cannot be recorded (the first item above) and of calls from a context that cannot sleep (the fifth item above) was added after the measurement on the board. It was verified only by the test on the PC, and this build was not written to the board.
 
 This race comes from the initialization sequence of the driver. No boot of 6.18.70 has failed this way, but it was not tested under the same conditions. The OSAL of `kernel/6.18` does not have this fix.
 
-Source: [`osal_clk.c`](https://github.com/owhinata/llm630/blob/971e8d0c6f6fb3a8da0b5d992d03bdf12c955446/kernel/7.3/axera_osal/osal_clk.c#L21-L296)
+Source: [`osal_clk.c`](https://github.com/owhinata/llm630/blob/3c85f261269e5e2b87243e64d9a4f5b4c307c01d/kernel/7.3/axera_osal/osal_clk.c#L22-L325)
 
 ## Test results
 
@@ -128,7 +128,7 @@ On 2026-12-23, 7.3.10 with the wait for interrupts was written to slot A and ver
 | JPEG encoding | `camera_detect --save` saved a 1280 × 720 JPEG. The PC decoded it |
 | Continuous run | H.264 encoding of 3600 frames with a load on both CPUs (124 seconds, 29.0 fps) |
 
-The build with the changes made after the review of the PR was verified on the same day by running `./install.sh kernel 7.3`, `./install.sh restore` and `./install.sh kernel 7.3` in this order. The handling of calls from a context that cannot sleep was added after this verification, so it is not part of this build.
+The build with the changes made after the review of the PR was verified on the same day by running `./install.sh kernel 7.3`, `./install.sh restore` and `./install.sh kernel 7.3` in this order. The handling of a clock that cannot be recorded and of calls from a context that cannot sleep was added after this verification, so it is not part of this build.
 
 | Item | Result |
 |---|---|
@@ -141,7 +141,7 @@ The build with the changes made after the review of the PR was verified on the s
 ## Unverified items
 
 - The behavior on errors of the changes made after the review of the PR. A failure to deassert the extra I2C reset and a failure while the modules in `/lib/modules` are replaced were not produced on the board. The failure while the modules are replaced was verified on the PC with a test that simulates the failures ([`tests/install_modules.sh`](https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/tests/install_modules.sh)) and on the board with a run on a directory under `/tmp`.
-- The behavior when a stop of a clock is requested from a context that cannot sleep. Whether Axera's drivers request a stop under this condition was not checked. The build with this handling was verified by the test on the PC and was not written to the board. The build verified on the board is the one before it.
+- The behavior when a stop of a clock is requested from a context that cannot sleep, and the behavior when a clock cannot be recorded. Whether Axera's drivers request a stop from a context that cannot sleep was not checked. The build with these two kinds of handling was verified by the test on the PC and was not written to the board. The build verified on the board is the one before it.
 - Going back from 7.3 to 6.18 with `./install.sh kernel 6.18`. Replacing 7.3.10 with 7.3.10 and writing a backup back with `restore` were verified.
 - Continuous runs longer than a few minutes.
 - Ethernet (communication over a connected cable) and Bluetooth.
