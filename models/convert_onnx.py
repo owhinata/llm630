@@ -6,15 +6,20 @@ Usage: convert_onnx.py prepare MODEL.onnx IMAGES.zip DIR [OPTIONS]
 
 prepare makes DIR/model.onnx, config.json and calibration.tar for "pulsar2 build". The compiled
 model takes a picture as it comes from a camera: 8 bits, height x width x 3, red first.
+MODEL is one of two kinds:
+  - without --start: its input is float, 1 x 3 x height x width, the picture after --mean and
+    --std. All of it goes to the NPU.
+  - with --start and --end: its input is the picture itself, 8 bits, 1 x height x width x 3.
+    Only the part between the two goes to the NPU.
   --format RGB|BGR    order of the colours that MODEL expects (default RGB)
   --mean R G B        what MODEL expects subtracted from the picture (0-255) ...
   --std R G B         ... and what the result divided by (default: 0 0 0 and 255 255 255)
   --start TENSOR      only the part of MODEL from this tensor to --end goes to the NPU. MODEL must
-                      take the picture itself, and make TENSOR from it as --mean and --std say;
-                      prepare checks that. The NPU does that part, too.
+                      make TENSOR from the picture as --mean and --std say; prepare checks that.
+                      The NPU does that part, too.
   --end TENSOR...     the part of MODEL after these tensors stays for the CPU. A name may have
                       "*" for the part that tf2onnx numbers.
-  --size HEIGHT WIDTH the size of the picture, when MODEL does not say it
+  --size HEIGHT WIDTH the size of the picture, when the input of MODEL does not say it
   --method NAME       how Pulsar2 chooses the 8-bit ranges (default MinMax)
 It writes LRN, and AveragePool that leaves its padding out, with other nodes that give the same:
 Pulsar2 cannot compile them for the NPU as they are. For --format BGR it turns the weights of the
@@ -46,6 +51,14 @@ SOURCE = "AxeraExecutionProvider"   # the name of the execution provider
 def shape_of(value):
     return [d.dim_value if d.HasField("dim_value") else 0
             for d in value.type.tensor_type.shape.dim]
+
+
+def key(node):
+    """What tells a node from every other: the first tensor that it makes.
+
+    The names of nodes do not: they can be missing.
+    """
+    return next(out for out in node.output if out)
 
 
 def run(model, picture, tensors):
@@ -134,6 +147,7 @@ def split_average(model):
     The same result comes from an average with the padding (zeros), times
     window / what of the window is in the picture, which is a constant for
     each place. Where one window takes everything, it is GlobalAveragePool.
+    A node with dilations, ceil_mode or auto_pad stays as it is.
     """
     shapes = {v.name: shape_of(v)
               for v in onnx.shape_inference.infer_shapes(model).graph.value_info}
@@ -144,6 +158,7 @@ def split_average(model):
         if node.op_type != "AveragePool" or not any(pads) \
                 or attrs.get("count_include_pad") or attrs.get("ceil_mode") \
                 or attrs.get("auto_pad", b"NOTSET") != b"NOTSET" \
+                or any(d != 1 for d in attrs.get("dilations", [])) \
                 or len(pads) != 4 or 0 in shapes.get(node.input[0], [0]):
             nodes.append(node)
             continue
@@ -216,34 +231,46 @@ def normalized(picture, args, layout):
     return np.ascontiguousarray(data[None])
 
 
+def size_of(entry, found, args):
+    """Height and width: what the input says (`found`), or --size where it does not."""
+    size = [d or s for d, s in zip(found, args.size or [0, 0])]
+    if 0 in size:
+        sys.exit(f"{entry.name} does not say the size of the picture; use --size")
+    if args.size and size != list(args.size):
+        sys.exit(f"{entry.name} takes a picture of {size[0]} x {size[1]}, not"
+                 " of what --size says")
+    return size
+
+
 def npu_part(model, args):
     """The part for the NPU as a model with the input 1 x 3 x height x width, and its nodes."""
+    entry = model.graph.input[0]
+    shape = shape_of(entry)
+    kind = entry.type.tensor_type.elem_type
+    if len(shape) != 4 or shape[0] > 1:
+        sys.exit(f"{entry.name} has the shape {shape}, not that of one picture")
     if not args.start:
-        entry = model.graph.input[0]
-        dims = entry.type.tensor_type.shape.dim
-        if not dims[0].HasField("dim_value"):
-            dims[0].dim_value = 1   # one picture at a time
-        shape = shape_of(entry)
-        if len(shape) != 4 or shape[1] != 3 or 0 in shape:
-            sys.exit(f"{entry.name} has the shape {shape}, not"
-                     " 1 x 3 x height x width; use --start")
-        return model, [n.name for n in model.graph.node]
+        if kind != TensorProto.FLOAT or shape[1] != 3:
+            sys.exit(f"{entry.name} is not float with the shape 1 x 3 x height"
+                     f" x width ({shape}); for a model that takes the picture"
+                     " itself, use --start")
+        entry.CopyFrom(helper.make_tensor_value_info(
+            entry.name, kind, [1, 3, *size_of(entry, shape[2:], args)]))
+        return model, [key(n) for n in model.graph.node]
 
     args.start = tensor(model, args.start)
     args.end = [tensor(model, name) for name in args.end]
     # What the model makes of a picture at --start says its shape and layout,
     # and whether --mean, --std and --format are right.
-    entry = model.graph.input[0]
-    shape = shape_of(entry)
-    size = args.size or shape[1:3]
-    if len(shape) != 4 or shape[3] != 3 or 0 in size:
-        sys.exit(f"{entry.name} has the shape {shape}, not 1 x height x"
-                 " width x 3 with a known size; use --size")
-    entry.CopyFrom(helper.make_tensor_value_info(
-        entry.name, entry.type.tensor_type.elem_type, [1, *size, 3]))
-    kind = helper.tensor_dtype_to_np_dtype(entry.type.tensor_type.elem_type)
+    if kind != TensorProto.UINT8 or shape[3] != 3:
+        sys.exit(f"{entry.name} is not a picture with 8 bits and the shape"
+                 f" 1 x height x width x 3 ({shape}); --start is for a model"
+                 " that takes the picture itself")
+    size = size_of(entry, shape[1:3], args)
+    entry.CopyFrom(helper.make_tensor_value_info(entry.name, kind,
+                                                 [1, *size, 3]))
     picture = np.random.default_rng(0).integers(
-        0, 256, (1, *size, 3)).astype(kind)
+        0, 256, (1, *size, 3)).astype(np.uint8)
     found = run(model, picture, [args.start])[0]
     layout = "NCHW" if found.shape[1] == 3 else "NHWC"
     expected = normalized(picture, args, layout)
@@ -257,7 +284,7 @@ def npu_part(model, args):
 
     model = onnx.shape_inference.infer_shapes(model)
     part = onnx.utils.Extractor(model).extract_model([args.start], args.end)
-    names = [n.name for n in part.graph.node]
+    names = [key(n) for n in part.graph.node]
     # The shapes in the model may be from before the size was known.
     del part.graph.value_info[:]
     for value in part.graph.output:
@@ -359,33 +386,103 @@ def prepare(args):
                    "outputs": [o.name for o in part.graph.output]}, file)
 
 
+def graphs_of(node):
+    """The graphs inside a node (the body of a Loop, for example)."""
+    graphs = []
+    for attribute in node.attribute:
+        graphs.extend(attribute.graphs)
+        if attribute.HasField("g"):
+            graphs.append(attribute.g)
+    return graphs
+
+
 def inputs_of(node):
     """What a node takes, with what the graphs inside it take from outside."""
     names = set(node.input)
-    for attribute in node.attribute:
-        graphs = list(attribute.graphs)
-        if attribute.HasField("g"):
-            graphs.append(attribute.g)
-        for graph in graphs:
-            own = {i.name for i in graph.input} \
-                | {i.name for i in graph.initializer} \
-                | {out for inner in graph.node for out in inner.output}
-            for inner in graph.node:
-                names |= inputs_of(inner) - own
-    return names
+    for graph in graphs_of(node):
+        own = {i.name for i in graph.input} \
+            | {i.name for i in graph.initializer} \
+            | {out for inner in graph.node for out in inner.output}
+        for inner in graph.node:
+            names |= inputs_of(inner) - own
+    return names - {""}
 
 
 def before(graph, tensor):
-    """The names of the nodes that `tensor` is made from."""
-    made_by = {out: node for node in graph.node for out in node.output}
+    """The nodes that `tensor` is made from, each as key() names it."""
+    made_by = {out: node for node in graph.node for out in node.output if out}
     found, todo = set(), [tensor]
     while todo:
         node = made_by.get(todo.pop())
-        if node is None or node.name in found:
+        if node is None or key(node) in found:
             continue
-        found.add(node.name)
-        todo.extend(node.input)
+        found.add(key(node))
+        todo.extend(inputs_of(node))
     return found
+
+
+RANDOM = {"RandomNormal", "RandomNormalLike", "RandomUniform",
+          "RandomUniformLike", "Multinomial", "Bernoulli"}
+
+
+def has_random(node):
+    return node.op_type in RANDOM or any(
+        has_random(inner) for graph in graphs_of(node) for inner in graph.node)
+
+
+def fixed_shapes(model):
+    """The tensors with a shape that follows from the shape of the input alone."""
+    model = onnx.ModelProto.FromString(model.SerializeToString())
+    del model.graph.value_info[:]   # only what follows, not what the file says
+    graph = onnx.shape_inference.infer_shapes(model).graph
+    return {v.name for v in [*graph.input, *graph.value_info]
+            if v.type.tensor_type.HasField("shape") and 0 not in shape_of(v)} \
+        | {i.name for i in graph.initializer}
+
+
+def changing(graph, changes, fixed):
+    """`changes` and the tensors of `graph` that can change with them.
+
+    `changes` are tensors that can be different from one picture to the next,
+    `fixed` those with a shape that cannot. What a node makes changes when
+    something that it takes changes, in the graphs inside it, too. Shape and
+    Size of a tensor in `fixed` do not change. For a Loop each result counts
+    for itself. What is not in the result is the same for every picture.
+    """
+    changes = set(changes)
+    for node in graph.node:
+        if node.op_type in ("Shape", "Size") and node.input[0] in fixed:
+            continue
+        if node.op_type == "Loop" and not has_random(node):
+            changes |= changing_loop(node, changes, fixed)
+        elif has_random(node) or inputs_of(node) & changes:
+            changes |= set(node.output)
+    return changes
+
+
+def changing_loop(node, changes, fixed):
+    """The results of a Loop that can change with `changes` (see changing)."""
+    body = next(a.g for a in node.attribute if a.name == "body")
+    # The body takes the number of the run, whether to go on, and values
+    # that go from run to run; it gives whether to go on, these values for
+    # the next run, and values that the Loop collects from all runs.
+    carried = [i.name for i in body.input[2:]]
+    after = [o.name for o in body.output[1:1 + len(carried)]]
+    collected = [o.name for o in body.output[1 + len(carried):]]
+    inner = set(changes) | {name for name, first
+                            in zip(carried, node.input[2:]) if first in changes}
+    while True:
+        found = changing(body, inner, fixed)
+        more = {name for name, out in zip(carried, after) if out in found}
+        if more <= inner:
+            break
+        inner |= more
+    # With the number of runs every result changes.
+    runs = bool(set(node.input[:2]) & changes) or body.output[0].name in found
+    hits = [runs or name in found or out in found
+            for name, out in zip(carried, after)] \
+        + [runs or out in found for out in collected]
+    return {out for out, hit in zip(node.output, hits) if hit and out}
 
 
 def check_cpu_part(whole, wrapped, ends):
@@ -439,21 +536,26 @@ def wrap(args):
         if graph.input[0].type.tensor_type.elem_type != TensorProto.UINT8:
             sys.exit(f"{entry} is not a picture with 8 bits")
         gone = set(info["nodes"]) | before(graph, info["start"])
-        kept = [n for n in graph.node if n.name not in gone]
+        kept = [n for n in graph.node if key(n) not in gone]
         made = {name for n in kept for name in n.output} | set(info["outputs"])
         used = set().union(*(inputs_of(n) for n in kept)) \
             | {o.name for o in graph.output}
         missing = sorted(used - made - {entry, ""}
                          - {i.name for i in graph.initializer})
         # What the part for the CPU needs of the part that the NPU now does:
-        # the size of the picture, for example. It must not be different from
-        # one picture to the next.
+        # the size of the picture, for example. Only what is the same for
+        # every picture can stay, as a constant. That the model gives the
+        # same for some pictures does not show that; that nothing leads to
+        # it from the values of the picture does.
+        given = {i.name for i in graph.input} \
+            - {i.name for i in graph.initializer}
+        changes = changing(graph, given, fixed_shapes(model))
         rng = np.random.default_rng(1)
         values = [run(model, rng.integers(0, 256, (1, height, width, 3))
                       .astype(np.uint8), missing) if missing else []
                   for _ in range(2)]
         for name, first, second in zip(missing, *values):
-            if not np.array_equal(first, second):
+            if name in changes or not np.array_equal(first, second):
                 sys.exit(f"the part for the CPU needs {name},"
                          " which is made from the picture; move --start or --end")
             graph.initializer.append(numpy_helper.from_array(first, name))

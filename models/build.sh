@@ -6,6 +6,7 @@
 #        models/build.sh tflite [MODEL.tflite]
 #        models/build.sh onnx MODEL.onnx [NPU1|NPU2] [OPTION...]
 #        models/build.sh benchmark
+#        models/build.sh test
 #   fetch   Download the compiler (1.1 GB), YOLO26n, YOLO11n and pictures; build the container that writes ONNX
 #   yolo    Convert a YOLO26 or YOLO11 detection model to models/out/MODEL-SIZE-NPU.axmodel
 #           (default: the official YOLO26n, 640, NPU2)
@@ -17,6 +18,7 @@
 #           say what the model expects: see convert_onnx.py
 #   benchmark  Download the models of apps/onnxruntime_benchmark and convert them with tflite and
 #           onnx (NPU2). Needs fetch first.
+#   test    Check convert_onnx.py with small models (test_convert_onnx.py). Needs fetch first.
 # IMAGES=file.zip uses your own pictures for the quantization.
 # CALIBRATION=KL|MSE|Percentile chooses how Pulsar2 sets the 8-bit ranges (default MinMax).
 set -euo pipefail
@@ -157,6 +159,10 @@ case "${1:-}" in
             --mean 128 128 128 --std 128 128 128 \
             --start 'normalized_input_image_tensor_dequant_Mul__*' \
             --end concat_prequant concat_1_prequant
+        ;;
+    test)
+        docker run --rm --network none -u "$(id -u):$(id -g)" -v "$DIR:/models:ro" -w /tmp \
+            -e HOME=/tmp "$EXPORT" python /models/test_convert_onnx.py
         ;;
     *) sed -n '2,/^set/p' "$0" | grep '^#' >&2; exit 1 ;;
 esac
