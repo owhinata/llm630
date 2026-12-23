@@ -8,7 +8,7 @@ For the operating procedures (checking and switching the boot slot, reading the 
 flowchart TB
   ROM["ROM"] --> SPL["SPL<br>selects the boot slot"]
   SPL --> FW["ATF, OP-TEE, U-Boot"]
-  FW -- "Slot A" --> KA["Loads dtb, kernel<br>Linux 6.18"]
+  FW -- "Slot A" --> KA["Loads dtb, kernel<br>Linux 7.3"]
   FW -- "Slot B" --> KB["Loads dtb_b, kernel_b<br>stock Linux 4.19"]
   KA --> INIT["init in the initramfs<br>mounts the rootfs partition"]
   INIT -- "systemd exists in /debian13" --> DEB["Debian 13 (systemd)"]
@@ -22,11 +22,11 @@ flowchart TB
 1. **ROM, SPL**: The SoC's ROM loads the SPL from the `spl` partition of the eMMC. The SPL selects the boot slot.
 2. **ATF, OP-TEE, U-Boot**: These 3 run after the SPL.
 3. **U-Boot**: It loads the `dtb` and `kernel` partitions for slot A, or `dtb_b` and `kernel_b` for slot B. It verifies the headers, decompresses the images and boots the kernel. U-Boot saves the selected slot in the environment variable `bootsystem`.
-4. **Kernel**: The 6.18 kernel boots with its [built-in command line](kernel_6.18.md). `init`, a program in the initramfs that is built into the kernel, selects the root file system.
+4. **Kernel**: The kernel in slot A (7.3; the same applies to 6.18) boots with its [built-in command line](kernel_6.18.md). `init`, a program in the initramfs that is built into the kernel, selects the root file system.
 5. **init**: It mounts the `rootfs` partition. If Debian is in `/debian13`, it makes `/debian13` the root file system and starts `systemd`.
 6. **Debian**: `systemd` loads the drivers and opens `/dev/watchdog`. At the end, `boot-good.service` sets the boot-success flag.
 
-In a measurement in December 2026, booting took about 20 seconds.
+Booting took about 20 seconds in a measurement with Linux 6.18 in December 2026, and 18.3 seconds with Linux 7.3.10 on 2026-12-24 (`systemd-analyze`).
 
 ## Boot slot selection
 
@@ -64,7 +64,7 @@ The SPL boots the slot only **after it clears** the boot-success flag. Unless th
 
 The stock system sets the slot selection bits to A at every boot (`/soc/scripts/S99checkboot systemA`). Therefore, even when the stock system is booted from slot B, the next reboot boots slot A.
 
-Because of this behaviour, the register value does not identify the current boot slot while the stock system is running. On the stock system, `install.sh` [determines](https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/install.sh#L92-L101) the current boot slot from U-Boot's environment variable `bootsystem`.
+Because of this behaviour, the register value does not identify the current boot slot while the stock system is running. On the stock system, `install.sh` [determines](https://github.com/owhinata/llm630/blob/25b60ea59b99c1c86ab706c6862d9c03cbccc796/install.sh#L100-L109) the current boot slot from U-Boot's environment variable `bootsystem`.
 
 According to the U-Boot source ([dianjixz/module_kit_uboot](https://github.com/dianjixz/module_kit_uboot)), U-Boot sets `bootsystem` from the value of this register. Changing the environment variable does not switch the boot slot.
 
@@ -99,13 +99,13 @@ Compressed and signed images are written to the `kernel` and `dtb` partitions. T
 
 In the 6.18.70 build, the 13.8 MB `Image` became 6.4 MB, and the 29 KB DTB became 9 KB.
 
-- `build.sh sign` creates the images ([6.18](https://github.com/owhinata/llm630/blob/2310fe161fab111f058e3df9bdacf9067b7ccb1d/kernel/6.18/build.sh#L48-L57), [4.19](https://github.com/owhinata/llm630/blob/a9d50d9e4601a9c758a13028c6d91fe1258296a4/kernel/4.19/build.sh#L42-L50)). The compression program `ax_gzip`, the signing script and the test key are the ones that M5Stack publishes in [dianjixz/module_kit_linux](https://github.com/dianjixz/module_kit_linux).
-- Before it writes, `install.sh` checks the magic number and [does not write](https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/install.sh#L65-L70) a file that is not in this format.
+- `build.sh sign` creates the images ([7.3](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/build.sh#L53-L62), [6.18](https://github.com/owhinata/llm630/blob/2310fe161fab111f058e3df9bdacf9067b7ccb1d/kernel/6.18/build.sh#L48-L57), [4.19](https://github.com/owhinata/llm630/blob/a9d50d9e4601a9c758a13028c6d91fe1258296a4/kernel/4.19/build.sh#L42-L50)). The compression program `ax_gzip`, the signing script and the test key are the ones that M5Stack publishes in [dianjixz/module_kit_linux](https://github.com/dianjixz/module_kit_linux).
+- Before it writes, `install.sh` checks the magic number and [does not write](https://github.com/owhinata/llm630/blob/25b60ea59b99c1c86ab706c6862d9c03cbccc796/install.sh#L66-L71) a file that is not in this format.
 - According to the U-Boot source, U-Boot always verifies the checksum in the header, and verifies the signature only when secure boot is enabled.
 
 ## Reproducing the stock kernel
 
-Before 6.18 was written to the board, the stock 4.19.125 kernel was rebuilt from source to verify the build method and the image format. The procedure is in `kernel/4.19/build.sh`. You do not need it if you only use 6.18.
+Before 6.18 was written to the board, the stock 4.19.125 kernel was rebuilt from source to verify the build method and the image format. The procedure is in `kernel/4.19/build.sh`. You do not need it if you only use this system.
 
 The inputs are kernel.org's 4.19.125, M5Stack's patches ([dianjixz/module_kit_linux](https://github.com/dianjixz/module_kit_linux) at `071d313`) and Arm's GCC 10.3-2021.07. On 2026-12-19, the result was compared with the contents of the board (built 2025-03-26).
 
@@ -125,7 +125,7 @@ The inputs are kernel.org's 4.19.125, M5Stack's patches ([dianjixz/module_kit_li
 
 The eMMC cannot be repartitioned, so Debian is installed not in a partition of its own but in the directory `/debian13` of the `rootfs` partition. The stock system stays in the same partition unchanged.
 
-The 6.18 kernel has one program, [`init`](https://github.com/owhinata/llm630/blob/2310fe161fab111f058e3df9bdacf9067b7ccb1d/kernel/6.18/initramfs/init.c), built in as its initramfs. `init` does the following in order.
+The kernel in slot A (7.3; the same applies to 6.18) has one program, [`init`](https://github.com/owhinata/llm630/blob/2310fe161fab111f058e3df9bdacf9067b7ccb1d/kernel/6.18/initramfs/init.c), built in as its initramfs. The link points to the file in `kernel/6.18`; the file in `kernel/7.3` has the same contents. `init` does the following in order.
 
 1. It waits for `/dev/mmcblk0p16` to appear (up to 20 seconds) and mounts it read-only.
 2. If `/debian13/usr/lib/systemd/systemd` exists, it remounts the partition read-write and makes `/debian13` the root file system.
@@ -136,11 +136,11 @@ The 6.18 kernel has one program, [`init`](https://github.com/owhinata/llm630/blo
 
 ## Safety measures
 
-- **The stock kernel stays in slot B**: In the first installation, where the stock system is running from slot A, `install.sh` copies the kernel and the device tree from slot A to slot B before it writes to slot A. Otherwise (for example, when it updates Debian), it [checks](https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/install.sh#L194-L200) the kernel partition of slot B before it writes to slot A. It checks 2 things: that the partition has an image header (magic number), and that its contents are not the same as the kernel image that it is about to write. It does not check that the kernel is the stock one (a 6.18 kernel from another build also passes). `install.sh kernel` makes the same check before it writes to slot A.
+- **The stock kernel stays in slot B**: In the first installation, where the stock system is running from slot A, `install.sh` copies the kernel and the device tree from slot A to slot B before it writes to slot A. Otherwise (for example, when it updates Debian), it [checks](https://github.com/owhinata/llm630/blob/25b60ea59b99c1c86ab706c6862d9c03cbccc796/install.sh#L202-L208) the kernel partition of slot B before it writes to slot A. It checks 2 things: that the partition has an image header (magic number), and that its contents are not the same as the kernel image that it is about to write. It does not check that the kernel is the stock one (a kernel from another build also passes). `install.sh kernel` makes the same check before it writes to slot A.
 - **Backup and verification**: Before it writes, `install.sh install` backs up the 15 boot-related partitions to the computer, and `install.sh kernel` backs up the 2 partitions `dtb` and `kernel` of slot A. When Debian is running from slot A, they also back up the modules of the running kernel, because a kernel must be used with the modules of the same build. After it writes, it reads the partitions back and verifies the hashes.
 - **The boot-success flag is set at the end of the boot process**: If the board is reset before the boot is complete, the board switches to the stock system at the next boot.
 - **Watchdog**: The kernel resets the board if no process has opened `/dev/watchdog` about 5 minutes after boot. On Debian, `systemd` opens `/dev/watchdog`. It is [configured](https://github.com/owhinata/llm630/blob/4b595862fa4e460ab3724305b320ac6eacd7c754/rootfs/files/etc/systemd/system.conf.d/watchdog.conf) so that the board is reset in 30 seconds when `systemd` hangs.
-- **Log retention**: The 6.18 kernel saves its console log in the same memory area as the stock kernel (`ramoops`). The system that runs after the switch can read the log of the failed boot. After the failed boot of 7.3.10 on 2026-12-23, the log had been moved to `/var/lib/systemd/pstore` on the stock system.
+- **Log retention**: The kernel in slot A (7.3; the same applies to 6.18) saves its console log in the same memory area as the stock kernel (`ramoops`). The system that runs after the switch can read the log of the failed boot. After the failed boot of 7.3.10 on 2026-12-23, the log had been moved to `/var/lib/systemd/pstore` on the stock system.
 
 The boot slots can recover only from problems with the kernel and the device tree. `spl`, `ddrinit`, `env` and `rootfs` have no spare partition. The stock system and Debian are in the same `rootfs` partition, so if this partition is damaged, neither boots.
 

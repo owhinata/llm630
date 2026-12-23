@@ -161,4 +161,98 @@ before="$(state)"
 fails "damaged modules of a backup" put_modules "$TMP/none.tar" 0 7.3.10+ as-is
 is "$(state)" "$before" "the board is as before"
 
+# "install" takes a file with Debian only when it has the modules of the kernel to write.
+B="$TOP/build/kernel-7.3/modules/lib/modules"
+mkdir -p "$B/7.3.10+/updates" "$B/7.3.10+/kernel/drivers"
+echo "osal of this build" > "$B/7.3.10+/updates/ax_osal.ko"
+echo "venc of this build" > "$B/7.3.10+/updates/ax_venc.ko"
+echo "a driver of the kernel" > "$B/7.3.10+/kernel/drivers/x.ko"
+touch "$B/7.3.10+/modules.dep"
+ln -s /nowhere "$B/7.3.10+/build"
+rootfs_with() {  # name of the tar file, release, text of ax_osal.ko, modules.dep or nothing
+    local dir="$T/rootfs/$1/usr/lib/modules/$2"
+    mkdir -p "$dir"
+    cp -r "$B/7.3.10+/updates" "$B/7.3.10+/kernel" "$dir/"
+    echo "$3" > "$dir/updates/ax_osal.ko"
+    printf '%s' "${4-}" > "$dir/modules.dep"
+    tar -cf "$T/$1.tar" -C "$T/rootfs/$1" .
+}
+dep='kernel/drivers/x.ko:
+updates/ax_venc.ko: updates/ax_osal.ko
+updates/ax_osal.ko:
+'
+rootfs_with good 7.3.10+ "osal of this build" "$dep"
+check_rootfs "$T/good.tar" 7.3
+ok "a Debian with the modules of the build passes"
+is "$BUILT" "$B/7.3.10+" "with the build's modules found by their release"
+
+mkdir -p "$T/rootfs/good/usr/lib/modules/6.18.70+/updates"
+echo other > "$T/rootfs/good/usr/lib/modules/6.18.70+/updates/ax_osal.ko"
+tar -cf "$T/two.tar" -C "$T/rootfs/good" .
+check_rootfs "$T/two.tar" 7.3
+ok "the modules of another kernel next to them do not matter"
+
+rootfs_with older 7.3.9+ "osal of this build" "$dep"
+fails "a Debian with the same modules under the release 7.3.9+" check_rootfs "$T/older.tar" 7.3
+rootfs_with other-kernel 6.18.70+ "osal of this build" "$dep"
+fails "a Debian with the modules of 6.18.70+ only" check_rootfs "$T/other-kernel.tar" 7.3
+mkdir -p "$T/rootfs/empty/usr/lib/modules/7.3.10+"
+touch "$T/rootfs/empty/usr/lib/modules/7.3.10+/modules.dep"
+tar -cf "$T/empty.tar" -C "$T/rootfs/empty" .
+fails "a Debian with an empty modules.dep and no modules" check_rootfs "$T/empty.tar" 7.3
+rootfs_with other-build 7.3.10+ "osal of another build" "$dep"
+fails "a Debian with ax_osal.ko of another build" check_rootfs "$T/other-build.tar" 7.3
+rootfs_with no-depmod 7.3.10+ "osal of this build" ""
+fails "a Debian whose modules.dep is empty" check_rootfs "$T/no-depmod.tar" 7.3
+rootfs_with unknown 7.3.10+ "osal of this build" "kernel/drivers/x.ko:"
+fails "a Debian whose modules.dep does not name ax_osal.ko" check_rootfs "$T/unknown.tar" 7.3
+rootfs_with missing 7.3.10+ "osal of this build" "$dep"
+rm "$T/rootfs/missing/usr/lib/modules/7.3.10+/updates/ax_venc.ko"
+tar -cf "$T/missing.tar" -C "$T/rootfs/missing" .
+fails "a Debian without one of the modules" check_rootfs "$T/missing.tar" 7.3
+rootfs_with more 7.3.10+ "osal of this build" "$dep"
+echo more > "$T/rootfs/more/usr/lib/modules/7.3.10+/updates/ax_more.ko"
+tar -cf "$T/more.tar" -C "$T/rootfs/more" .
+fails "a Debian with a module that the build does not have" check_rootfs "$T/more.tar" 7.3
+fails "a Debian that is not there" check_rootfs "$T/none.tar" 7.3
+
+# The file ends early, in a file that comes after the modules: these are all there and as in
+# the build, but the board could not unpack the rest.
+head -c 65536 /dev/zero > "$T/rootfs/good/later"
+tar -cf "$T/whole.tar" -C "$T/rootfs/good" ./usr ./later
+check_rootfs "$T/whole.tar" 7.3
+ok "a Debian with a file after the modules passes"
+head -c 16384 "$T/whole.tar" > "$T/cut.tar"
+is "$(tar -xOf "$T/cut.tar" ./usr/lib/modules/7.3.10+/updates/ax_osal.ko 2> /dev/null)" \
+    "osal of this build" "the file that ends early has ax_osal.ko as in the build"
+fails "tar, on the file that ends early," tar -xOf "$T/cut.tar" ./usr/lib/modules/7.3.10+/modules.dep
+fails "a Debian whose file ends early, after the modules" check_rootfs "$T/cut.tar" 7.3
+is "$(grep -c 'is not a complete tar file' "$T/out")" 1 "it is told as a file that is not complete"
+
+# tar gives all of a list and then fails: the list does not count.
+mkdir "$T/failing"
+cat > "$T/failing/tar" << EOF
+#!/bin/sh
+# The real tar. A call with the text of the file tar-fails-on in its arguments fails after its output.
+$(command -v tar) "\$@" || exit
+case "\$*" in *"\$(cat "$T/tar-fails-on")"*) exit 2 ;; esac
+EOF
+chmod +x "$T/failing/tar"
+with_failing_tar() { PATH="$T/failing:$PATH" "$@"; }
+echo modules.dep > "$T/tar-fails-on"
+fails "a tar that fails after it gave modules.dep" with_failing_tar check_rootfs "$T/good.tar" 7.3
+echo '*.ko' > "$T/tar-fails-on"
+fails "a tar that fails after it gave the modules" with_failing_tar check_rootfs "$T/good.tar" 7.3
+echo 'no call has this' > "$T/tar-fails-on"
+with_failing_tar check_rootfs "$T/good.tar" 7.3
+ok "the same tar passes when it does not fail"
+fails "a kernel that was not built" check_rootfs "$T/good.tar" 7.30
+
+mkdir -p "$B/7.3.11+/updates"
+touch "$B/7.3.11+/modules.dep"
+fails "a build with the modules of two releases" check_rootfs "$T/good.tar" 7.3
+rm -r "$B/7.3.11+"
+rm "$B/7.3.10+/updates/ax_osal.ko" "$B/7.3.10+/updates/ax_venc.ko" "$B/7.3.10+/kernel/drivers/x.ko"
+fails "a build without modules" check_rootfs "$T/good.tar" 7.3
+
 echo "# $tests tests passed"

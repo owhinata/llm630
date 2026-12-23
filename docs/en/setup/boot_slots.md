@@ -1,6 +1,6 @@
 # Boot slots and recovery
 
-The board has two boot slots, A and B, each with a kernel and a device tree. After the [installation](getting_started.md), slot A holds Linux 6.18 and slot B holds the stock kernel. If the board is reset before the kernel of slot A finishes booting, the stock system boots automatically at the next boot.
+The board has two boot slots, A and B, each with a kernel and a device tree. After the [installation](getting_started.md), slot A holds Linux 7.3 and slot B holds the stock kernel. If the board is reset before the kernel of slot A finishes booting, the stock system boots automatically at the next boot.
 
 ## Boot slot selection
 
@@ -22,13 +22,13 @@ If the board is reset before the boot-success flag is set, the SPL switches to t
 ```mermaid
 flowchart TB
   P(["Power on"]) --> A
-  A["Slot A<br>Linux 6.18 + Debian 13"]
+  A["Slot A<br>Linux 7.3 + Debian 13"]
   B["Slot B<br>Stock Linux 4.19 + Ubuntu 22.04"]
   A -- "Reset before the boot-success flag is set (kernel panic, hang)<br>or a reboot after sudo boot-slot B" --> B
   B -- "Reboot" --> A
 ```
 
-- On Linux 6.18, a kernel panic resets the board after 10 seconds (`panic=10` on the kernel command line). If the kernel hangs, the watchdog resets the board.
+- With the kernel of slot A (7.3 and 6.18), a kernel panic resets the board after 10 seconds (`panic=10` on the kernel command line). If the kernel hangs, the watchdog resets the board.
 - If one of these resets happens before the boot-success flag of slot A is set, the stock system (B) boots next. If it happens after the flag is set, the selection logic of the SPL boots from A again (not measured).
 - We measured a kernel panic and a hang with the boot-success flag left unset. The stock system became reachable 26 seconds after the kernel panic and 44 seconds after the hang (2026-12-20, 6.18.57).
 - The stock system sets the slot selection bits to A at every boot. A reboot from the stock system therefore makes the board retry booting Debian (A).
@@ -76,6 +76,6 @@ To restore the stock kernel in slot A, run `restore` with a backup on the comput
 !!! warning "The two systems are in the same partition"
     The stock system and Debian are in the same root file system partition. If that partition is damaged, neither boots. The boot slots can recover only from problems with the kernel and the device tree.
 
-- The 6.18 kernel resets the board if no process has opened `/dev/watchdog` about 5 minutes after boot. On Debian, systemd opens `/dev/watchdog`, so this reset does not occur.
-- When `install.sh` does not copy the stock kernel to slot B (for example, when it updates Debian), it checks the kernel partition of slot B before it writes to slot A. It checks two things: that the partition has an image header (magic number), and that its contents are not the same as the kernel image that it is about to write. If either check fails, it does not write. It does not check that the kernel is the stock one (a 6.18 kernel from another build also passes). `install.sh kernel` performs the same check.
+- The kernel of slot A (7.3 and 6.18) resets the board if no process has opened `/dev/watchdog` about 5 minutes after boot. On Debian, systemd opens `/dev/watchdog`, so this reset does not occur.
+- When `install.sh` does not copy the stock kernel to slot B (for example, when it updates Debian), it checks the kernel partition of slot B before it writes to slot A. It checks two things: that the partition has an image header (magic number), and that its contents are not the same as the kernel image that it is about to write. If either check fails, it does not write. It does not check that the kernel is the stock one (a kernel from another build also passes). `install.sh kernel` performs the same check.
 - The slot selection bits and the boot-success flag are in a register of the SoC and are lost when the power is switched off. That is why the board always boots from A right after power on.

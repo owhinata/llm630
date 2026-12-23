@@ -1,12 +1,12 @@
 # llm630
 
 [M5Stack LLM630 Compute Kit](https://docs.m5stack.com/en/core/LLM630%20Compute%20Kit)（Axera AX630C）で
-Linux 6.18 と Debian 13 を動かすための開発環境です。カメラ、NPU、動画エンコーダーが使えます。
+Linux 7.3 と Debian 13 を動かすための開発環境です。カメラ、NPU、動画エンコーダーが使えます。
 
 [English](README.md) | [ドキュメント](https://owhinata.github.io/llm630/)
 
 出荷時のボードは Linux 4.19 と Ubuntu 22.04 で動き、Axera のドライバーもそのカーネル用しかありません。
-このリポジトリでは、そのドライバーを 6.18 向けにつなぎ直し、それを使うアプリと GStreamer の要素を用意しています。
+このリポジトリでは、そのドライバーを 7.3 向けにつなぎ直し、それを使うアプリと GStreamer の要素を用意しています。
 
 ## 動くもの
 
@@ -20,14 +20,19 @@ Linux 6.18 と Debian 13 を動かすための開発環境です。カメラ、N
 | 言語モデル | NPU 上の Qwen2.5 0.5B、11 トークン/秒 |
 | システム | eMMC、microSD、Wi-Fi、USB（adb）、SSH。約20秒で起動 |
 
+表の時間は、2026-12-24 までこのシステムのカーネルだった Linux 6.18 で測定したもので、7.3 では測定し直していません。
+Linux 7.3.10 では、`./install.sh install` でインストールした後、18 秒で起動し、実機でのアプリのテストが成功し、
+GStreamer でカメラの映像 18000 フレームを 22 分間続けて H.264 にエンコードできました（2026-12-24。暗い部屋ではカメラの
+フレームレートが下がり、この測定の大部分は 12 枚/秒でした）。
+
 有線LAN、Bluetooth、音声、動画デコーダーは未確認です。画面出力にはまだ対応していません。M5Stack の StackFlow は動きません。
 
 ## 構成
 
 | ディレクトリ | 内容 |
 |---|---|
-| [`kernel/6.18/`](kernel/6.18/README.md) | カーネル、デバイスツリー、Axera のドライバー |
-| [`kernel/7.3/`](kernel/7.3/README.md) | 同じ構成の Linux 7.3。このシステムをインストール済みのボードで使う |
+| [`kernel/7.3/`](kernel/7.3/README.md) | カーネル、デバイスツリー、Axera のドライバー |
+| [`kernel/6.18/`](kernel/6.18/README.md) | 同じ構成の Linux 6.18。このシステムをインストール済みのボードで使う。両方のカーネルに共通する説明もここにある |
 | [`rootfs/`](rootfs/README.md) | Debian 13。ログイン、起動スロット、インストール |
 | [`rootfs/gst_axera/`](rootfs/gst_axera/README.md) | カメラと H.264 エンコーダーの GStreamer 要素 |
 | [`apps/webrtc_detect/`](apps/webrtc_detect/README.md) | カメラ映像から物体を見つけ、映像をブラウザーに配信する（GStreamer と WebRTC） |
@@ -45,11 +50,11 @@ Linux 6.18 と Debian 13 を動かすための開発環境です。カメラ、N
 Linux 6.7 以降の x86-64 の PC と、Docker、Git、curl、patch、Python 3 が必要です。コンパイラーはコンテナに入っているか、自動で取得します。
 
 1. Axera の [AX620E-Community-Hub](https://huggingface.co/AXERA-TECH/AX620E-Community-Hub) から
-   `AX620E_SDK_V3.0.0_C3_20260731124903_NO37.tgz` を入手し、`kernel/6.18/dl/` に置きます。
+   `AX620E_SDK_V3.0.0_C3_20260731124903_NO37.tgz` を入手し、`kernel/7.3/dl/` に置きます。
 2. 次の順にビルドします。
 
 ```bash
-kernel/6.18/build.sh   # カーネル、ドライバー、SDK のライブラリ
+kernel/7.3/build.sh    # カーネル、ドライバー、SDK のライブラリ
 rootfs/build.sh        # ドライバーと GStreamer の要素を含む Debian
 ```
 
@@ -79,9 +84,10 @@ rootfs/build.sh        # ドライバーと GStreamer の要素を含む Debian
 モジュールがあれば、モジュールも書き戻します。最初のバックアップを指定すると、再起動の後に純正のシステムが起動します。
 スロット B と、ルートファイルシステムのそれ以外の部分は元に戻しません。`/debian13` と `/debian13.old` は残ります。
 
-`./install.sh kernel 7.3` は、インストール済みの Debian のカーネルだけを [Linux 7.3](kernel/7.3/README.md) に入れ替えます
-(先に `kernel/7.3/build.sh` を実行します)。`./install.sh kernel 6.18` で戻せます。スロット A のカーネルとデバイスツリー、
-そのカーネルのモジュールを `backups/` に保存し、書き込む前に確認を求めます。両方のカーネルのモジュールがボードに残ります。
+`./install.sh kernel 6.18` は、インストール済みの Debian のカーネルだけを [Linux 6.18](kernel/6.18/README.md) に入れ替えます
+(先に `kernel/6.18/build.sh` を実行します。SDK は `kernel/6.18/dl/` にも置きます)。`./install.sh kernel 7.3` で戻せます。
+スロット A のカーネルとデバイスツリー、そのカーネルのモジュールを `backups/` に保存し、書き込む前に確認を求めます。
+両方のカーネルのモジュールがボードに残ります。
 
 ## アプリのビルドと実行
 

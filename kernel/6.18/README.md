@@ -1,8 +1,14 @@
 # Linux 6.18 for the LLM630 Compute Kit
 
 ```bash
-kernel/6.18/build.sh   # builds in Docker; results in build/kernel-6.18
+kernel/6.18/build.sh       # builds in Docker; results in build/kernel-6.18
+./install.sh kernel 6.18   # replaces the kernel of the installed Debian
+./install.sh kernel 7.3    # and back
 ```
+
+The kernel of this system until 2026-12-24. Since then `install.sh install`, the root file system and the apps
+take their files from [Linux 7.3](../7.3/README.md), whose page has only what differs: what this page says
+holds for both kernels unless it names a version. `build.sh` needs Axera's SDK in `kernel/6.18/dl/`.
 
 The compiler is Arm's GCC 14.2. With it, Debian, Wi-Fi, microSD, camera_detect with
 its H.264 view, 4K H.264 with GStreamer and npu_llm were tested on 2026-12-20; the other results below are

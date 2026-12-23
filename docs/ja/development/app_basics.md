@@ -21,7 +21,8 @@ flowchart LR
 ## 準備
 
 - [ビルドとインストール](../setup/getting_started.md)が完了し、Debian が起動しているボードを USB で接続していること。
-- `kernel/6.18/build.sh` を実行済みであること。アプリは、このスクリプトが SDK から抽出したヘッダーとライブラリを使います。SDK のヘッダーとライブラリだけを抽出するには、`kernel/6.18/build.sh sdk` を実行します。
+- `kernel/7.3/build.sh` を実行済みであること。アプリは、このスクリプトが SDK から `kernel/7.3/work/axera-sdk` に抽出したヘッダーとライブラリを使います。SDK のヘッダーとライブラリだけを抽出するには、`kernel/7.3/build.sh sdk` を実行します。
+- SDK のディレクトリは、CMake のキャッシュ変数 `AX_SDK_DIR` に保存されます。Linux 6.18 が標準だったときに作成したビルドディレクトリは、`llm630 cmake -U AX_SDK_DIR build/NAME` を実行するまで、`kernel/6.18/work/axera-sdk` を使い続けます。
 
 ## llm630 コマンド
 

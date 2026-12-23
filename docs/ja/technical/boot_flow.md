@@ -8,7 +8,7 @@
 flowchart TB
   ROM["ROM"] --> SPL["SPL<br>起動スロットを選択する"]
   SPL --> FW["ATF、OP-TEE、U-Boot"]
-  FW -- "スロット A" --> KA["dtb、kernel を読み込む<br>Linux 6.18"]
+  FW -- "スロット A" --> KA["dtb、kernel を読み込む<br>Linux 7.3"]
   FW -- "スロット B" --> KB["dtb_b、kernel_b を読み込む<br>出荷時の Linux 4.19"]
   KA --> INIT["initramfs の init<br>rootfs のパーティションをマウントする"]
   INIT -- "/debian13 に systemd がある" --> DEB["Debian 13（systemd）"]
@@ -22,11 +22,11 @@ flowchart TB
 1. **ROM、SPL**: SoC の ROM が、eMMC の `spl` のパーティションから SPL を読み込みます。SPL が起動スロットを選択します。
 2. **ATF、OP-TEE、U-Boot**: SPL の後に、この 3 つが実行されます。
 3. **U-Boot**: スロット A のときは `dtb` と `kernel`、スロット B のときは `dtb_b` と `kernel_b` のパーティションを読み込みます。ヘッダーを検証し、イメージを展開して、カーネルを起動します。U-Boot は、選択されたスロットを環境変数 `bootsystem` に保存します。
-4. **カーネル**: 6.18 のカーネルは、[組み込みのコマンドライン](kernel_6.18.md)で起動します。ルートファイルシステムは、カーネルに組み込んだ initramfs のプログラム `init` が選択します。
+4. **カーネル**: スロット A のカーネル（7.3。6.18 も同じ）は、[組み込みのコマンドライン](kernel_6.18.md)で起動します。ルートファイルシステムは、カーネルに組み込んだ initramfs のプログラム `init` が選択します。
 5. **init**: `rootfs` のパーティションをマウントします。`/debian13` に Debian があれば、`/debian13` をルートファイルシステムにして、`systemd` を起動します。
 6. **Debian**: `systemd` がドライバーを読み込み、`/dev/watchdog` を開きます。最後に、`boot-good.service` が起動成功フラグを設定します。
 
-2026 年 12 月の測定では、起動に約 20 秒かかりました。
+起動にかかった時間は、2026 年 12 月の Linux 6.18 での測定では約 20 秒、2026-12-24 の Linux 7.3.10 での測定では 18.3 秒（`systemd-analyze`）でした。
 
 ## 起動スロットの選択
 
@@ -64,7 +64,7 @@ SPL は、起動成功フラグを **クリアしてから** スロットを起�
 
 出荷時のシステムは、起動のたびに、起動スロットの選択情報を A に設定します（`/soc/scripts/S99checkboot systemA`）。そのため、スロット B から出荷時のシステムを起動しても、次の再起動ではスロット A が起動します。
 
-この動作のため、出荷時のシステムの実行中は、レジスターの値から現在の起動スロットを判定できません。出荷時のシステムでは、`install.sh` は U-Boot の環境変数 `bootsystem` で現在の起動スロットを[判定します](https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/install.sh#L92-L101)。
+この動作のため、出荷時のシステムの実行中は、レジスターの値から現在の起動スロットを判定できません。出荷時のシステムでは、`install.sh` は U-Boot の環境変数 `bootsystem` で現在の起動スロットを[判定します](https://github.com/owhinata/llm630/blob/25b60ea59b99c1c86ab706c6862d9c03cbccc796/install.sh#L100-L109)。
 
 U-Boot のソース（[dianjixz/module_kit_uboot](https://github.com/dianjixz/module_kit_uboot)）では、U-Boot はこのレジスターの値から `bootsystem` を設定します。環境変数を書き換えても、起動スロットは切り替わりません。
 
@@ -99,13 +99,13 @@ U-Boot のソース（[dianjixz/module_kit_uboot](https://github.com/dianjixz/mo
 
 6.18.70 のビルドでは、13.8 MB の `Image` が 6.4 MB に、29 KB の DTB が 9 KB になりました。
 
-- イメージは `build.sh sign` が作成します（[6.18](https://github.com/owhinata/llm630/blob/2310fe161fab111f058e3df9bdacf9067b7ccb1d/kernel/6.18/build.sh#L48-L57)、[4.19](https://github.com/owhinata/llm630/blob/a9d50d9e4601a9c758a13028c6d91fe1258296a4/kernel/4.19/build.sh#L42-L50)）。圧縮プログラム `ax_gzip`、署名スクリプト、テスト用の鍵は、M5Stack が [dianjixz/module_kit_linux](https://github.com/dianjixz/module_kit_linux) で公開しているものを使用します。
-- `install.sh` は、書き込む前にマジックナンバーを確認し、この形式でないファイルは[書き込みません](https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/install.sh#L65-L70)。
+- イメージは `build.sh sign` が作成します（[7.3](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/build.sh#L53-L62)、[6.18](https://github.com/owhinata/llm630/blob/2310fe161fab111f058e3df9bdacf9067b7ccb1d/kernel/6.18/build.sh#L48-L57)、[4.19](https://github.com/owhinata/llm630/blob/a9d50d9e4601a9c758a13028c6d91fe1258296a4/kernel/4.19/build.sh#L42-L50)）。圧縮プログラム `ax_gzip`、署名スクリプト、テスト用の鍵は、M5Stack が [dianjixz/module_kit_linux](https://github.com/dianjixz/module_kit_linux) で公開しているものを使用します。
+- `install.sh` は、書き込む前にマジックナンバーを確認し、この形式でないファイルは[書き込みません](https://github.com/owhinata/llm630/blob/25b60ea59b99c1c86ab706c6862d9c03cbccc796/install.sh#L66-L71)。
 - U-Boot のソースによると、U-Boot はヘッダーにある本体のチェックサムを常に検証し、署名はセキュアブートが有効なときだけ検証します。
 
 ## 出荷時のカーネルの再現
 
-6.18 を書き込む前に、出荷時の 4.19.125 のカーネルをソースから再ビルドし、ビルド方法とイメージの形式を確認しました。手順は `kernel/4.19/build.sh` にあります。6.18 を使うだけであれば、この手順は不要です。
+6.18 を書き込む前に、出荷時の 4.19.125 のカーネルをソースから再ビルドし、ビルド方法とイメージの形式を確認しました。手順は `kernel/4.19/build.sh` にあります。このシステムを使うだけであれば、この手順は不要です。
 
 入力は、kernel.org の 4.19.125、M5Stack のパッチ（[dianjixz/module_kit_linux](https://github.com/dianjixz/module_kit_linux) の `071d313`）、Arm の GCC 10.3-2021.07 です。2026-12-19 に、ボードの内容（2025-03-26 のビルド）と比較しました。
 
@@ -125,7 +125,7 @@ U-Boot のソース（[dianjixz/module_kit_uboot](https://github.com/dianjixz/mo
 
 eMMC のパーティションは作り直せないため、Debian は専用のパーティションではなく、`rootfs` のパーティションのディレクトリ `/debian13` にインストールします。出荷時のシステムは、同じパーティションにそのまま残ります。
 
-6.18 のカーネルには、initramfs として 1 つのプログラム [`init`](https://github.com/owhinata/llm630/blob/2310fe161fab111f058e3df9bdacf9067b7ccb1d/kernel/6.18/initramfs/init.c) を組み込んでいます。`init` は、次の順に処理します。
+スロット A のカーネル（7.3。6.18 も同じ）には、initramfs として 1 つのプログラム [`init`](https://github.com/owhinata/llm630/blob/2310fe161fab111f058e3df9bdacf9067b7ccb1d/kernel/6.18/initramfs/init.c) を組み込んでいます。リンク先は `kernel/6.18` のファイルで、`kernel/7.3` のファイルも同じ内容です。`init` は、次の順に処理します。
 
 1. `/dev/mmcblk0p16` が現れるのを待ち（最長 20 秒）、読み取り専用でマウントします。
 2. `/debian13/usr/lib/systemd/systemd` があれば、パーティションを読み書き可能で再マウントし、`/debian13` をルートファイルシステムにします。
@@ -136,11 +136,11 @@ eMMC のパーティションは作り直せないため、Debian は専用の�
 
 ## 安全策
 
-- **スロット B に出荷時のカーネルを残す**: 出荷時のシステムがスロット A から起動している最初のインストールでは、`install.sh` は、スロット A に書き込む前に、スロット A のカーネルとデバイスツリーをスロット B にコピーします。それ以外のとき（Debian の更新など）は、スロット A に書き込む前に、スロット B のカーネルのパーティションを[確認します](https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/install.sh#L194-L200)。確認するのは、イメージのヘッダー（マジックナンバー）があることと、内容が今回書き込むカーネルのイメージと同じでないことの 2 つです。出荷時のカーネルであることまでは確認しません（別のビルドの 6.18 が入っていても、この確認を通ります）。`install.sh kernel` も、スロット A に書き込む前に同じ確認をします。
+- **スロット B に出荷時のカーネルを残す**: 出荷時のシステムがスロット A から起動している最初のインストールでは、`install.sh` は、スロット A に書き込む前に、スロット A のカーネルとデバイスツリーをスロット B にコピーします。それ以外のとき（Debian の更新など）は、スロット A に書き込む前に、スロット B のカーネルのパーティションを[確認します](https://github.com/owhinata/llm630/blob/25b60ea59b99c1c86ab706c6862d9c03cbccc796/install.sh#L202-L208)。確認するのは、イメージのヘッダー（マジックナンバー）があることと、内容が今回書き込むカーネルのイメージと同じでないことの 2 つです。出荷時のカーネルであることまでは確認しません（別のビルドのカーネルが入っていても、この確認を通ります）。`install.sh kernel` も、スロット A に書き込む前に同じ確認をします。
 - **バックアップと検証**: 書き込む前に、`install.sh install` は起動に関わる 15 個のパーティションを、`install.sh kernel` はスロット A の `dtb` と `kernel` の 2 個のパーティションを、PC にバックアップします。Debian がスロット A で動作しているときは、動作中のカーネルのモジュールもバックアップします。カーネルは、同じビルドのモジュールと組み合わせて使用するためです。書き込んだ後は、パーティションを読み戻してハッシュを検証します。
 - **起動成功フラグは起動処理の最後に設定する**: 起動が完了する前にボードがリセットされると、次の起動で出荷時のシステムに切り替わります。
 - **ウォッチドッグ**: カーネルは、起動から約 5 分たってもどのプロセスも `/dev/watchdog` を開かない場合、ボードをリセットします。Debian では、`systemd` が `/dev/watchdog` を開きます。`systemd` がハングしたときは 30 秒でリセットされるように[設定しています](https://github.com/owhinata/llm630/blob/4b595862fa4e460ab3724305b320ac6eacd7c754/rootfs/files/etc/systemd/system.conf.d/watchdog.conf)。
-- **ログの保存**: 6.18 のカーネルは、コンソールのログを、出荷時のカーネルと同じメモリー領域（`ramoops`）に保存します。切り替わった後のシステムから、失敗した起動のログを読めます。2026-12-23 の 7.3.10 の起動の失敗では、ログは出荷時のシステムの `/var/lib/systemd/pstore` に移動されていました。
+- **ログの保存**: スロット A のカーネル（7.3。6.18 も同じ）は、コンソールのログを、出荷時のカーネルと同じメモリー領域（`ramoops`）に保存します。切り替わった後のシステムから、失敗した起動のログを読めます。2026-12-23 の 7.3.10 の起動の失敗では、ログは出荷時のシステムの `/var/lib/systemd/pstore` に移動されていました。
 
 起動スロットで復旧できるのは、カーネルとデバイスツリーの問題だけです。`spl`、`ddrinit`、`env`、`rootfs` には、予備のパーティションがありません。出荷時のシステムと Debian は同じ `rootfs` のパーティションにあるため、このパーティションが壊れると、どちらも起動しません。
 

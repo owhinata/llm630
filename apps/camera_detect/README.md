@@ -1,9 +1,9 @@
 # camera_detect
 
 Finds objects in the picture of the SC850SL camera with YOLO11 or YOLO26 on the NPU and shows them in a web
-browser, under the [6.18 kernel](../../kernel/6.18/README.md#axeras-drivers) with Axera's drivers and SDK.
+browser, under [our kernel](../../kernel/7.3/README.md) with Axera's drivers and SDK.
 
-**Tested 2026-12-20:** 30 frames per second with the H.264 browser view, up to 62 s at a time, without a
+**Tested 2026-12-20, with Linux 6.18:** 30 frames per second with the H.264 browser view, up to 62 s at a time, without a
 skip. An older version with JPEG ran for 195 s. Without the view it takes about 15 to 20 % of the two CPUs.
 
 | Step | Done by | Time per frame |
@@ -15,7 +15,7 @@ skip. An older version with JPEG ran for 195 s. Without the view it takes about 
 
 ## Build and run
 
-Needs Axera's SDK once: put it in `kernel/6.18/dl/` as the kernel's README says and run `kernel/6.18/build.sh sdk`.
+Needs Axera's SDK once: put it in `kernel/7.3/dl/` as the [top README](../../README.md#build) says and run `kernel/7.3/build.sh sdk`.
 [Build and run an app](../../README.md#build-and-run-an-app) explains the commands.
 
 ```bash

@@ -1,6 +1,6 @@
 # Board overview
 
-This page describes the hardware of the M5Stack LLM630 Compute Kit, the layout of its memory and eMMC, and the status of each feature on Linux 6.18. The camera, the NPU, the encoders, Wi-Fi, microSD and USB work on 6.18. Ethernet, Bluetooth, audio and the video decoder are untested. Display output is not supported.
+This page describes the hardware of the M5Stack LLM630 Compute Kit, the layout of its memory and eMMC, and the status of each feature on Linux 7.3 and 6.18. The camera, the NPU, the encoders, Wi-Fi, microSD and USB work on 7.3 and 6.18. Ethernet, Bluetooth, audio and the video decoder are untested. Display output is not supported.
 
 ```mermaid
 flowchart LR
@@ -53,7 +53,7 @@ Source: [the `memory` node of the device tree](https://github.com/owhinata/llm63
 
 ## eMMC partitions
 
-The eMMC has no partition table (such as GPT). The `blkdevparts` parameter on the kernel command line defines the partitions. The 6.18 kernel also has the same partition definition [built into its command line](https://github.com/owhinata/llm630/blob/c6b692969975f65ac203866cc8c4742c37f9e3ae/kernel/6.18/llm630.config#L12).
+The eMMC has no partition table (such as GPT). The `blkdevparts` parameter on the kernel command line defines the partitions. The kernel in slot A (7.3 and 6.18) also has the same partition definition [built into its command line](https://github.com/owhinata/llm630/blob/c6b692969975f65ac203866cc8c4742c37f9e3ae/kernel/6.18/llm630.config#L12).
 
 !!! warning "Do not repartition the eMMC"
     A partition table is written to the beginning of the eMMC. The beginning of the eMMC is the `spl` partition. Writing a partition table to `/dev/mmcblk0` can therefore make the board unbootable.
@@ -80,11 +80,13 @@ After the installation, the contents are as follows. [Boot flow](boot_flow.md) e
 
 | Partition | Contents |
 |---|---|
-| `dtb`, `kernel` (slot A) | Linux 6.18 |
+| `dtb`, `kernel` (slot A) | Linux 7.3 |
 | `dtb_b`, `kernel_b` (slot B) | Stock Linux 4.19 |
 | `rootfs` | Stock Ubuntu 22.04, and Debian 13 in `/debian13` |
 
 ## Status on Linux 6.18
+
+The default kernel is Linux 7.3. The tables in this section are the results measured on 6.18. On 7.3.10, the eMMC, microSD, adb, Wi-Fi, the camera, the NPU, the H.264 and JPEG encoders and the frequency limits by temperature were verified (2026-12-23, 2026-12-24). See [The Linux 7.3 kernel](kernel_7.3.md#test-results) for the results. The read and write speeds and the Wi-Fi transfer speeds in the table were not measured on 7.3. H.265 encoding was not verified on 7.3.
 
 ### Supported and tested features
 
@@ -121,7 +123,7 @@ The camera, the NPU and the encoders use Axera's drivers, [relinked](axera_osal.
 
 ## Stock software
 
-This is the system installed on the board as shipped. It was examined on 2026-12-19 on a board in its factory state. It remains in slot B and in the root file system after 6.18 and Debian are installed.
+This is the system installed on the board as shipped. It was examined on 2026-12-19 on a board in its factory state. It remains in slot B and in the root file system after this system is installed.
 
 | Item | Description |
 |---|---|
@@ -132,7 +134,7 @@ This is the system installed on the board as shipped. It was examined on 2026-12
 | Apps | M5Stack's StackFlow. The models are in `/opt/m5stack/data` |
 
 - On the stock system, both `adb shell` and SSH log in as root ([Connecting to the board](../setup/connections.md)).
-- Without Debian in `/debian13` (`/debian13/usr/lib/systemd/systemd`), the 6.18 kernel boots the stock system read-only. The stock drivers, however, cannot be loaded on 6.18.
+- Without Debian in `/debian13` (`/debian13/usr/lib/systemd/systemd`), the kernel in slot A boots the stock system read-only. The stock drivers, however, cannot be loaded on 7.3 or 6.18.
 - The stock kernel [can be rebuilt and reproduced from source](boot_flow.md).
 
 ## Unverified items

@@ -1,9 +1,9 @@
 # npu_llm
 
-Runs Qwen2.5 0.5B on the NPU under the [6.18 kernel](../../kernel/6.18/README.md#axeras-drivers), with
+Runs Qwen2.5 0.5B on the NPU under [our kernel](../../kernel/7.3/README.md), with
 Axera's drivers and SDK.
 
-**Tested 2026-12-20:** four prompts (36 to 198 tokens), 270 generated tokens. Every token and the scores of the
+**Tested 2026-12-20, with Linux 6.18:** four prompts (36 to 198 tokens), 270 generated tokens. Every token and the scores of the
 whole vocabulary are identical to Axera's engine on the stock kernel.
 
 | | Stock 4.19 | 6.18 |
@@ -15,7 +15,7 @@ Loading the model takes 12 s. M5Stack's own LLM service was not measured.
 
 ## Build and run
 
-Needs Axera's SDK once: put it in `kernel/6.18/dl/` as the kernel's README says and run `kernel/6.18/build.sh sdk`.
+Needs Axera's SDK once: put it in `kernel/7.3/dl/` as the [top README](../../README.md#build) says and run `kernel/7.3/build.sh sdk`.
 [Build and run an app](../../README.md#build-and-run-an-app) explains the commands.
 
 ```bash

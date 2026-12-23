@@ -1,6 +1,6 @@
 # npu_llm
 
-This app runs the large language model (LLM) Qwen2.5 0.5B on the NPU. It uses Axera's drivers and SDK on Linux 6.18. The model is the one included in the stock system.
+This app runs the large language model (LLM) Qwen2.5 0.5B on the NPU. It uses Axera's drivers and SDK on the kernel of this system (Linux 7.3). The model is the one included in the stock system.
 
 ```mermaid
 flowchart LR
@@ -17,14 +17,14 @@ flowchart LR
 
 ## Performance
 
-Measured on 2026-12-20 with four prompts (36 to 198 input tokens) and 270 generated tokens in total. Compared with Axera's inference engine on the stock kernel (Linux 4.19), every selected token was identical. The scores of the whole vocabulary, compared by their hash values, were also identical.
+Measured on 2026-12-20 on Linux 6.18 with four prompts (36 to 198 input tokens) and 270 generated tokens in total. Compared with Axera's inference engine on the stock kernel (Linux 4.19), every selected token was identical. The scores of the whole vocabulary, compared by their hash values, were also identical.
 
 | Item | Stock kernel (4.19) | 6.18 |
 |---|---|---|
 | Time to first token (TTFT, input of up to 128 tokens) | 353-374 ms | 350-376 ms |
 | Token generation speed | 10.7-11.0 tokens/s | 10.6-11.0 tokens/s |
 
-In our measurement, loading the model took about 12 seconds. We did not measure M5Stack's LLM service, so there is no comparison with it.
+In our measurement, loading the model took about 12 seconds. We did not measure M5Stack's LLM service, so there is no comparison with it. We have not measured the performance again on Linux 7.3, but the three tests of the app passed on 7.3.10 (2026-12-24).
 
 ## Build and run
 
