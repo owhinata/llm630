@@ -176,7 +176,8 @@ def glue(name, exports, params):
 
 
 os.makedirs(out, exist_ok=True)
-kbuild = ["obj-m += ax_osal.o", "ax_osal-y := osal_lib.o osal_sync.o osal_dev.o osal_file.o osal_log.o",
+kbuild = ["obj-m += ax_osal.o",
+          "ax_osal-y := osal_lib.o osal_sync.o osal_dev.o osal_clk.o osal_file.o osal_log.o",
           "# Only Axera's objects call these functions, without a header.",
           "ccflags-y += -Wno-missing-prototypes -Wno-missing-declarations"]
 for path in DRIVERS:
