@@ -79,7 +79,7 @@ objects of the drivers from it. They may not be redistributed, and neither may t
   module while CPU0 wrote lines of 400 characters to the serial console, and stopped the clock 65 ms later;
   in normal starts it did not. With the code before it, in which the caller waited, the stop had to wait in
   2 of 3 such runs (2026-12-23). Each run began with a restart that left `ax_venc` and `ax_jenc` out
-  (`blacklist` in `/etc/modprobe.d/`), and with the counters at 0.
+  (`blacklist` in a `.conf` file in `/etc/modprobe.d/`), and with the counters at 0.
 - The modules cannot be unloaded.
 - Use modules and kernel of the same build. The kernel does not notice a difference.
 

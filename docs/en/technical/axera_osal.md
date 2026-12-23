@@ -76,12 +76,12 @@ Before the clock functions of the OSAL (`osal_clk.c`) stop a clock, they wait un
 
 With the configuration of the 6.18 kernel (`PREEMPT_NONE`), the kernel does not count preemption (`CONFIG_PREEMPT_COUNT` disabled). In this configuration, the OSAL cannot detect a caller that holds a spinlock with interrupts enabled. On 6.18, the caller therefore neither checks the interrupts nor stops the clock, and passes the stop to the work. The work stops the clock if no interrupt is pending, and checks every 20 ms if one is pending.
 
-The reproduction of the race and the test of the deferred stop were carried out with the following steps. Both tables below are results of these steps.
+The reproduction of the race and the test of the deferred stop were carried out with the following steps. In both tables below, the rows "Reproduction of the race" and "Deferred clock stop" are results of these steps. The row "Boot, app tests, H.264 encoding" is the result after a normal boot, which loads the 14 modules of the boot, and does not use these steps.
 
-1. Put a temporary configuration file with the 2 lines `blacklist ax_venc` and `blacklist ax_jenc` in `/etc/modprobe.d/`. `ax_jenc` depends on `ax_venc`, so both are specified.
+1. Put a temporary configuration file with the 2 lines `blacklist ax_venc` and `blacklist ax_jenc` in `/etc/modprobe.d/` (the tests used `/etc/modprobe.d/llm630-test-venc.conf`). `modprobe` reads only files whose names end in `.conf`. `ax_jenc` depends on `ax_venc`, so both are specified.
 2. Reboot. The modules cannot be unloaded, so the board was rebooted before every load.
 3. Before the load, check that `/proc/interrupts` has no line for `ax_venc` and that the 3 counters are 0. This was the state in every run.
-4. Run `modprobe ax_venc` while kernel messages are written under the conditions of the table. The counter values in the tables are increases from the 0 of step 3.
+4. Run `modprobe ax_venc` while kernel messages are written under the conditions of the table. The counter values in the rows "Reproduction of the race" and "Deferred clock stop" are changes relative to the 0 checked in step 3.
 5. After all tests, delete the configuration file and reboot.
 
 The results with this implementation are as follows (2026-12-24, 6.18.70).
