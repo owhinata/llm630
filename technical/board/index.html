@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="M5Stack LLM630 Compute Kit で Linux 6.18 と Debian 13 を動作させる開発環境のガイド">
+        <meta name="description" content="M5Stack LLM630 Compute Kit で Linux 7.3 と Debian 13 を動作させる開発環境のガイド">
       
       
       
@@ -1403,7 +1403,7 @@
 
 
 <h1 id="ボードの構成">ボードの構成<a class="headerlink" href="#ボードの構成" title="Permanent link">&para;</a></h1>
-<p>M5Stack LLM630 Compute Kit のハードウェア構成、メモリーと eMMC の構成、Linux 6.18 での各機能の動作状況を説明します。カメラ、NPU、エンコーダー、Wi-Fi、microSD、USB は、6.18 で動作します。有線 LAN、Bluetooth、音声、ビデオデコーダーは未確認です。画面出力には対応していません。</p>
+<p>M5Stack LLM630 Compute Kit のハードウェア構成、メモリーと eMMC の構成、Linux 7.3 と 6.18 での各機能の動作状況を説明します。カメラ、NPU、エンコーダー、Wi-Fi、microSD、USB は、7.3 と 6.18 で動作します。有線 LAN、Bluetooth、音声、ビデオデコーダーは未確認です。画面出力には対応していません。</p>
 <pre class="mermaid"><code>flowchart LR
   subgraph SOC["Axera AX630C"]
     direction TB
@@ -1509,7 +1509,7 @@
 <p>Linux が使用できるメモリーは 1.5 GiB です。カメラの画像、エンコーダーの入力、NPU のモデルは、CMM の領域に配置されます（<a href="../axera_osal/">Axera のドライバーを Linux 6.18 で使う（OSAL）</a>）。</p>
 <p>出典: <a href="https://github.com/owhinata/llm630/blob/8b2795d66809b3dc0b058c967ea32aa6ebb40f31/kernel/6.18/m5stack-llm630-compute-kit.dts#L39-L50">デバイスツリーの <code>memory</code> ノード</a></p>
 <h2 id="emmc-のパーティション">eMMC のパーティション<a class="headerlink" href="#emmc-のパーティション" title="Permanent link">&para;</a></h2>
-<p>eMMC には、パーティションテーブル（GPT など）がありません。パーティションは、カーネルのコマンドラインの <code>blkdevparts</code> で決まります。6.18 のカーネルも、同じパーティションの定義を<a href="https://github.com/owhinata/llm630/blob/c6b692969975f65ac203866cc8c4742c37f9e3ae/kernel/6.18/llm630.config#L12">コマンドラインに組み込んで</a>います。</p>
+<p>eMMC には、パーティションテーブル（GPT など）がありません。パーティションは、カーネルのコマンドラインの <code>blkdevparts</code> で決まります。スロット A のカーネル（7.3 と 6.18）も、同じパーティションの定義を<a href="https://github.com/owhinata/llm630/blob/c6b692969975f65ac203866cc8c4742c37f9e3ae/kernel/6.18/llm630.config#L12">コマンドラインに組み込んで</a>います。</p>
 <div class="admonition warning">
 <p class="admonition-title">パーティションを作り直さないでください</p>
 <p>パーティションテーブルは、eMMC の先頭に書き込まれます。eMMC の先頭は <code>spl</code> のパーティションです。そのため、<code>/dev/mmcblk0</code> にパーティションテーブルを書き込むと、ボードが起動しなくなるおそれがあります。</p>
@@ -1603,7 +1603,7 @@
 <tbody>
 <tr>
 <td><code>dtb</code>、<code>kernel</code>（スロット A）</td>
-<td>Linux 6.18</td>
+<td>Linux 7.3</td>
 </tr>
 <tr>
 <td><code>dtb_b</code>、<code>kernel_b</code>（スロット B）</td>
@@ -1616,6 +1616,7 @@
 </tbody>
 </table>
 <h2 id="linux-618-での動作状況">Linux 6.18 での動作状況<a class="headerlink" href="#linux-618-での動作状況" title="Permanent link">&para;</a></h2>
+<p>標準のカーネルは Linux 7.3 です。この節の表は、6.18 での測定結果です。7.3.10 では、eMMC、microSD、adb、Wi-Fi、カメラ、NPU、H.264 と JPEG のエンコーダー、温度による周波数制限の動作を確認しました（2026-12-23、2026-12-24）。結果は、<a href="../kernel_7.3/#テスト結果">Linux 7.3 カーネル</a>を参照してください。表の読み出しと書き込みの速度、Wi-Fi の転送速度は、7.3 では測定していません。H.265 のエンコードは、7.3 では確認していません。</p>
 <h3 id="動作確認済みの機能">動作確認済みの機能<a class="headerlink" href="#動作確認済みの機能" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -1709,7 +1710,7 @@
 <li><strong>StackFlow</strong>: M5Stack の LLM サービスは、Debian では動作しません。出荷時のシステムで使用します。</li>
 </ul>
 <h2 id="出荷時のソフトウェア">出荷時のソフトウェア<a class="headerlink" href="#出荷時のソフトウェア" title="Permanent link">&para;</a></h2>
-<p>出荷時にインストールされているシステムです。2026-12-19 に、出荷時の状態のボードで調査しました。6.18 と Debian のインストール後も、スロット B とルートファイルシステムに残ります。</p>
+<p>出荷時にインストールされているシステムです。2026-12-19 に、出荷時の状態のボードで調査しました。このシステムのインストール後も、スロット B とルートファイルシステムに残ります。</p>
 <table>
 <thead>
 <tr>
@@ -1742,7 +1743,7 @@
 </table>
 <ul>
 <li>出荷時のシステムでは、<code>adb shell</code> も SSH も root でログインします（<a href="../../setup/connections/">ボードへの接続</a>）。</li>
-<li>6.18 のカーネルは、<code>/debian13</code> に Debian（<code>/debian13/usr/lib/systemd/systemd</code>）がなければ、出荷時のシステムを読み取り専用で起動します。ただし、出荷時のドライバーは 6.18 では読み込めません。</li>
+<li>スロット A のカーネルは、<code>/debian13</code> に Debian（<code>/debian13/usr/lib/systemd/systemd</code>）がなければ、出荷時のシステムを読み取り専用で起動します。ただし、出荷時のドライバーは 7.3 と 6.18 では読み込めません。</li>
 <li>出荷時のカーネルは、<a href="../boot_flow/">ソースから再ビルドして再現できます</a>。</li>
 </ul>
 <h2 id="未確認事項">未確認事項<a class="headerlink" href="#未確認事項" title="Permanent link">&para;</a></h2>

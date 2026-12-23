@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="M5Stack LLM630 Compute Kit で Linux 6.18 と Debian 13 を動作させる開発環境のガイド">
+        <meta name="description" content="M5Stack LLM630 Compute Kit で Linux 7.3 と Debian 13 を動作させる開発環境のガイド">
       
       
       
@@ -1437,7 +1437,8 @@
 <h2 id="準備">準備<a class="headerlink" href="#準備" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../../setup/getting_started/">ビルドとインストール</a>が完了し、Debian が起動しているボードを USB で接続していること。</li>
-<li><code>kernel/6.18/build.sh</code> を実行済みであること。アプリは、このスクリプトが SDK から抽出したヘッダーとライブラリを使います。SDK のヘッダーとライブラリだけを抽出するには、<code>kernel/6.18/build.sh sdk</code> を実行します。</li>
+<li><code>kernel/7.3/build.sh</code> を実行済みであること。アプリは、このスクリプトが SDK から <code>kernel/7.3/work/axera-sdk</code> に抽出したヘッダーとライブラリを使います。SDK のヘッダーとライブラリだけを抽出するには、<code>kernel/7.3/build.sh sdk</code> を実行します。</li>
+<li>SDK のディレクトリは、CMake のキャッシュ変数 <code>AX_SDK_DIR</code> に保存されます。Linux 6.18 が標準だったときに作成したビルドディレクトリは、<code>llm630 cmake -U AX_SDK_DIR build/NAME</code> を実行するまで、<code>kernel/6.18/work/axera-sdk</code> を使い続けます。</li>
 </ul>
 <h2 id="llm630-コマンド">llm630 コマンド<a class="headerlink" href="#llm630-コマンド" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nb">source</span><span class="w"> </span>apps/llm630.sh<span class="w">                                      </span><span class="c1"># シェルごとに 1 回。bash と zsh で使える</span>

@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="M5Stack LLM630 Compute Kit で Linux 6.18 と Debian 13 を動作させる開発環境のガイド">
+        <meta name="description" content="M5Stack LLM630 Compute Kit で Linux 7.3 と Debian 13 を動作させる開発環境のガイド">
       
       
       
@@ -1396,7 +1396,7 @@
 <p>モデルの入力は正方形です。アプリは、1280 × 720 の画像を、縦横比を保ったまま 320 × 180 に縮小し、モデルの入力（320 × 320）の中央に書き込みます。上下に残る 70 画素ずつは、パディング（余白）です。640 × 640 のモデルでは、640 × 360 に縮小し、上下の 140 画素ずつがパディングになります。</p>
 <p>映像と検出結果は、別々にブラウザーへ送られます。ブラウザーが、映像の上に検出枠を描画します。</p>
 <h2 id="性能">性能<a class="headerlink" href="#性能" title="Permanent link">&para;</a></h2>
-<p>2026-12-20 に、出荷時のシステムに含まれる YOLO11n（入力 320 × 320）で測定しました。</p>
+<p>2026-12-20 に、Linux 6.18 で、出荷時のシステムに含まれる YOLO11n（入力 320 × 320）を使って測定しました。</p>
 <table>
 <thead>
 <tr>
@@ -1433,6 +1433,7 @@
 <li>ブラウザーに H.264 の映像を配信している状態で、30 fps でした。62 秒間、フレームドロップはありませんでした。</li>
 <li>配信していない状態では、2 つの CPU の約 15〜20 % を使いました。</li>
 </ul>
+<p>Linux 7.3.10 では、2026-12-24 に実機でのアプリのテスト 3 個が成功しましたが、この節の処理時間、フレームレート、CPU 使用率は測定し直していません。</p>
 <h2 id="ビルドと実行">ビルドと実行<a class="headerlink" href="#ビルドと実行" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nb">source</span><span class="w"> </span>apps/llm630.sh
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>llm630<span class="w"> </span>cmake<span class="w"> </span>-G<span class="w"> </span>Ninja<span class="w"> </span>-S<span class="w"> </span>apps/camera_detect<span class="w"> </span>-B<span class="w"> </span>build/camera_detect
@@ -1491,7 +1492,7 @@
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>486  person 0.58 [1537 17 2511 682]
 </code></pre></div>
 <h2 id="モデルを変更する">モデルを変更する<a class="headerlink" href="#モデルを変更する" title="Permanent link">&para;</a></h2>
-<p>既定のモデルでは、入力（320 × 320）のうち、映像に当たるのは 320 × 180 の部分です。そのため、小さい物体や遠くの物体は検出できないことがあります。640 × 640 のモデルを使うと、それらを検出しやすくなります。ただし、2026-12-20 の測定では、YOLO11n（640 × 640）の検出処理時間が 12.9 ms、縮小と合わせた 1 フレームあたりの処理時間が 35 ms で、30 fps に必要な 33.3 ms を超えました。</p>
+<p>既定のモデルでは、入力（320 × 320）のうち、映像に当たるのは 320 × 180 の部分です。そのため、小さい物体や遠くの物体は検出できないことがあります。640 × 640 のモデルを使うと、それらを検出しやすくなります。ただし、2026-12-20 の Linux 6.18 での測定では、YOLO11n（640 × 640）の検出処理時間が 12.9 ms、縮小と合わせた 1 フレームあたりの処理時間が 35 ms で、30 fps に必要な 33.3 ms を超えました。</p>
 <p>次の例は、YOLO11n を 640 × 640 で変換し、camera_detect で使います。<code>models/build.sh fetch</code> は、最初に 1 回だけ実行します。</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>models/build.sh<span class="w"> </span>fetch<span class="w">                            </span><span class="c1"># 1 回だけ</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>models/build.sh<span class="w"> </span>yolo<span class="w"> </span>models/dl/yolo11n.pt<span class="w"> </span><span class="m">640</span><span class="w">    </span><span class="c1"># models/out/yolo11n-640-npu2.axmodel</span>

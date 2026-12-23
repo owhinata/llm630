@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="M5Stack LLM630 Compute Kit で Linux 6.18 と Debian 13 を動作させる開発環境のガイド">
+        <meta name="description" content="M5Stack LLM630 Compute Kit で Linux 7.3 と Debian 13 を動作させる開発環境のガイド">
       
       
       
@@ -1464,7 +1464,7 @@
 
 
 <h1 id="温度による周波数制限サーマルスロットリング">温度による周波数制限（サーマルスロットリング）<a class="headerlink" href="#温度による周波数制限サーマルスロットリング" title="Permanent link">&para;</a></h1>
-<p>高い負荷を継続したときの SoC の温度と、温度が上がったときに CPU と NPU の周波数を下げる仕組み（サーマルスロットリング）を説明します。ヒートシンクを付けた状態で、物体検出と映像の送信を約 15 分続けた測定では、温度は 98 ℃ 前後で安定しました。SoC の上限は 125 ℃ です。カーネルは 105 ℃ から周波数を下げ、120 ℃ でボードをシャットダウンします。</p>
+<p>高い負荷を継続したときの SoC の温度と、温度が上がったときに CPU と NPU の周波数を下げる仕組み（サーマルスロットリング）を説明します。Linux 6.18 で、ヒートシンクを付けた状態で、物体検出と映像の送信を約 15 分続けた測定では、温度は 98 ℃ 前後で安定しました。SoC の上限は 125 ℃ です。カーネルは 105 ℃ から周波数を下げ、120 ℃ でボードをシャットダウンします。</p>
 <p>測定では、周波数を下げても、温度はほとんど下がりませんでした。電圧を変えていないためと考えています（推測）。そのため、通常の負荷では周波数が制限されない温度（105 ℃）から下げ始める設定にしています。</p>
 <pre class="mermaid"><code>flowchart LR
   T["SoC の温度センサー"] --&gt; Z["thermal zone&lt;br&gt;soc-thermal"]
@@ -1544,7 +1544,7 @@
 <h3 id="cpu">CPU<a class="headerlink" href="#cpu" title="Permanent link">&para;</a></h3>
 <p>cpufreq のガバナーは <code>performance</code> です。制限がなければ、常に最高の周波数で動作します。電圧の指定はありません。</p>
 <h3 id="npu">NPU<a class="headerlink" href="#npu" title="Permanent link">&para;</a></h3>
-<p>Axera の NPU のドライバーは、周波数を変更する仕組み（devfreq）を、OSAL の関数を呼び出して登録します。6.18 では、<a href="https://github.com/owhinata/llm630/blob/2764fd0edf1d8f54da2e61fc700caf4f9907b6d9/kernel/6.18/axera_osal/osal_dev.c#L617-L754">OSAL がこの呼び出しを受けて</a>、カーネルの devfreq デバイスを作成します。</p>
+<p>Axera の NPU のドライバーは、周波数を変更する仕組み（devfreq）を、OSAL の関数を呼び出して登録します。このリポジトリのカーネル（7.3 と 6.18）では、<a href="https://github.com/owhinata/llm630/blob/2764fd0edf1d8f54da2e61fc700caf4f9907b6d9/kernel/6.18/axera_osal/osal_dev.c#L617-L754">OSAL がこの呼び出しを受けて</a>、カーネルの devfreq デバイスを作成します。</p>
 <ul>
 <li>対象は、デバイスツリーのノードに <code>#cooling-cells</code> があるブロックだけです。現在は NPU だけです。</li>
 <li>ガバナーは <code>performance</code> にしています。ドライバーが要求するのは <code>userspace</code> です。しかし、<code>userspace</code> は最後に設定された周波数を保持するので、温度が下がっても周波数が戻りませんでした（2026-12-21 に確認）。</li>
@@ -1589,7 +1589,7 @@
 <p class="admonition-title">120000 以上を書き込まないでください</p>
 <p>120 ℃ 以上をエミュレートすると、ボードがシャットダウンする設定です。</p>
 </div>
-<p>2026-12-21 に、この方法で確認しました。2026-12-22 に 6.18.70 で確認したときも、同じ結果でした。</p>
+<p>2026-12-21 に、この方法で確認しました。2026-12-22 に 6.18.70 で確認したときも、同じ結果でした。2026-12-23 に 7.3.10 で確認したときも、同じ結果でした（<a href="../kernel_7.3/#テスト結果">Linux 7.3 カーネル</a>）。</p>
 <table>
 <thead>
 <tr>
@@ -1618,7 +1618,7 @@
 </table>
 <p>107 ℃ のままにすると、CPU は 800 MHz を維持しました。温度が上昇し続けないと、次の段階に下がらないためです。</p>
 <h2 id="測定">測定<a class="headerlink" href="#測定" title="Permanent link">&para;</a></h2>
-<p>すべて 2026-12-21 に、ヒートシンクを付けた状態で測定しました。室温は測定していません。負荷は <a href="../../development/webrtc_detect/">webrtc_detect</a> で、YOLO26s（640 × 640）での検出、1280 × 720 の H.264 エンコード、WebRTC での送信です。受信側は、ヘッドレスの Chrome です。</p>
+<p>すべて 2026-12-21 に、Linux 6.18 で、ヒートシンクを付けた状態で測定しました。Linux 7.3 では測定し直していません。室温は測定していません。負荷は <a href="../../development/webrtc_detect/">webrtc_detect</a> で、YOLO26s（640 × 640）での検出、1280 × 720 の H.264 エンコード、WebRTC での送信です。受信側は、ヘッドレスの Chrome です。</p>
 <h3 id="周波数制限のない状態">周波数制限のない状態<a class="headerlink" href="#周波数制限のない状態" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -1723,7 +1723,7 @@
 </ul>
 <h2 id="出荷時のカーネルとの違い">出荷時のカーネルとの違い<a class="headerlink" href="#出荷時のカーネルとの違い" title="Permanent link">&para;</a></h2>
 <p>出荷時の 4.19 のデバイスツリーには、温度のしきい値はありますが、周波数を下げる対象の指定（cooling-maps）がありません。出荷時のカーネル自体は、周波数を下げません。出荷時のシステムでは、Axera のライブラリを使うアプリが周波数を下げる実装と推測しています（ライブラリを調査した結果で、動作は未確認です）。</p>
-<p>6.18 では、アプリに依存せず、カーネルが周波数を制限します。</p>
+<p>このリポジトリのカーネル（7.3 と 6.18）では、アプリに依存せず、カーネルが周波数を制限します。</p>
 <h2 id="未確認事項">未確認事項<a class="headerlink" href="#未確認事項" title="Permanent link">&para;</a></h2>
 <ul>
 <li>室温は測定していません。室温が高い環境では、温度はさらに上がると考えられます（推測）。</li>

@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="M5Stack LLM630 Compute Kit で Linux 6.18 と Debian 13 を動作させる開発環境のガイド">
+        <meta name="description" content="M5Stack LLM630 Compute Kit で Linux 7.3 と Debian 13 を動作させる開発環境のガイド">
       
       
       
@@ -1511,7 +1511,7 @@
 <li><strong>OSAL</strong>（<code>osal_*.c</code>）: ドライバーが呼び出す関数を、6.18 のカーネルの関数で実装したものです。ビルドすると <code>ax_osal.ko</code> になります。</li>
 <li><strong>変換スクリプト</strong>（<a href="https://github.com/owhinata/llm630/blob/2764fd0edf1d8f54da2e61fc700caf4f9907b6d9/kernel/6.18/axera_osal/prepare.py">prepare.py</a>）: SDK のオブジェクトを、6.18 のモジュールにリンクできるオブジェクトに変換します。</li>
 </ul>
-<p>Linux 7.3 用の OSAL は、別に <code>kernel/7.3/axera_osal/</code> にあります。7.3 で変わったセマフォの構造体と、プラットフォームドライバーの登録に対応する互換関数を追加しています。クロックの関数（<code>osal_clk.c</code>）は、6.18 用と同じファイルです（<a href="../kernel_7.3/#axera-のドライバー">Linux 7.3 カーネル</a>）。</p>
+<p>標準のカーネルは Linux 7.3 です（2026-12-24 から）。Debian にインストールされる <code>ax_osal.ko</code> と <code>ax_*.ko</code> は、<code>kernel/7.3/build.sh</code> が <code>kernel/7.3/axera_osal/</code> からビルドしたものです。このページは、6.18 用の OSAL を説明します。7.3 用の OSAL は、6.18 用に、7.3 で変わったセマフォの構造体と、プラットフォームドライバーの登録に対応する互換関数を追加したものです。クロックの関数（<code>osal_clk.c</code>）は、6.18 用と同じファイルです（<a href="../kernel_7.3/#axera-のドライバー">Linux 7.3 カーネル</a>）。</p>
 <h3 id="osal-が提供する機能">OSAL が提供する機能<a class="headerlink" href="#osal-が提供する機能" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -1634,10 +1634,13 @@
   P -- "変換したオブジェクト、グルーコード" --&gt; KB["6.18 のモジュールとして&lt;br&gt;ビルド"]
   SRC["osal_*.c&lt;br&gt;自作の OSAL"] --&gt; KB
   KB --&gt; M["ax_osal.ko と ax_*.ko&lt;br&gt;Debian にインストール"]</code></pre>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>kernel/6.18/build.sh<span class="w">          </span><span class="c1"># カーネルを含めて、すべてをビルドする</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>kernel/6.18/build.sh<span class="w"> </span>axera<span class="w">    </span><span class="c1"># ドライバーだけを再ビルドする</span>
+<p>図は 6.18 用です。7.3 用のモジュールも、<code>kernel/7.3/axera_osal/</code> のファイルから、同じ手順でビルドします。</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>kernel/7.3/build.sh<span class="w">           </span><span class="c1"># 標準の 7.3: カーネルを含めて、すべてをビルドする</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>kernel/7.3/build.sh<span class="w"> </span>axera<span class="w">     </span><span class="c1"># 標準の 7.3: ドライバーだけを再ビルドする</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>kernel/6.18/build.sh<span class="w">          </span><span class="c1"># 6.18: カーネルを含めて、すべてをビルドする</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>kernel/6.18/build.sh<span class="w"> </span>axera<span class="w">    </span><span class="c1"># 6.18: ドライバーだけを再ビルドする</span>
 </code></pre></div>
-<p>SDK のファイルは再配布できません。利用者が各自で入手して、<code>kernel/6.18/dl/</code> に置きます（<a href="../../setup/getting_started/">ビルドとインストール</a>）。ビルドしたモジュールも再配布できません。</p>
+<p>SDK のファイルは再配布できません。利用者が各自で入手して、<code>kernel/7.3/dl/</code> に置きます。6.18 をビルドするときは、<code>kernel/6.18/dl/</code> にも置きます（<a href="../../setup/getting_started/">ビルドとインストール</a>）。ビルドしたモジュールも再配布できません。</p>
 <p>Debian は、起動時に次の 14 個のモジュールを、この順に読み込みます（<a href="https://github.com/owhinata/llm630/blob/4b595862fa4e460ab3724305b320ac6eacd7c754/rootfs/files/etc/modules-load.d/axera.conf">axera.conf</a>）。</p>
 <table>
 <thead>
@@ -1753,7 +1756,7 @@
 <h2 id="root-権限なしで使う">root 権限なしで使う<a class="headerlink" href="#root-権限なしで使う" title="Permanent link">&para;</a></h2>
 <p>カメラ、NPU、エンコーダーは、グループ <code>axera</code> に属するユーザーであれば、root でなくても使えます。Debian のユーザー <code>debian</code> は、このグループに属しています。</p>
 <ul>
-<li>udev ルール（<a href="https://github.com/owhinata/llm630/blob/528092698774ce892c6c54ff96a8bbcb22518878/rootfs/files/etc/udev/rules.d/60-axera.rules">60-axera.rules</a>）が、デバイスファイルのグループを <code>axera</code> に設定します。</li>
+<li>udev ルール（<a href="https://github.com/owhinata/llm630/blob/25b60ea59b99c1c86ab706c6862d9c03cbccc796/rootfs/files/etc/udev/rules.d/60-axera.rules">60-axera.rules</a>）が、デバイスファイルのグループを <code>axera</code> に設定します。</li>
 <li>Axera のドライバーの一部は、デバイスを開くときに root 権限を確認します。OSAL では、この確認の代わりに、デバイスファイルのパーミッションでアクセスを制御します。</li>
 <li>一方で、OSAL は、root でないプログラムが <code>/dev/mem</code> とドライバーを介してマップできる物理メモリーを、SDK が使う範囲だけに制限します（<a href="https://github.com/owhinata/llm630/blob/2764fd0edf1d8f54da2e61fc700caf4f9907b6d9/kernel/6.18/axera_osal/osal_dev.c#L222">ax_mem_allowed()</a>）。範囲は、ドライバー用の 2.5 GiB、レジスターの 2 ページ、<code>/dev/ax_os_mem</code> と <code>logctl</code> のページです。カーネルのメモリーはマップできません。</li>
 <li>カメラ、NPU、H.264 が使ったのは、この範囲だけでした（2026-12-20 に確認）。</li>

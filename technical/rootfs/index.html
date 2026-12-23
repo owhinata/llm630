@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="M5Stack LLM630 Compute Kit で Linux 6.18 と Debian 13 を動作させる開発環境のガイド">
+        <meta name="description" content="M5Stack LLM630 Compute Kit で Linux 7.3 と Debian 13 を動作させる開発環境のガイド">
       
       
       
@@ -1436,7 +1436,7 @@
 
 
 <h1 id="debian-のルートファイルシステム">Debian のルートファイルシステム<a class="headerlink" href="#debian-のルートファイルシステム" title="Permanent link">&para;</a></h1>
-<p>6.18 のカーネルが起動するシステムは、このリポジトリでビルドする、必要なパッケージだけで構成した Debian 13 です。出荷時のシステム（Ubuntu 22.04）と同じパーティションの、ディレクトリ <code>/debian13</code> に配置します。出荷時のシステムを削除しないので、6.18 が起動できないときは、出荷時のシステムをそのまま起動できます。このページでは、Debian を選定した経緯、配置、ビルド方法、構成を説明します。</p>
+<p>スロット A のカーネル（標準は Linux 7.3）が起動するシステムは、このリポジトリでビルドする、必要なパッケージだけで構成した Debian 13 です。出荷時のシステム（Ubuntu 22.04）と同じパーティションの、ディレクトリ <code>/debian13</code> に配置します。出荷時のシステムを削除しないので、スロット A のカーネルが起動できないときは、出荷時のシステムをそのまま起動できます。このページでは、Debian を選定した経緯、配置、ビルド方法、構成を説明します。</p>
 <p>インストールの手順は <a href="../../setup/getting_started/">ビルドとインストール</a> にあります。</p>
 <h2 id="候補の比較と選定">候補の比較と選定<a class="headerlink" href="#候補の比較と選定" title="Permanent link">&para;</a></h2>
 <p>方針は 2 つです。必要なライブラリだけをインストールすること。アプリを GStreamer のパイプラインで構成すること。</p>
@@ -1509,7 +1509,7 @@
 </table>
 <h2 id="配置と起動">配置と起動<a class="headerlink" href="#配置と起動" title="Permanent link">&para;</a></h2>
 <pre class="mermaid"><code>flowchart LR
-  KA["スロット A&lt;br&gt;Linux 6.18 と、その中の&lt;br&gt;init プログラム"]
+  KA["スロット A&lt;br&gt;Linux 7.3 と、その中の&lt;br&gt;init プログラム"]
   KB["スロット B&lt;br&gt;出荷時の Linux 4.19"]
   subgraph P16["eMMC のルートファイルシステムのパーティション mmcblk0p16"]
     direction TB
@@ -1524,7 +1524,7 @@
   DEB -- "/home としてマウント" --&gt; SD</code></pre>
 <ul>
 <li>ルートファイルシステムのパーティションは 1 つで、2 つのスロットが共有します。Debian のためにパーティションを作り直す必要はありません。</li>
-<li>起動するシステムは、6.18 のカーネルに組み込んだ initramfs のプログラム <code>init</code>（<a href="https://github.com/owhinata/llm630/blob/2310fe161fab111f058e3df9bdacf9067b7ccb1d/kernel/6.18/initramfs/init.c">init.c</a>）が選択します。<code>init</code> は、パーティションを読み取り専用でマウントします。<code>/debian13</code> に systemd があれば、パーティションを書き込み可能に再マウントし、<code>/debian13</code> をルートにします。なければ、出荷時のシステムを読み取り専用のまま起動します。</li>
+<li>起動するシステムは、7.3 のカーネルに組み込んだ initramfs のプログラム <code>init</code>（<a href="https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/initramfs/init.c">init.c</a>）が選択します。6.18 のカーネルにも、同じ内容の <code>init</code> を組み込んでいます。<code>init</code> は、パーティションを読み取り専用でマウントします。<code>/debian13</code> に systemd があれば、パーティションを書き込み可能に再マウントし、<code>/debian13</code> をルートにします。なければ、出荷時のシステムを読み取り専用のまま起動します。</li>
 <li><code>init</code> が失敗すると、カーネルパニックになり、ボードは<a href="../../setup/boot_slots/">もう一方のスロット</a>から起動し直します。失敗の理由は、カーネルのログに記録されます。</li>
 <li>出荷時のカーネル（スロット B）は、これまでどおり出荷時のシステムを起動します。出荷時のシステムからは、<code>/debian13</code> は通常のディレクトリとして見えます。</li>
 </ul>
@@ -1533,12 +1533,12 @@
 <p>パーティションそのものが壊れると、Debian も出荷時のシステムも起動しません。起動スロットで復旧できるのは、カーネルとデバイスツリーの問題だけです。</p>
 </div>
 <h2 id="ビルド方法">ビルド方法<a class="headerlink" href="#ビルド方法" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>kernel/6.18/build.sh<span class="w">   </span><span class="c1"># 先に 1 回実行する: ドライバーと SDK のライブラリ</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>kernel/7.3/build.sh<span class="w">    </span><span class="c1"># 先に 1 回実行する: ドライバーと SDK のライブラリ</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>rootfs/build.sh<span class="w">        </span><span class="c1"># 2 回目以降は約 5 分。ビルド成果物は build/rootfs/rootfs.tar</span>
 </code></pre></div>
 <p>初回の <code>rootfs/build.sh</code> は、ONNX Runtime もビルドします。2026-12-23 の測定では、16 コアの PC（並列数 6）で、このビルドに約 14 分（837 秒。ソースの取得を除く）かかりました。同じ日の 2 回目以降の実行は、270 秒でした。</p>
 <pre class="mermaid"><code>flowchart LR
-  K["kernel/6.18/build.sh のビルド成果物&lt;br&gt;モジュール、SDK のライブラリ"] --&gt; ADD["Debian のパッケージ以外のファイルを&lt;br&gt;1 つにまとめる"]
+  K["kernel/7.3/build.sh のビルド成果物&lt;br&gt;モジュール、SDK のライブラリ"] --&gt; ADD["Debian のパッケージ以外のファイルを&lt;br&gt;1 つにまとめる"]
   F["rootfs/files/&lt;br&gt;設定ファイル"] --&gt; ADD
   G["rootfs/gst_axera/&lt;br&gt;GStreamer エレメント"] --&gt; ADD
   O["rootfs/onnxruntime/&lt;br&gt;ONNX Runtime、onnxruntime_perf_test"] --&gt; ADD
@@ -1547,9 +1547,9 @@
   PK["rootfs/packages&lt;br&gt;パッケージの一覧"] --&gt; MM
   MM --&gt; TAR["build/rootfs/rootfs.tar"]
   TAR --&gt; INS["install.sh&lt;br&gt;ボードの /debian13 に展開"]</code></pre>
-<p><a href="https://github.com/owhinata/llm630/blob/e7b5bf4bd9951ac234f36db07919c06c3cdba448/rootfs/build.sh">rootfs/build.sh</a> は、次の順に処理します。</p>
+<p><a href="https://github.com/owhinata/llm630/blob/d700a411a7aafb3cab60233731c6f47cc05adb9f/rootfs/build.sh">rootfs/build.sh</a> は、次の順に処理します。</p>
 <ol>
-<li>Debian のパッケージに含まれないファイルを集めます。<code>rootfs/files/</code> の設定ファイル、6.18 のモジュール、SDK のライブラリ（<code>/opt/axera/lib</code> に配置）、ビルドした GStreamer エレメント（<a href="../gstreamer_elements/">GStreamer エレメントの実装</a>）、ビルドした <a href="#onnx-runtime">ONNX Runtime</a>、SSH の公開鍵です。</li>
+<li>Debian のパッケージに含まれないファイルを集めます。<code>rootfs/files/</code> の設定ファイル、7.3 のモジュール、SDK のライブラリ（<code>/opt/axera/lib</code> に配置）、ビルドした GStreamer エレメント（<a href="../gstreamer_elements/">GStreamer エレメントの実装</a>）、ビルドした <a href="#onnx-runtime">ONNX Runtime</a>、SSH の公開鍵です。</li>
 <li>Docker コンテナの中で、<code>mmdebstrap</code> が arm64 の Debian を構築します。インストールするのは、<a href="https://github.com/owhinata/llm630/blob/678bd66c8f6b4dd0ee16e3aba14bbb633bae9805/rootfs/packages">rootfs/packages</a> のパッケージと、その依存パッケージだけです。推奨パッケージはインストールしません。</li>
 <li>集めたファイルを展開し、モジュールの依存関係（<code>depmod</code>）とライブラリのキャッシュ（<code>ldconfig</code>）を再生成します。root をロックし、グループ <code>axera</code> とユーザー <code>debian</code> を作成します。SSH のホスト鍵は削除します。</li>
 <li>
@@ -1559,6 +1559,8 @@
 <p>arm64 のプログラムは、コンテナの中の QEMU で実行します。QEMU の登録（binfmt_misc）はコンテナの中だけで行い、PC には何も登録しません。この方法は Linux 6.7 以降の機能を使うので、PC のカーネルは 6.7 以降である必要があります。</p>
 </li>
 <li>このコンテナのイメージは、アプリのクロスコンパイルにも使います。ボードと同じバージョンのコンパイラーとライブラリでビルドするためです（<a href="../../development/app_basics/">アプリのビルドと実行</a>）。</li>
+<li><code>rootfs.tar</code> が含むモジュールは、1 つのカーネル（7.3）のものだけです。<code>install.sh install</code> は、書き込みの前に、<code>rootfs.tar</code> のモジュールが、書き込むカーネルのビルド（<code>build/kernel-7.3</code>）のモジュールと一致することを確認します。一致しない場合は、何も書き込まずに終了します。<code>kernel/7.3/build.sh</code> の後に、<code>rootfs/build.sh</code> を実行し直します。</li>
+<li>GStreamer エレメントは、ライブラリをコピーする SDK（<code>kernel/7.3/work/axera-sdk</code>）のヘッダーとライブラリでビルドします。<code>rootfs/build.sh</code> は、この SDK のパスを CMake に毎回指定します。</li>
 <li><code>rootfs.tar</code> には Axera のファイルが含まれるので、再配布できません。</li>
 </ol>
 <h3 id="インストールするパッケージ">インストールするパッケージ<a class="headerlink" href="#インストールするパッケージ" title="Permanent link">&para;</a></h3>
@@ -1705,7 +1707,7 @@
 </table>
 <ul>
 <li><code>boot-good.service</code> は、モジュールの読み込み、SSH、adbd、NetworkManager の後に実行されます。起動成功フラグが設定される前にボードがリセットされると、次は出荷時のシステムが起動します（<a href="../../setup/boot_slots/">起動スロットと復旧</a>）。</li>
-<li>6.18 のカーネルは、起動から約 5 分たってもどのプロセスもウォッチドッグを開かない場合、ボードをリセットします。Debian では systemd がウォッチドッグを開くので、このリセットは発生しません。</li>
+<li>スロット A のカーネルは、起動から約 5 分たってもどのプロセスもウォッチドッグを開かない場合、ボードをリセットします。Debian では systemd がウォッチドッグを開くので、このリセットは発生しません。</li>
 <li>Axera のライブラリのメッセージは、ジャーナルに記録されます（<code>journalctl _COMM=プログラム名</code>）。</li>
 </ul>
 <h2 id="home-と-microsd">/home と microSD<a class="headerlink" href="#home-と-microsd" title="Permanent link">&para;</a></h2>
@@ -1754,7 +1756,7 @@
 </table>
 <p>パッケージを残すには、<code>rootfs/packages</code> に追加して、ルートファイルシステムをビルドし直します。</p>
 <h2 id="起動時間">起動時間<a class="headerlink" href="#起動時間" title="Permanent link">&para;</a></h2>
-<p>どちらも 2026-12-20 の測定値です。</p>
+<p>測定日とカーネルのバージョンは、条件の列にあります。</p>
 <table>
 <thead>
 <tr>
@@ -1767,12 +1769,17 @@
 <tr>
 <td>起動が完了するまで</td>
 <td>約 21 秒。失敗したサービスなし</td>
-<td><code>rootfs/build.sh</code> のビルド成果物だけを <code>/debian13</code> に展開した状態</td>
+<td>2026-12-20、Linux 6.18。<code>rootfs/build.sh</code> のビルド成果物だけを <code>/debian13</code> に展開した状態</td>
 </tr>
 <tr>
 <td>SSH で接続できるまで</td>
 <td>約 25 秒</td>
-<td>カーネルが <code>/debian13</code> を直接起動するようにした、最初の試験</td>
+<td>2026-12-20、Linux 6.18。カーネルが <code>/debian13</code> を直接起動するようにした、最初の試験</td>
+</tr>
+<tr>
+<td>起動が完了するまで（<code>systemd-analyze</code>）</td>
+<td>18.3 秒（カーネル 2.5 秒 + ユーザー空間 15.9 秒）。失敗したユニットなし。モジュール 14 個を読み込み、<code>/home</code> は microSD</td>
+<td>2026-12-24、Linux 7.3.10。7.3.10 のモジュールだけを含む <code>rootfs.tar</code> を <code>./install.sh install</code> でインストールした後。このシステムをインストール済みのボードの更新</td>
 </tr>
 </tbody>
 </table>

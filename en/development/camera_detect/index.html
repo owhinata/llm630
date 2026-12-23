@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Development guide for running Linux 6.18 and Debian 13 on the M5Stack LLM630 Compute Kit">
+        <meta name="description" content="Development guide for running Linux 7.3 and Debian 13 on the M5Stack LLM630 Compute Kit">
       
       
       
@@ -1396,7 +1396,7 @@
 <p>The model input is square. The app scales the 1280 × 720 frame down to 320 × 180, keeping the aspect ratio, and writes it into the middle of the model input (320 × 320). The 70 pixels that remain at the top and at the bottom are padding. For a 640 × 640 model, it scales the frame down to 640 × 360, and 140 pixels at the top and at the bottom are padding.</p>
 <p>The video and the detections are sent to the browser separately. The browser draws the boxes over the video.</p>
 <h2 id="performance">Performance<a class="headerlink" href="#performance" title="Permanent link">&para;</a></h2>
-<p>Measured on 2026-12-20 with the YOLO11n (320 × 320 input) that the stock system includes.</p>
+<p>Measured on 2026-12-20, on Linux 6.18, with the YOLO11n (320 × 320 input) that the stock system includes.</p>
 <table>
 <thead>
 <tr>
@@ -1433,6 +1433,7 @@
 <li>The frame rate was 30 fps (frames per second) while the app streamed H.264 video to a browser. There were no dropped frames in 62 seconds.</li>
 <li>Without streaming, the app used about 15 to 20 % of the two CPUs.</li>
 </ul>
+<p>On Linux 7.3.10, the three tests of the app on the board passed on 2026-12-24, but the processing times, the frame rate and the CPU usage in this section have not been measured again.</p>
 <h2 id="build-and-run">Build and run<a class="headerlink" href="#build-and-run" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nb">source</span><span class="w"> </span>apps/llm630.sh
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>llm630<span class="w"> </span>cmake<span class="w"> </span>-G<span class="w"> </span>Ninja<span class="w"> </span>-S<span class="w"> </span>apps/camera_detect<span class="w"> </span>-B<span class="w"> </span>build/camera_detect
@@ -1491,7 +1492,7 @@
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>486  person 0.58 [1537 17 2511 682]
 </code></pre></div>
 <h2 id="change-the-model">Change the model<a class="headerlink" href="#change-the-model" title="Permanent link">&para;</a></h2>
-<p>With the default model, the video covers only a 320 × 180 area of the 320 × 320 input. The app may therefore fail to detect small or distant objects. A 640 × 640 model detects them more easily. In the measurement on 2026-12-20 with YOLO11n at 640 × 640, however, the detection time was 12.9 ms and the processing time per frame, together with scaling, was 35 ms. This exceeds the 33.3 ms that 30 fps requires.</p>
+<p>With the default model, the video covers only a 320 × 180 area of the 320 × 320 input. The app may therefore fail to detect small or distant objects. A 640 × 640 model detects them more easily. In the measurement on 2026-12-20, on Linux 6.18, with YOLO11n at 640 × 640, however, the detection time was 12.9 ms and the processing time per frame, together with scaling, was 35 ms. This exceeds the 33.3 ms that 30 fps requires.</p>
 <p>The following example converts YOLO11n at 640 × 640 and uses it in camera_detect. Run <code>models/build.sh fetch</code> only once, the first time.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>models/build.sh<span class="w"> </span>fetch<span class="w">                            </span><span class="c1"># once</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>models/build.sh<span class="w"> </span>yolo<span class="w"> </span>models/dl/yolo11n.pt<span class="w"> </span><span class="m">640</span><span class="w">    </span><span class="c1"># models/out/yolo11n-640-npu2.axmodel</span>

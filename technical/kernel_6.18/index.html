@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="M5Stack LLM630 Compute Kit で Linux 6.18 と Debian 13 を動作させる開発環境のガイド">
+        <meta name="description" content="M5Stack LLM630 Compute Kit で Linux 7.3 と Debian 13 を動作させる開発環境のガイド">
       
       
       
@@ -1448,8 +1448,9 @@
 
 
 <h1 id="linux-618-カーネル">Linux 6.18 カーネル<a class="headerlink" href="#linux-618-カーネル" title="Permanent link">&para;</a></h1>
-<p>このボードで使用する Linux 6.18 カーネルの、ソースの構成とビルド方法を説明します。ベースは kernel.org の安定版（現在は 6.18.70）です。これに、AX630C 用の変更、このボードのデバイスツリー、Wi-Fi のドライバーを追加します。カメラや NPU のドライバーは、Axera のドライバーを<a href="../axera_osal/">再リンクして</a>使用し、カーネルのソースツリーには含めません。</p>
-<p>ビルドの手順は<a href="../../setup/getting_started/">ビルドとインストール</a>にあります。</p>
+<p>Linux 6.18 カーネルの、ソースの構成とビルド方法を説明します。6.18 は、2026-12-24 までの標準のカーネルです。現在の標準は <a href="../kernel_7.3/">Linux 7.3 カーネル</a>です。ベースは kernel.org の安定版（現在は 6.18.70）です。これに、AX630C 用の変更、このボードのデバイスツリー、Wi-Fi のドライバーを追加します。カメラや NPU のドライバーは、Axera のドライバーを<a href="../axera_osal/">再リンクして</a>使用し、カーネルのソースツリーには含めません。</p>
+<p>このページの説明（ソースの構成、<code>build.sh</code> のステージ、デバイスツリー、カーネルの設定）は、バージョンを明記した箇所を除いて、6.18 と 7.3 に共通です。</p>
+<p>6.18 を使用するには、Axera の SDK のアーカイブを <code>kernel/6.18/dl/</code> に置いて <code>kernel/6.18/build.sh</code> を実行し、<code>./install.sh kernel 6.18</code> でカーネルだけを入れ替えます。7.3 に戻すには、<code>./install.sh kernel 7.3</code> を実行します（<a href="../../setup/getting_started/#カーネルだけを入れ替える">カーネルだけを入れ替える</a>）。</p>
 <h2 id="ソースの構成">ソースの構成<a class="headerlink" href="#ソースの構成" title="Permanent link">&para;</a></h2>
 <pre class="mermaid"><code>flowchart LR
   ST["kernel.org の安定版&lt;br&gt;v6.18.70"] --&gt; SRC["カーネルのソース"]
@@ -1773,9 +1774,9 @@
 </tr>
 </tbody>
 </table>
-<p>6.18 を選定した理由は、長期サポート版（LTS）であることと、AX630C での動作例があることです。どのバージョンでも、Axera のドライバーのソースが公開されていないことが課題になります。この課題は、SDK のオブジェクトファイルを再リンクする方法で解決しました（<a href="../axera_osal/">Axera のドライバーを Linux 6.18 で使う（OSAL）</a>）。</p>
-<p>Linux 7.3 は、このリポジトリの <code>kernel/7.3</code> でもビルドできます（<a href="../kernel_7.3/">Linux 7.3 カーネル</a>）。<code>kernel/6.18</code> と同じ構成を、kernel.org の安定版 <code>v7.3.10</code> に適用したものです。2026-12-23 に、ボードのスロット A で起動を確認しました。onekvm の変更 136 ファイルのうち、8 ファイルが 7.3.10 とコンフリクトしました。<code>kernel/7.3/build.sh</code> は、その 8 ファイルを除いて差分を適用します。そのうち 7 ファイルの 7.3 用の変更は、パッチ <a href="https://github.com/owhinata/llm630/blob/21890a3e09e7d752f15c908a0597d554f41cb2b5/kernel/7.3/patches/0003-onekvm-changes-that-conflict-with-linux-7.3.patch"><code>0003</code></a> で追加します。残りの 1 ファイル（<code>drivers/usb/dwc3/drd.c</code>）は、7.3.10 のままです。</p>
-<p>標準のカーネルは 6.18 のままです。<code>install.sh install</code>、<code>rootfs/build.sh</code>、アプリのビルドは、<code>kernel/6.18</code> のファイルを使用します。保守期間の終了予定は、6.18 が 2028 年 12 月、7.3 が 2028 年 10 月です（2026-12-23 に kernel.org で確認）。</p>
+<p>最初の更新先として 6.18 を選定した理由（2026 年 12 月の時点）は、長期サポート版（LTS）であることと、AX630C での動作例があることです。どのバージョンでも、Axera のドライバーのソースが公開されていないことが課題になります。この課題は、SDK のオブジェクトファイルを再リンクする方法で解決しました（<a href="../axera_osal/">Axera のドライバーを Linux 6.18 で使う（OSAL）</a>）。</p>
+<p>Linux 7.3 は、このリポジトリの <code>kernel/7.3</code> でビルドします（<a href="../kernel_7.3/">Linux 7.3 カーネル</a>）。<code>kernel/6.18</code> と同じ構成を、kernel.org の安定版 <code>v7.3.10</code> に適用したものです。2026-12-23 に、ボードのスロット A で起動を確認しました。onekvm の変更 136 ファイルのうち、8 ファイルが 7.3.10 とコンフリクトしました。<code>kernel/7.3/build.sh</code> は、その 8 ファイルを除いて差分を適用します。そのうち 7 ファイルの 7.3 用の変更は、パッチ <a href="https://github.com/owhinata/llm630/blob/21890a3e09e7d752f15c908a0597d554f41cb2b5/kernel/7.3/patches/0003-onekvm-changes-that-conflict-with-linux-7.3.patch"><code>0003</code></a> で追加します。残りの 1 ファイル（<code>drivers/usb/dwc3/drd.c</code>）は、7.3.10 のままです。</p>
+<p>2026-12-24 に、標準のカーネルを 7.3 に変更しました。<code>install.sh install</code>、<code>rootfs/build.sh</code>、アプリのビルドは、<code>kernel/7.3</code> のファイルを使用します。<code>kernel/6.18</code> は残していて、<code>./install.sh kernel 6.18</code> で使用できます。保守期間の終了予定は、6.18 が 2028 年 12 月、7.3 が 2028 年 10 月です（2026-12-23 に kernel.org で確認）。</p>
 <h2 id="未確認事項">未確認事項<a class="headerlink" href="#未確認事項" title="Permanent link">&para;</a></h2>
 <ul>
 <li>有線 LAN は、PHY が認識されることまで確認しました。ケーブルを接続した通信は試していません。</li>

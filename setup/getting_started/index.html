@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="M5Stack LLM630 Compute Kit で Linux 6.18 と Debian 13 を動作させる開発環境のガイド">
+        <meta name="description" content="M5Stack LLM630 Compute Kit で Linux 7.3 と Debian 13 を動作させる開発環境のガイド">
       
       
       
@@ -1408,9 +1408,9 @@
 
 
 <h1 id="ビルドとインストール">ビルドとインストール<a class="headerlink" href="#ビルドとインストール" title="Permanent link">&para;</a></h1>
-<p>Linux 6.18 のカーネルと Debian 13 のルートファイルシステムを PC でビルドし、USB（adb）経由でボードにインストールします。出荷時のシステムは削除しません。</p>
+<p>Linux 7.3 のカーネルと Debian 13 のルートファイルシステムを PC でビルドし、USB（adb）経由でボードにインストールします。出荷時のシステムは削除しません。</p>
 <pre class="mermaid"><code>flowchart LR
-  S["Axera の SDK を入手"] --&gt; K["kernel/6.18/build.sh"]
+  S["Axera の SDK を入手"] --&gt; K["kernel/7.3/build.sh"]
   K --&gt; R["rootfs/build.sh"]
   R --&gt; C["install.sh check"]
   C --&gt; I["install.sh install"]
@@ -1428,14 +1428,14 @@
 </code></pre></div>
 <p>以降の PC のコマンドは、このディレクトリ（リポジトリのルート）で実行します。</p>
 <h2 id="2-axera-の-sdk-を入手する">2. Axera の SDK を入手する<a class="headerlink" href="#2-axera-の-sdk-を入手する" title="Permanent link">&para;</a></h2>
-<p>Axera の <a href="https://huggingface.co/AXERA-TECH/AX620E-Community-Hub">AX620E-Community-Hub</a> から <code>AX620E_SDK_V3.0.0_C3_20260731124903_NO37.tgz</code> を入手し、リポジトリの <code>kernel/6.18/dl/</code> に置きます。このディレクトリはリポジトリに含まれていないので、先に作成します。</p>
+<p>Axera の <a href="https://huggingface.co/AXERA-TECH/AX620E-Community-Hub">AX620E-Community-Hub</a> から <code>AX620E_SDK_V3.0.0_C3_20260731124903_NO37.tgz</code> を入手し、リポジトリの <code>kernel/7.3/dl/</code> に置きます。このディレクトリはリポジトリに含まれていないので、先に作成します。</p>
 <p>ドライバーとライブラリは、ビルドのときにこのアーカイブから抽出します。Axera のファイルは再配布できないので、リポジトリには含まれていません。</p>
 <h2 id="3-ビルドする">3. ビルドする<a class="headerlink" href="#3-ビルドする" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>kernel/6.18/build.sh<span class="w">   </span><span class="c1"># カーネル、ドライバー、SDK のライブラリ</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>rootfs/build.sh<span class="w">        </span><span class="c1"># ドライバー、GStreamer エレメント、ONNX Runtime を含む Debian</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>kernel/7.3/build.sh<span class="w">   </span><span class="c1"># カーネル、ドライバー、SDK のライブラリ</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>rootfs/build.sh<span class="w">       </span><span class="c1"># ドライバー、GStreamer エレメント、ONNX Runtime を含む Debian</span>
 </code></pre></div>
 <p>どちらのスクリプトも、ビルドを Docker コンテナの中で実行します。ビルド成果物は <code>build/</code> に生成されます。</p>
-<p><code>rootfs/build.sh</code> の初回の実行は、ONNX Runtime のビルドで約 14 分長くかかり、2 回目以降は約 5 分です（2026-12-23、16 コアの PC での測定）。</p>
+<p><code>rootfs/build.sh</code> の初回の実行は、ONNX Runtime のビルドで約 14 分長くかかり、2 回目以降は約 5 分です（2026-12-23、16 コアの PC での測定。2026-12-24 の、7.3 のモジュールを含む 2 回目以降のビルドは 5 分 34 秒でした）。</p>
 <table>
 <thead>
 <tr>
@@ -1445,11 +1445,11 @@
 </thead>
 <tbody>
 <tr>
-<td><code>build/kernel-6.18/kernel_signed.img</code></td>
+<td><code>build/kernel-7.3/kernel_signed.img</code></td>
 <td>カーネル</td>
 </tr>
 <tr>
-<td><code>build/kernel-6.18/dtb_signed.img</code></td>
+<td><code>build/kernel-7.3/dtb_signed.img</code></td>
 <td>デバイスツリー</td>
 </tr>
 <tr>
@@ -1469,12 +1469,13 @@
 <p>LLM630 Compute Kit 以外では使わないでください。完了するまで電源を切らないでください。
 <code>install</code> は、書き込みの前に処理内容を表示し、確認を求めます。<code>yes</code> と入力すると続行します。</p>
 </div>
+<p><code>install</code> は、ボードを探す前に、<code>build/rootfs/rootfs.tar</code> が、書き込むカーネルのビルド（<code>build/kernel-7.3</code>）のモジュールを含むことを確認します。確認するのは、<code>rootfs.tar</code> を最後まで読めること、カーネルのリリース名（<code>7.3.10+</code> など）のディレクトリに、ビルドのモジュール（<code>.ko</code>）がすべて同じ内容であること、<code>modules.dep</code> に <code>ax_osal.ko</code> があることです。満たさないときは、ボードに何も転送せずに終了します（<a href="#トラブルシューティング">トラブルシューティング</a>）。</p>
 <p><code>install</code> は、次の順序で処理します。</p>
 <ol>
 <li>起動に関わる 15 個のパーティションを、PC の <code>backups/日時/</code> にバックアップします。Debian がスロット A で動作しているとき（更新）は、動作中のカーネルのモジュールもバックアップします。</li>
 <li>Debian 13 を、出荷時のルートファイルシステムのディレクトリ <code>/debian13</code> に展開します。すでに <code>/debian13</code> があるときは、<code>/debian13.old</code> に名前を変更して残します。</li>
 <li>出荷時のシステムがスロット A から起動している場合（最初のインストール）だけ、出荷時のカーネルとデバイスツリーをスロット A からスロット B へコピーします。</li>
-<li>スロット A に、デバイスツリー、6.18 のカーネルの順に書き込みます。それぞれ、書き込んだ内容を読み戻してハッシュを検証します。</li>
+<li>スロット A に、デバイスツリー、7.3 のカーネルの順に書き込みます。それぞれ、書き込んだ内容を読み戻してハッシュを検証します。</li>
 <li>ボードを再起動し、Debian の起動が完了するのを待ちます（<code>systemctl is-system-running --wait</code>）。</li>
 </ol>
 <table>
@@ -1489,7 +1490,7 @@
 <tr>
 <td>スロット A</td>
 <td>出荷時のカーネル（Linux 4.19）</td>
-<td>Linux 6.18</td>
+<td>Linux 7.3</td>
 </tr>
 <tr>
 <td>スロット B</td>
@@ -1507,30 +1508,32 @@
 <p class="admonition-title">最初のバックアップを残してください</p>
 <p>最初のバックアップには、出荷時のカーネルが含まれています。出荷時のカーネルに戻すときに使うので、削除しないでください。</p>
 </div>
-<p>インストールの後も、出荷時のシステムは残ります。出荷時のカーネルは、スロット B にあります。6.18 の起動が完了する前にボードがリセットされると、次はスロット B の出荷時のシステムが起動します（<a href="../boot_slots/">起動スロットと復旧</a>）。</p>
+<p>インストールの後も、出荷時のシステムは残ります。出荷時のカーネルは、スロット B にあります。7.3 の起動が完了する前にボードがリセットされると、次はスロット B の出荷時のシステムが起動します（<a href="../boot_slots/">起動スロットと復旧</a>）。</p>
+<p>このシステムをインストール済みのボードでは、7.3.10 の <code>./install.sh install</code> が 117 秒で成功しました（2026-12-24 の測定、1 回）。出荷時のシステムからの <code>install</code> は、7.3 では未確認です（6.18 では実行済み）。</p>
 <h2 id="5-起動を確認する">5. 起動を確認する<a class="headerlink" href="#5-起動を確認する" title="Permanent link">&para;</a></h2>
 <p><code>install</code> が <code>installed</code> と表示して終了すれば、Debian の起動は完了しています。</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>adb<span class="w"> </span>shell<span class="w">          </span><span class="c1"># PC で実行する。ユーザー debian のシェルにログインする</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>uname<span class="w"> </span>-r<span class="w">           </span><span class="c1"># ボードのシェルで実行する。6.18.70+ と表示される</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>uname<span class="w"> </span>-r<span class="w">           </span><span class="c1"># ボードのシェルで実行する。7.3.10+ と表示される</span>
 <a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>sudo<span class="w"> </span>boot-slot<span class="w">     </span><span class="c1"># running from A, ... と表示される</span>
 </code></pre></div>
 <p>続けて、<a href="../connections/">ボードへの接続</a>の手順でボードに接続し、必要に応じて <a href="../wifi_sd/">Wi-Fi と microSD</a> を設定してください。</p>
 <h2 id="カーネルと-debian-を更新する">カーネルと Debian を更新する<a class="headerlink" href="#カーネルと-debian-を更新する" title="Permanent link">&para;</a></h2>
 <p>カーネルまたは Debian をビルドし直したときも、同じコマンドでインストールします。</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>kernel/6.18/build.sh
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>kernel/7.3/build.sh
 <a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>rootfs/build.sh
 <a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>./install.sh<span class="w"> </span>install
 </code></pre></div>
+<p><code>rootfs.tar</code> が含むモジュールは、<code>rootfs/build.sh</code> を実行したときのカーネルのものだけです。6.18 が標準だったときのビルド成果物から更新するときは、SDK のアーカイブを <code>kernel/7.3/dl/</code> に置き、<code>kernel/7.3/build.sh</code> と <code>rootfs/build.sh</code> の両方を実行し直します。</p>
 <ul>
 <li>更新前の Debian は、<code>/debian13.old</code> として 1 世代だけ残ります。</li>
 <li><code>/home</code>、Wi-Fi の設定、SSH のホスト鍵は、新しい Debian に引き継がれます。microSD の <code>/home</code> は変更しません。</li>
 <li>Debian に加えたそのほかの変更（<code>apt install</code> でインストールしたパッケージなど）は、引き継がれません。</li>
 </ul>
 <h2 id="カーネルだけを入れ替える">カーネルだけを入れ替える<a class="headerlink" href="#カーネルだけを入れ替える" title="Permanent link">&para;</a></h2>
-<p><code>./install.sh kernel VERSION</code> は、インストール済みの Debian を残したまま、スロット A のカーネルだけを入れ替えます。<code>VERSION</code> は <code>6.18</code> または <code>7.3</code> です。7.3 の構成と 6.18 との違いは、<a href="../../technical/kernel_7.3/">Linux 7.3 カーネル</a>を参照してください。</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>kernel/7.3/build.sh<span class="w">        </span><span class="c1"># ビルド成果物は build/kernel-7.3 に生成される</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>./install.sh<span class="w"> </span>kernel<span class="w"> </span><span class="m">7</span>.3<span class="w">    </span><span class="c1"># Linux 7.3 に入れ替える</span>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>./install.sh<span class="w"> </span>kernel<span class="w"> </span><span class="m">6</span>.18<span class="w">   </span><span class="c1"># Linux 6.18 に戻す</span>
+<p><code>./install.sh kernel VERSION</code> は、インストール済みの Debian を残したまま、スロット A のカーネルだけを入れ替えます。<code>VERSION</code> は <code>6.18</code> または <code>7.3</code> です。<code>install</code> の後のボードは、7.3 で動作しています。それぞれのカーネルの構成は、<a href="../../technical/kernel_6.18/">Linux 6.18 カーネル</a>と <a href="../../technical/kernel_7.3/">Linux 7.3 カーネル</a>を参照してください。</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>kernel/6.18/build.sh<span class="w">       </span><span class="c1"># ビルド成果物は build/kernel-6.18 に生成される</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>./install.sh<span class="w"> </span>kernel<span class="w"> </span><span class="m">6</span>.18<span class="w">   </span><span class="c1"># Linux 6.18 に入れ替える</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>./install.sh<span class="w"> </span>kernel<span class="w"> </span><span class="m">7</span>.3<span class="w">    </span><span class="c1"># Linux 7.3 に戻す</span>
 </code></pre></div>
 <div class="admonition danger">
 <p class="admonition-title">eMMC のカーネルを書き換えます</p>
@@ -1540,7 +1543,7 @@
 <p>前提は、次の 2 つです。</p>
 <ul>
 <li>Debian がスロット A から動作していること。出荷時のシステムが動作しているときは、先に <code>./install.sh install</code> を実行します。</li>
-<li><code>kernel/VERSION/build.sh</code> のビルド成果物（<code>build/kernel-VERSION</code> の <code>kernel_signed.img</code>、<code>dtb_signed.img</code>、モジュール）があること。<code>kernel/7.3/build.sh</code> は、Axera の SDK のアーカイブを <code>kernel/7.3/dl/</code> から読み込みます。</li>
+<li><code>kernel/VERSION/build.sh</code> のビルド成果物（<code>build/kernel-VERSION</code> の <code>kernel_signed.img</code>、<code>dtb_signed.img</code>、モジュール）があること。<code>kernel/6.18/build.sh</code> は、Axera の SDK のアーカイブを <code>kernel/6.18/dl/</code> から読み込むので、<code>kernel/7.3/dl/</code> と同じアーカイブをここにも置きます。</li>
 </ul>
 <p><code>kernel</code> は、次の順序で処理します。</p>
 <ol>
@@ -1556,7 +1559,7 @@
 <ul>
 <li><code>kernel</code> は、スロット B を変更しません。Debian で変更するのは、<code>/lib/modules</code> だけです。</li>
 <li><code>kernel</code> のバックアップに含まれるのは、<code>12-dtb.img</code>、<code>14-kernel.img</code>、<code>modules-リリース.tar</code>（書き込む前のカーネルのモジュール）です。カーネルとモジュールは、同じビルドの組み合わせで使用します。<code>restore</code> にこのバックアップを指定すると、3 つとも書き戻します。</li>
-<li><code>install</code> は、常に <code>build/kernel-6.18</code> のカーネルを書き込み、Debian を <code>rootfs.tar</code> の内容と入れ替えます。<code>install</code> を実行すると、カーネルは 6.18 に戻り、<code>kernel</code> で追加したモジュールは引き継がれません。</li>
+<li><code>install</code> は、常に <code>build/kernel-7.3</code> のカーネルを書き込み、Debian を <code>rootfs.tar</code> の内容と入れ替えます。<code>install</code> を実行すると、カーネルは 7.3 に戻り、<code>kernel</code> で追加したモジュール（6.18 のモジュールなど）は引き継がれません。</li>
 </ul>
 <h2 id="出荷時のカーネルに戻す">出荷時のカーネルに戻す<a class="headerlink" href="#出荷時のカーネルに戻す" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>./install.sh<span class="w"> </span>restore<span class="w"> </span>backups/日時
@@ -1581,6 +1584,14 @@
 <tr>
 <td><code>this board has other partitions than the LLM630 Compute Kit</code></td>
 <td>パーティションの構成が、LLM630 Compute Kit の構成と一致しません。このボードには使えません。</td>
+</tr>
+<tr>
+<td><code>does not have the modules of build/kernel-7.3 (7.3.10+): run rootfs/build.sh after kernel/7.3/build.sh</code>（先頭に <code>rootfs.tar</code> のパスが付く。括弧の中は、ビルドしたカーネルのリリース名）</td>
+<td><code>build/rootfs/rootfs.tar</code> のモジュールが、<code>install</code> が書き込むカーネルのビルド（<code>build/kernel-7.3</code>）のモジュールと一致しません。6.18 が標準だったときにビルドした <code>rootfs.tar</code> や、カーネルをビルドし直す前の <code>rootfs.tar</code> で表示されます。ボードには何も転送されていません。<code>rootfs/build.sh</code> を実行し直します（カーネルが未ビルドなら、先に <code>kernel/7.3/build.sh</code>）。</td>
+</tr>
+<tr>
+<td><code>is not a complete tar file: run rootfs/build.sh</code>（先頭に <code>rootfs.tar</code> のパスが付く）</td>
+<td><code>build/rootfs/rootfs.tar</code> を最後まで読めません。ビルドが途中で終了した、またはファイルが破損している可能性があります。ボードには何も転送されていません。<code>rootfs/build.sh</code> を実行し直します。</td>
 </tr>
 <tr>
 <td><code>less than 4 GB free</code></td>

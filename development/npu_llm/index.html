@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="M5Stack LLM630 Compute Kit で Linux 6.18 と Debian 13 を動作させる開発環境のガイド">
+        <meta name="description" content="M5Stack LLM630 Compute Kit で Linux 7.3 と Debian 13 を動作させる開発環境のガイド">
       
       
       
@@ -1331,7 +1331,7 @@
 
 
 <h1 id="npu_llm">npu_llm<a class="headerlink" href="#npu_llm" title="Permanent link">&para;</a></h1>
-<p>大規模言語モデル（LLM）の Qwen2.5 0.5B を、NPU で実行するアプリです。Linux 6.18 上で、Axera のドライバーと SDK を使います。モデルには、出荷時のシステムに含まれるものを使います。</p>
+<p>大規模言語モデル（LLM）の Qwen2.5 0.5B を、NPU で実行するアプリです。このシステムのカーネル（Linux 7.3）上で、Axera のドライバーと SDK を使います。モデルには、出荷時のシステムに含まれるものを使います。</p>
 <pre class="mermaid"><code>flowchart LR
   Q["プロンプト"] --&gt; ENC["encode.py&lt;br&gt;トークン ID に変換"]
   subgraph APP["npu_llm"]
@@ -1342,7 +1342,7 @@
   CPU --&gt; A["生成テキスト"]</code></pre>
 <p><code>encode.py</code> が、プロンプトをトークン ID に変換します。<code>npu_llm</code> は、NPU でモデルの推論を実行し、全語彙のスコアを求めます。次に、CPU で、スコアが最大のトークンを選択します。選択したトークンを次の入力にして、この処理を繰り返します。終了を表すトークンが選択されるか、トークン数が上限に達すると、生成を終了します。</p>
 <h2 id="性能">性能<a class="headerlink" href="#性能" title="Permanent link">&para;</a></h2>
-<p>2026-12-20 に、4 種類のプロンプト（入力は 36〜198 トークン）で、合計 270 トークンを生成して測定しました。出荷時のカーネル（Linux 4.19）上の Axera の推論エンジンと比較すると、選択されたトークンはすべて一致しました。全語彙のスコアも、ハッシュ値で比較して一致しました。</p>
+<p>2026-12-20 に、Linux 6.18 で、4 種類のプロンプト（入力は 36〜198 トークン）で、合計 270 トークンを生成して測定しました。出荷時のカーネル（Linux 4.19）上の Axera の推論エンジンと比較すると、選択されたトークンはすべて一致しました。全語彙のスコアも、ハッシュ値で比較して一致しました。</p>
 <table>
 <thead>
 <tr>
@@ -1364,7 +1364,7 @@
 </tr>
 </tbody>
 </table>
-<p>測定では、モデルの読み込みに約 12 秒かかりました。M5Stack の LLM サービスは測定していないので、比較していません。</p>
+<p>測定では、モデルの読み込みに約 12 秒かかりました。M5Stack の LLM サービスは測定していないので、比較していません。Linux 7.3 では性能を測定し直していませんが、7.3.10 で、アプリのテスト 3 個の成功を確認しました（2026-12-24）。</p>
 <h2 id="ビルドと実行">ビルドと実行<a class="headerlink" href="#ビルドと実行" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nb">source</span><span class="w"> </span>apps/llm630.sh
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>llm630<span class="w"> </span>cmake<span class="w"> </span>-G<span class="w"> </span>Ninja<span class="w"> </span>-S<span class="w"> </span>apps/npu_llm<span class="w"> </span>-B<span class="w"> </span>build/npu_llm

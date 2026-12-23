@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Development guide for running Linux 6.18 and Debian 13 on the M5Stack LLM630 Compute Kit">
+        <meta name="description" content="Development guide for running Linux 7.3 and Debian 13 on the M5Stack LLM630 Compute Kit">
       
       
       
@@ -1408,9 +1408,9 @@
 
 
 <h1 id="build-and-install">Build and install<a class="headerlink" href="#build-and-install" title="Permanent link">&para;</a></h1>
-<p>Build the Linux 6.18 kernel and the Debian 13 root file system on a computer, and install them on the board over USB (adb). The installation does not delete the stock system.</p>
+<p>Build the Linux 7.3 kernel and the Debian 13 root file system on a computer, and install them on the board over USB (adb). The installation does not delete the stock system.</p>
 <pre class="mermaid"><code>flowchart LR
-  S["Get Axera's SDK"] --&gt; K["kernel/6.18/build.sh"]
+  S["Get Axera's SDK"] --&gt; K["kernel/7.3/build.sh"]
   K --&gt; R["rootfs/build.sh"]
   R --&gt; C["install.sh check"]
   C --&gt; I["install.sh install"]
@@ -1428,14 +1428,14 @@
 </code></pre></div>
 <p>From here on, run the commands for the computer in this directory (the root of the repository).</p>
 <h2 id="2-get-axeras-sdk">2. Get Axera's SDK<a class="headerlink" href="#2-get-axeras-sdk" title="Permanent link">&para;</a></h2>
-<p>Download <code>AX620E_SDK_V3.0.0_C3_20260731124903_NO37.tgz</code> from Axera's <a href="https://huggingface.co/AXERA-TECH/AX620E-Community-Hub">AX620E-Community-Hub</a> and put it in <code>kernel/6.18/dl/</code> of the repository. The repository does not contain this directory, so create it first.</p>
+<p>Download <code>AX620E_SDK_V3.0.0_C3_20260731124903_NO37.tgz</code> from Axera's <a href="https://huggingface.co/AXERA-TECH/AX620E-Community-Hub">AX620E-Community-Hub</a> and put it in <code>kernel/7.3/dl/</code> of the repository. The repository does not contain this directory, so create it first.</p>
 <p>The build extracts the drivers and the libraries from this archive. Axera's files may not be redistributed, so the repository does not contain them.</p>
 <h2 id="3-build">3. Build<a class="headerlink" href="#3-build" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>kernel/6.18/build.sh<span class="w">   </span><span class="c1"># kernel, drivers and the SDK's libraries</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>rootfs/build.sh<span class="w">        </span><span class="c1"># Debian with the drivers, GStreamer elements and ONNX Runtime</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>kernel/7.3/build.sh<span class="w">   </span><span class="c1"># kernel, drivers and the SDK's libraries</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>rootfs/build.sh<span class="w">       </span><span class="c1"># Debian with the drivers, GStreamer elements and ONNX Runtime</span>
 </code></pre></div>
 <p>Both scripts run the build in Docker containers. They generate the build artifacts in <code>build/</code>.</p>
-<p>The first run of <code>rootfs/build.sh</code> takes about 14 minutes longer because it builds ONNX Runtime; later runs take about 5 minutes (measured on 2026-12-23 on a computer with 16 cores).</p>
+<p>The first run of <code>rootfs/build.sh</code> takes about 14 minutes longer because it builds ONNX Runtime; later runs take about 5 minutes (measured on 2026-12-23 on a computer with 16 cores; on 2026-12-24, a later run with the modules of 7.3 took 5 minutes 34 seconds).</p>
 <table>
 <thead>
 <tr>
@@ -1445,11 +1445,11 @@
 </thead>
 <tbody>
 <tr>
-<td><code>build/kernel-6.18/kernel_signed.img</code></td>
+<td><code>build/kernel-7.3/kernel_signed.img</code></td>
 <td>Kernel</td>
 </tr>
 <tr>
-<td><code>build/kernel-6.18/dtb_signed.img</code></td>
+<td><code>build/kernel-7.3/dtb_signed.img</code></td>
 <td>Device tree</td>
 </tr>
 <tr>
@@ -1469,12 +1469,13 @@
 <p>Use it only on the LLM630 Compute Kit. Do not power off the board until it finishes.
 Before it writes, <code>install</code> shows what it will do and asks for confirmation. Type <code>yes</code> to continue.</p>
 </div>
+<p>Before it looks for the board, <code>install</code> checks that <code>build/rootfs/rootfs.tar</code> contains the modules of the kernel build that it writes (<code>build/kernel-7.3</code>). It checks that <code>rootfs.tar</code> can be read to its end, that the directory with the name of the kernel release (such as <code>7.3.10+</code>) has every module (<code>.ko</code>) of the build with the same content, and that <code>modules.dep</code> lists <code>ax_osal.ko</code>. If not, <code>install</code> exits without transferring anything to the board (<a href="#troubleshooting">Troubleshooting</a>).</p>
 <p><code>install</code> performs the following steps in this order.</p>
 <ol>
 <li>It backs up the 15 boot-related partitions to <code>backups/DATE/</code> on the computer. If Debian is running from slot A (an update), it also backs up the modules of the running kernel.</li>
 <li>It unpacks Debian 13 into the directory <code>/debian13</code> of the stock root file system. If <code>/debian13</code> already exists, it renames that directory to <code>/debian13.old</code> and keeps it.</li>
 <li>It copies the stock kernel and device tree from slot A to slot B, but only if the stock system is running from slot A (the first installation).</li>
-<li>It writes the device tree and then the 6.18 kernel to slot A. After each write, it reads the data back and verifies the hash.</li>
+<li>It writes the device tree and then the 7.3 kernel to slot A. After each write, it reads the data back and verifies the hash.</li>
 <li>It reboots the board and waits until Debian has finished booting (<code>systemctl is-system-running --wait</code>).</li>
 </ol>
 <table>
@@ -1489,7 +1490,7 @@ Before it writes, <code>install</code> shows what it will do and asks for confir
 <tr>
 <td>Slot A</td>
 <td>Stock kernel (Linux 4.19)</td>
-<td>Linux 6.18</td>
+<td>Linux 7.3</td>
 </tr>
 <tr>
 <td>Slot B</td>
@@ -1507,30 +1508,32 @@ Before it writes, <code>install</code> shows what it will do and asks for confir
 <p class="admonition-title">Keep the first backup</p>
 <p>The first backup contains the stock kernel. You need it to restore the stock kernel, so do not delete it.</p>
 </div>
-<p>The stock system stays on the board after the installation. The stock kernel is in slot B. If the board is reset before 6.18 finishes booting, the stock system in slot B boots next (<a href="../boot_slots/">Boot slots and recovery</a>).</p>
+<p>The stock system stays on the board after the installation. The stock kernel is in slot B. If the board is reset before 7.3 finishes booting, the stock system in slot B boots next (<a href="../boot_slots/">Boot slots and recovery</a>).</p>
+<p>On a board that already had this system installed, <code>./install.sh install</code> with 7.3.10 succeeded in 117 seconds (measured on 2026-12-24, 1 run). <code>install</code> from the stock system has not been verified with 7.3 (it was run with 6.18).</p>
 <h2 id="5-verify-the-boot">5. Verify the boot<a class="headerlink" href="#5-verify-the-boot" title="Permanent link">&para;</a></h2>
 <p>When <code>install</code> ends with the message <code>installed</code>, Debian has finished booting.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>adb<span class="w"> </span>shell<span class="w">          </span><span class="c1"># run on the computer; logs in to the shell of the user debian</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>uname<span class="w"> </span>-r<span class="w">           </span><span class="c1"># run in the board's shell; prints 6.18.70+</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>uname<span class="w"> </span>-r<span class="w">           </span><span class="c1"># run in the board's shell; prints 7.3.10+</span>
 <a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>sudo<span class="w"> </span>boot-slot<span class="w">     </span><span class="c1"># prints: running from A, ...</span>
 </code></pre></div>
 <p>Next, connect to the board as described in <a href="../connections/">Connecting to the board</a> and, if needed, set up <a href="../wifi_sd/">Wi-Fi and microSD</a>.</p>
 <h2 id="update-the-kernel-and-debian">Update the kernel and Debian<a class="headerlink" href="#update-the-kernel-and-debian" title="Permanent link">&para;</a></h2>
 <p>After you rebuild the kernel or Debian, install them with the same commands.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>kernel/6.18/build.sh
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>kernel/7.3/build.sh
 <a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>rootfs/build.sh
 <a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>./install.sh<span class="w"> </span>install
 </code></pre></div>
+<p><code>rootfs.tar</code> contains the modules of one kernel only, the kernel that was built when <code>rootfs/build.sh</code> ran. To update from build artifacts made when 6.18 was the default kernel, put the archive of the SDK in <code>kernel/7.3/dl/</code> and run both <code>kernel/7.3/build.sh</code> and <code>rootfs/build.sh</code> again.</p>
 <ul>
 <li>The previous Debian installation stays as <code>/debian13.old</code>, one generation only.</li>
 <li>The new Debian takes over <code>/home</code>, the Wi-Fi settings and the SSH host keys. The update does not change the <code>/home</code> on the microSD card.</li>
 <li>Other changes to Debian (such as packages installed with <code>apt install</code>) are not carried over.</li>
 </ul>
 <h2 id="replace-only-the-kernel">Replace only the kernel<a class="headerlink" href="#replace-only-the-kernel" title="Permanent link">&para;</a></h2>
-<p><code>./install.sh kernel VERSION</code> replaces only the kernel in slot A and keeps the installed Debian. <code>VERSION</code> is <code>6.18</code> or <code>7.3</code>. For the configuration of 7.3 and its differences from 6.18, see <a href="../../technical/kernel_7.3/">The Linux 7.3 kernel</a>.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>kernel/7.3/build.sh<span class="w">        </span><span class="c1"># generates the build artifacts in build/kernel-7.3</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>./install.sh<span class="w"> </span>kernel<span class="w"> </span><span class="m">7</span>.3<span class="w">    </span><span class="c1"># replaces the kernel with Linux 7.3</span>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>./install.sh<span class="w"> </span>kernel<span class="w"> </span><span class="m">6</span>.18<span class="w">   </span><span class="c1"># goes back to Linux 6.18</span>
+<p><code>./install.sh kernel VERSION</code> replaces only the kernel in slot A and keeps the installed Debian. <code>VERSION</code> is <code>6.18</code> or <code>7.3</code>. After <code>install</code>, the board runs 7.3. For the configuration of each kernel, see <a href="../../technical/kernel_6.18/">The Linux 6.18 kernel</a> and <a href="../../technical/kernel_7.3/">The Linux 7.3 kernel</a>.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>kernel/6.18/build.sh<span class="w">       </span><span class="c1"># generates the build artifacts in build/kernel-6.18</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>./install.sh<span class="w"> </span>kernel<span class="w"> </span><span class="m">6</span>.18<span class="w">   </span><span class="c1"># replaces the kernel with Linux 6.18</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>./install.sh<span class="w"> </span>kernel<span class="w"> </span><span class="m">7</span>.3<span class="w">    </span><span class="c1"># goes back to Linux 7.3</span>
 </code></pre></div>
 <div class="admonition danger">
 <p class="admonition-title">This overwrites the kernel on the eMMC</p>
@@ -1540,7 +1543,7 @@ Before it writes, <code>kernel</code> shows what it will do and asks for confirm
 <p>It has two prerequisites.</p>
 <ul>
 <li>Debian is running from slot A. If the stock system is running, run <code>./install.sh install</code> first.</li>
-<li>The build artifacts of <code>kernel/VERSION/build.sh</code> exist (<code>kernel_signed.img</code>, <code>dtb_signed.img</code> and the modules in <code>build/kernel-VERSION</code>). <code>kernel/7.3/build.sh</code> reads the archive of Axera's SDK from <code>kernel/7.3/dl/</code>.</li>
+<li>The build artifacts of <code>kernel/VERSION/build.sh</code> exist (<code>kernel_signed.img</code>, <code>dtb_signed.img</code> and the modules in <code>build/kernel-VERSION</code>). <code>kernel/6.18/build.sh</code> reads the archive of Axera's SDK from <code>kernel/6.18/dl/</code>, so put the same archive as in <code>kernel/7.3/dl/</code> there, too.</li>
 </ul>
 <p><code>kernel</code> performs the following steps in this order.</p>
 <ol>
@@ -1556,7 +1559,7 @@ Before it writes, <code>kernel</code> shows what it will do and asks for confirm
 <ul>
 <li><code>kernel</code> does not change slot B. In Debian, it changes only <code>/lib/modules</code>.</li>
 <li>A backup made by <code>kernel</code> contains <code>12-dtb.img</code>, <code>14-kernel.img</code> and <code>modules-RELEASE.tar</code> (the modules of the kernel before the write). A kernel must be used with the modules of the same build. When this backup is given to <code>restore</code>, it writes all three back.</li>
-<li><code>install</code> always writes the kernel in <code>build/kernel-6.18</code> and replaces Debian with the contents of <code>rootfs.tar</code>. After <code>install</code>, the kernel is 6.18 again, and the modules added by <code>kernel</code> are not carried over.</li>
+<li><code>install</code> always writes the kernel in <code>build/kernel-7.3</code> and replaces Debian with the contents of <code>rootfs.tar</code>. After <code>install</code>, the kernel is 7.3 again, and the modules added by <code>kernel</code> (such as the modules of 6.18) are not carried over.</li>
 </ul>
 <h2 id="restore-the-stock-kernel">Restore the stock kernel<a class="headerlink" href="#restore-the-stock-kernel" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>./install.sh<span class="w"> </span>restore<span class="w"> </span>backups/DATE
@@ -1581,6 +1584,14 @@ Before it writes, <code>kernel</code> shows what it will do and asks for confirm
 <tr>
 <td><code>this board has other partitions than the LLM630 Compute Kit</code></td>
 <td>The partition layout does not match that of the LLM630 Compute Kit. <code>install.sh</code> cannot be used on this board.</td>
+</tr>
+<tr>
+<td><code>does not have the modules of build/kernel-7.3 (7.3.10+): run rootfs/build.sh after kernel/7.3/build.sh</code> (after the path of <code>rootfs.tar</code>; the parentheses contain the release of the kernel that was built)</td>
+<td>The modules in <code>build/rootfs/rootfs.tar</code> do not match the modules of the kernel build that <code>install</code> writes (<code>build/kernel-7.3</code>). A <code>rootfs.tar</code> built when 6.18 was the default kernel, or built before the kernel was built again, gives this message. Nothing was transferred to the board. Run <code>rootfs/build.sh</code> again (first <code>kernel/7.3/build.sh</code> if the kernel is not built).</td>
+</tr>
+<tr>
+<td><code>is not a complete tar file: run rootfs/build.sh</code> (after the path of <code>rootfs.tar</code>)</td>
+<td><code>build/rootfs/rootfs.tar</code> cannot be read to its end. The build may have stopped before it finished, or the file may be damaged. Nothing was transferred to the board. Run <code>rootfs/build.sh</code> again.</td>
 </tr>
 <tr>
 <td><code>less than 4 GB free</code></td>

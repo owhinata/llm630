@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Development guide for running Linux 6.18 and Debian 13 on the M5Stack LLM630 Compute Kit">
+        <meta name="description" content="Development guide for running Linux 7.3 and Debian 13 on the M5Stack LLM630 Compute Kit">
       
       
       
@@ -1436,7 +1436,7 @@
 
 
 <h1 id="the-debian-root-file-system">The Debian root file system<a class="headerlink" href="#the-debian-root-file-system" title="Permanent link">&para;</a></h1>
-<p>The system that the 6.18 kernel boots is a Debian 13 built by this repository from only the packages that are needed. It is located in the directory <code>/debian13</code>, in the same partition as the stock system (Ubuntu 22.04). The stock system is not deleted, so when 6.18 cannot boot, the stock system can boot as it is. This page explains why Debian was selected, where it is located, how it is built and what it contains.</p>
+<p>The system that the kernel in slot A (Linux 7.3 by default) boots is a Debian 13 built by this repository from only the packages that are needed. It is located in the directory <code>/debian13</code>, in the same partition as the stock system (Ubuntu 22.04). The stock system is not deleted, so when the kernel in slot A cannot boot, the stock system can boot as it is. This page explains why Debian was selected, where it is located, how it is built and what it contains.</p>
 <p>The installation steps are in <a href="../../setup/getting_started/">Build and install</a>.</p>
 <h2 id="candidates-and-selection">Candidates and selection<a class="headerlink" href="#candidates-and-selection" title="Permanent link">&para;</a></h2>
 <p>There are two principles: install only the libraries that are needed, and build apps as GStreamer pipelines.</p>
@@ -1509,7 +1509,7 @@
 </table>
 <h2 id="location-and-boot">Location and boot<a class="headerlink" href="#location-and-boot" title="Permanent link">&para;</a></h2>
 <pre class="mermaid"><code>flowchart LR
-  KA["Slot A&lt;br&gt;Linux 6.18 and the init&lt;br&gt;program inside it"]
+  KA["Slot A&lt;br&gt;Linux 7.3 and the init&lt;br&gt;program inside it"]
   KB["Slot B&lt;br&gt;Stock Linux 4.19"]
   subgraph P16["Root file system partition of the eMMC mmcblk0p16"]
     direction TB
@@ -1524,7 +1524,7 @@
   DEB -- "mounted as /home" --&gt; SD</code></pre>
 <ul>
 <li>There is one root file system partition, and the two slots share it. Debian does not require repartitioning.</li>
-<li>The <code>init</code> program of the initramfs built into the 6.18 kernel (<a href="https://github.com/owhinata/llm630/blob/2310fe161fab111f058e3df9bdacf9067b7ccb1d/kernel/6.18/initramfs/init.c">init.c</a>) selects the system to boot. <code>init</code> mounts the partition read-only. If <code>/debian13</code> contains systemd, <code>init</code> remounts the partition read-write and makes <code>/debian13</code> the root. If not, it boots the stock system, still read-only.</li>
+<li>The <code>init</code> program of the initramfs built into the 7.3 kernel (<a href="https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/initramfs/init.c">init.c</a>) selects the system to boot. The 6.18 kernel also contains an <code>init</code> with the same content. <code>init</code> mounts the partition read-only. If <code>/debian13</code> contains systemd, <code>init</code> remounts the partition read-write and makes <code>/debian13</code> the root. If not, it boots the stock system, still read-only.</li>
 <li>If <code>init</code> fails, the kernel panics, and the board boots again from <a href="../../setup/boot_slots/">the other slot</a>. The reason for the failure is recorded in the kernel log.</li>
 <li>The stock kernel (slot B) boots the stock system as before. From the stock system, <code>/debian13</code> appears as an ordinary directory.</li>
 </ul>
@@ -1533,12 +1533,12 @@
 <p>If the partition itself is damaged, neither Debian nor the stock system boots. The boot slots can recover only from problems with the kernel and the device tree.</p>
 </div>
 <h2 id="build-process">Build process<a class="headerlink" href="#build-process" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>kernel/6.18/build.sh<span class="w">   </span><span class="c1"># run once first: the drivers and the SDK's libraries</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>kernel/7.3/build.sh<span class="w">    </span><span class="c1"># run once first: the drivers and the SDK's libraries</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>rootfs/build.sh<span class="w">        </span><span class="c1"># about 5 minutes from the second run. The build output is build/rootfs/rootfs.tar</span>
 </code></pre></div>
 <p>The first run of <code>rootfs/build.sh</code> also builds ONNX Runtime. In the measurement of 2026-12-23, on a computer with 16 cores (6 parallel jobs), this build took about 14 minutes (837 seconds, not including the download of the source). A later run on the same day took 270 seconds.</p>
 <pre class="mermaid"><code>flowchart LR
-  K["Build output of kernel/6.18/build.sh&lt;br&gt;Modules, the SDK's libraries"] --&gt; ADD["Collects the files that are not&lt;br&gt;from Debian packages"]
+  K["Build output of kernel/7.3/build.sh&lt;br&gt;Modules, the SDK's libraries"] --&gt; ADD["Collects the files that are not&lt;br&gt;from Debian packages"]
   F["rootfs/files/&lt;br&gt;Configuration files"] --&gt; ADD
   G["rootfs/gst_axera/&lt;br&gt;GStreamer elements"] --&gt; ADD
   O["rootfs/onnxruntime/&lt;br&gt;ONNX Runtime, onnxruntime_perf_test"] --&gt; ADD
@@ -1547,9 +1547,9 @@
   PK["rootfs/packages&lt;br&gt;List of packages"] --&gt; MM
   MM --&gt; TAR["build/rootfs/rootfs.tar"]
   TAR --&gt; INS["install.sh&lt;br&gt;Unpacks it to /debian13 on the board"]</code></pre>
-<p><a href="https://github.com/owhinata/llm630/blob/e7b5bf4bd9951ac234f36db07919c06c3cdba448/rootfs/build.sh">rootfs/build.sh</a> does the following in order.</p>
+<p><a href="https://github.com/owhinata/llm630/blob/d700a411a7aafb3cab60233731c6f47cc05adb9f/rootfs/build.sh">rootfs/build.sh</a> does the following in order.</p>
 <ol>
-<li>It collects the files that are not part of Debian packages: the configuration files in <code>rootfs/files/</code>, the 6.18 modules, the SDK's libraries (placed in <code>/opt/axera/lib</code>), the built GStreamer elements (<a href="../gstreamer_elements/">GStreamer element internals</a>), the built <a href="#onnx-runtime">ONNX Runtime</a> and the SSH public key.</li>
+<li>It collects the files that are not part of Debian packages: the configuration files in <code>rootfs/files/</code>, the 7.3 modules, the SDK's libraries (placed in <code>/opt/axera/lib</code>), the built GStreamer elements (<a href="../gstreamer_elements/">GStreamer element internals</a>), the built <a href="#onnx-runtime">ONNX Runtime</a> and the SSH public key.</li>
 <li>In a Docker container, <code>mmdebstrap</code> builds a Debian for arm64. It installs only the packages in <a href="https://github.com/owhinata/llm630/blob/678bd66c8f6b4dd0ee16e3aba14bbb633bae9805/rootfs/packages">rootfs/packages</a> and their dependencies. It does not install recommended packages.</li>
 <li>It unpacks the collected files and regenerates the module dependencies (<code>depmod</code>) and the library cache (<code>ldconfig</code>). It locks root and creates the group <code>axera</code> and the user <code>debian</code>. It deletes the SSH host keys.</li>
 <li>
@@ -1559,6 +1559,8 @@
 <p>The arm64 programs run in QEMU inside the container. QEMU is registered (binfmt_misc) only inside the container, and nothing is registered on the computer. This method uses a feature of Linux 6.7 and later, so the computer needs a kernel of version 6.7 or later.</p>
 </li>
 <li>The image of this container is also used to cross-compile the apps, so that they are built with the same versions of the compiler and the libraries as on the board (<a href="../../development/app_basics/">Build and run an app</a>).</li>
+<li><code>rootfs.tar</code> contains the modules of only one kernel (7.3). Before it writes anything, <code>install.sh install</code> verifies that the modules in <code>rootfs.tar</code> match the modules of the kernel build that it writes (<code>build/kernel-7.3</code>). If they do not, <code>install.sh</code> exits without writing anything. Run <code>rootfs/build.sh</code> again after <code>kernel/7.3/build.sh</code>.</li>
+<li>The GStreamer elements are built with the headers and libraries of the SDK whose libraries are copied (<code>kernel/7.3/work/axera-sdk</code>). <code>rootfs/build.sh</code> passes the path of this SDK to CMake on every run.</li>
 <li><code>rootfs.tar</code> contains Axera's files, so it may not be redistributed.</li>
 </ol>
 <h3 id="installed-packages">Installed packages<a class="headerlink" href="#installed-packages" title="Permanent link">&para;</a></h3>
@@ -1705,7 +1707,7 @@
 </table>
 <ul>
 <li><code>boot-good.service</code> runs after the loading of the modules, SSH, adbd and NetworkManager. If the board is reset before the boot-success flag is set, the stock system boots next (<a href="../../setup/boot_slots/">Boot slots and recovery</a>).</li>
-<li>The 6.18 kernel resets the board if no process has opened the watchdog about 5 minutes after boot. On Debian, systemd opens the watchdog, so this reset does not occur.</li>
+<li>The kernel in slot A resets the board if no process has opened the watchdog about 5 minutes after boot. On Debian, systemd opens the watchdog, so this reset does not occur.</li>
 <li>The messages of Axera's libraries are recorded in the journal (<code>journalctl _COMM=PROGRAM</code>).</li>
 </ul>
 <h2 id="home-and-microsd">/home and microSD<a class="headerlink" href="#home-and-microsd" title="Permanent link">&para;</a></h2>
@@ -1754,7 +1756,7 @@
 </table>
 <p>To keep a package, add it to <code>rootfs/packages</code> and rebuild the root file system.</p>
 <h2 id="boot-time">Boot time<a class="headerlink" href="#boot-time" title="Permanent link">&para;</a></h2>
-<p>Both values were measured on 2026-12-20.</p>
+<p>The date and the kernel version of each measurement are in the Conditions column.</p>
 <table>
 <thead>
 <tr>
@@ -1767,12 +1769,17 @@
 <tr>
 <td>Until boot is complete</td>
 <td>About 21 seconds. No failed services</td>
-<td>With only the build output of <code>rootfs/build.sh</code> unpacked to <code>/debian13</code></td>
+<td>2026-12-20, Linux 6.18. With only the build output of <code>rootfs/build.sh</code> unpacked to <code>/debian13</code></td>
 </tr>
 <tr>
 <td>Until SSH can connect</td>
 <td>About 25 seconds</td>
-<td>The first test in which the kernel booted <code>/debian13</code> directly</td>
+<td>2026-12-20, Linux 6.18. The first test in which the kernel booted <code>/debian13</code> directly</td>
+</tr>
+<tr>
+<td>Until boot is complete (<code>systemd-analyze</code>)</td>
+<td>18.3 seconds (kernel 2.5 seconds + user space 15.9 seconds). No failed units. The 14 modules were loaded, and <code>/home</code> was on the microSD card</td>
+<td>2026-12-24, Linux 7.3.10. After <code>./install.sh install</code> of a <code>rootfs.tar</code> that contains only the 7.3.10 modules. An update of a board that already had this system</td>
 </tr>
 </tbody>
 </table>

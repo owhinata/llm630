@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Development guide for running Linux 6.18 and Debian 13 on the M5Stack LLM630 Compute Kit">
+        <meta name="description" content="Development guide for running Linux 7.3 and Debian 13 on the M5Stack LLM630 Compute Kit">
       
       
       
@@ -1464,7 +1464,7 @@
 
 
 <h1 id="thermal-throttling">Thermal throttling<a class="headerlink" href="#thermal-throttling" title="Permanent link">&para;</a></h1>
-<p>This page explains the temperature of the SoC under a sustained heavy load, and the mechanism that lowers the CPU and NPU frequencies when the temperature rises (thermal throttling). In a measurement with a heat sink attached, the temperature stabilized at around 98 °C when object detection and video streaming ran for about 15 minutes. The upper limit of the SoC is 125 °C. The kernel lowers the frequencies from 105 °C and shuts down the board at 120 °C.</p>
+<p>This page explains the temperature of the SoC under a sustained heavy load, and the mechanism that lowers the CPU and NPU frequencies when the temperature rises (thermal throttling). In a measurement with Linux 6.18 and a heat sink attached, the temperature stabilized at around 98 °C when object detection and video streaming ran for about 15 minutes. The upper limit of the SoC is 125 °C. The kernel lowers the frequencies from 105 °C and shuts down the board at 120 °C.</p>
 <p>In the measurements, lowering the frequencies hardly lowered the temperature. We assume that this is because the voltage is not changed (a guess). The settings therefore start throttling at a temperature (105 °C) at which the normal load is not throttled.</p>
 <pre class="mermaid"><code>flowchart LR
   T["Temperature sensor of the SoC"] --&gt; Z["thermal zone&lt;br&gt;soc-thermal"]
@@ -1544,7 +1544,7 @@
 <h3 id="cpu">CPU<a class="headerlink" href="#cpu" title="Permanent link">&para;</a></h3>
 <p>The cpufreq governor is <code>performance</code>. Without throttling, the CPU always runs at the highest frequency. No voltages are specified.</p>
 <h3 id="npu">NPU<a class="headerlink" href="#npu" title="Permanent link">&para;</a></h3>
-<p>Axera's NPU driver registers a mechanism that changes the frequency (devfreq) by calling an OSAL function. On 6.18, <a href="https://github.com/owhinata/llm630/blob/2764fd0edf1d8f54da2e61fc700caf4f9907b6d9/kernel/6.18/axera_osal/osal_dev.c#L617-L754">the OSAL handles this call</a> and creates a kernel devfreq device.</p>
+<p>Axera's NPU driver registers a mechanism that changes the frequency (devfreq) by calling an OSAL function. On the kernels of this repository (7.3 and 6.18), <a href="https://github.com/owhinata/llm630/blob/2764fd0edf1d8f54da2e61fc700caf4f9907b6d9/kernel/6.18/axera_osal/osal_dev.c#L617-L754">the OSAL handles this call</a> and creates a kernel devfreq device.</p>
 <ul>
 <li>This applies only to blocks whose device tree node has <code>#cooling-cells</code>. Currently, that is only the NPU.</li>
 <li>The governor is set to <code>performance</code>. The driver requests <code>userspace</code>. However, <code>userspace</code> keeps the last frequency that was set, so the frequency did not return when the temperature fell (verified on 2026-12-21).</li>
@@ -1589,7 +1589,7 @@
 <p class="admonition-title">Do not write 120000 or more</p>
 <p>The settings shut down the board when 120 °C or more is emulated.</p>
 </div>
-<p>The behavior was verified with this method on 2026-12-21. A check on 2026-12-22 with 6.18.70 gave the same result.</p>
+<p>The behavior was verified with this method on 2026-12-21. A check on 2026-12-22 with 6.18.70 gave the same result. A check on 2026-12-23 with 7.3.10 also gave the same result (<a href="../kernel_7.3/#test-results">The Linux 7.3 kernel</a>).</p>
 <table>
 <thead>
 <tr>
@@ -1618,7 +1618,7 @@
 </table>
 <p>When 107 °C was kept, the CPU stayed at 800 MHz. This is because the frequency does not go down to the next step unless the temperature keeps rising.</p>
 <h2 id="measurements">Measurements<a class="headerlink" href="#measurements" title="Permanent link">&para;</a></h2>
-<p>All measurements were made on 2026-12-21 with a heat sink attached. The room temperature was not measured. The load was <a href="../../development/webrtc_detect/">webrtc_detect</a>: detection with YOLO26s (640 × 640), H.264 encoding at 1280 × 720 and sending over WebRTC. The receiver was a headless Chrome.</p>
+<p>All measurements were made on 2026-12-21 with Linux 6.18 and a heat sink attached. They were not repeated with Linux 7.3. The room temperature was not measured. The load was <a href="../../development/webrtc_detect/">webrtc_detect</a>: detection with YOLO26s (640 × 640), H.264 encoding at 1280 × 720 and sending over WebRTC. The receiver was a headless Chrome.</p>
 <h3 id="without-throttling">Without throttling<a class="headerlink" href="#without-throttling" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -1723,7 +1723,7 @@
 </ul>
 <h2 id="differences-from-the-stock-kernel">Differences from the stock kernel<a class="headerlink" href="#differences-from-the-stock-kernel" title="Permanent link">&para;</a></h2>
 <p>The stock 4.19 device tree has temperature thresholds, but does not specify what to throttle (cooling-maps). The stock kernel itself does not lower the frequencies. On the stock system, we assume that the apps that use Axera's library lower the frequencies (this comes from examining the library; the behavior is unverified).</p>
-<p>On 6.18, the kernel throttles the frequencies and does not depend on the apps.</p>
+<p>On the kernels of this repository (7.3 and 6.18), the kernel throttles the frequencies and does not depend on the apps.</p>
 <h2 id="unverified-items">Unverified items<a class="headerlink" href="#unverified-items" title="Permanent link">&para;</a></h2>
 <ul>
 <li>The room temperature was not measured. In a hot room, the temperature will probably rise further (a guess).</li>

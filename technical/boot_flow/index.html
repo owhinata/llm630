@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="M5Stack LLM630 Compute Kit で Linux 6.18 と Debian 13 を動作させる開発環境のガイド">
+        <meta name="description" content="M5Stack LLM630 Compute Kit で Linux 7.3 と Debian 13 を動作させる開発環境のガイド">
       
       
       
@@ -1408,7 +1408,7 @@
 <pre class="mermaid"><code>flowchart TB
   ROM["ROM"] --&gt; SPL["SPL&lt;br&gt;起動スロットを選択する"]
   SPL --&gt; FW["ATF、OP-TEE、U-Boot"]
-  FW -- "スロット A" --&gt; KA["dtb、kernel を読み込む&lt;br&gt;Linux 6.18"]
+  FW -- "スロット A" --&gt; KA["dtb、kernel を読み込む&lt;br&gt;Linux 7.3"]
   FW -- "スロット B" --&gt; KB["dtb_b、kernel_b を読み込む&lt;br&gt;出荷時の Linux 4.19"]
   KA --&gt; INIT["initramfs の init&lt;br&gt;rootfs のパーティションをマウントする"]
   INIT -- "/debian13 に systemd がある" --&gt; DEB["Debian 13（systemd）"]
@@ -1420,11 +1420,11 @@
 <li><strong>ROM、SPL</strong>: SoC の ROM が、eMMC の <code>spl</code> のパーティションから SPL を読み込みます。SPL が起動スロットを選択します。</li>
 <li><strong>ATF、OP-TEE、U-Boot</strong>: SPL の後に、この 3 つが実行されます。</li>
 <li><strong>U-Boot</strong>: スロット A のときは <code>dtb</code> と <code>kernel</code>、スロット B のときは <code>dtb_b</code> と <code>kernel_b</code> のパーティションを読み込みます。ヘッダーを検証し、イメージを展開して、カーネルを起動します。U-Boot は、選択されたスロットを環境変数 <code>bootsystem</code> に保存します。</li>
-<li><strong>カーネル</strong>: 6.18 のカーネルは、<a href="../kernel_6.18/">組み込みのコマンドライン</a>で起動します。ルートファイルシステムは、カーネルに組み込んだ initramfs のプログラム <code>init</code> が選択します。</li>
+<li><strong>カーネル</strong>: スロット A のカーネル（7.3。6.18 も同じ）は、<a href="../kernel_6.18/">組み込みのコマンドライン</a>で起動します。ルートファイルシステムは、カーネルに組み込んだ initramfs のプログラム <code>init</code> が選択します。</li>
 <li><strong>init</strong>: <code>rootfs</code> のパーティションをマウントします。<code>/debian13</code> に Debian があれば、<code>/debian13</code> をルートファイルシステムにして、<code>systemd</code> を起動します。</li>
 <li><strong>Debian</strong>: <code>systemd</code> がドライバーを読み込み、<code>/dev/watchdog</code> を開きます。最後に、<code>boot-good.service</code> が起動成功フラグを設定します。</li>
 </ol>
-<p>2026 年 12 月の測定では、起動に約 20 秒かかりました。</p>
+<p>起動にかかった時間は、2026 年 12 月の Linux 6.18 での測定では約 20 秒、2026-12-24 の Linux 7.3.10 での測定では 18.3 秒（<code>systemd-analyze</code>）でした。</p>
 <h2 id="起動スロットの選択">起動スロットの選択<a class="headerlink" href="#起動スロットの選択" title="Permanent link">&para;</a></h2>
 <p>起動スロットの選択に使う情報は、SoC の 1 つのレジスターにあります。このレジスターの値は、リセットでは消えず、電源を切ると消えます。Debian の <a href="https://github.com/owhinata/llm630/blob/9974aeb2fad14b09d38c1cff1c8d6eb253037b38/rootfs/files/usr/local/sbin/boot-slot"><code>boot-slot</code></a> は、このレジスターを読み書きします。</p>
 <table>
@@ -1486,7 +1486,7 @@
 <p><a href="https://github.com/owhinata/llm630/blob/9974aeb2fad14b09d38c1cff1c8d6eb253037b38/rootfs/files/etc/systemd/system/boot-good.service"><code>boot-good.service</code></a> は、ドライバーの読み込み、SSH、adb、NetworkManager の後に実行されます。起動処理がここまで進まなかった場合、その起動は失敗として扱われます。</p>
 <h3 id="出荷時のシステムの動作">出荷時のシステムの動作<a class="headerlink" href="#出荷時のシステムの動作" title="Permanent link">&para;</a></h3>
 <p>出荷時のシステムは、起動のたびに、起動スロットの選択情報を A に設定します（<code>/soc/scripts/S99checkboot systemA</code>）。そのため、スロット B から出荷時のシステムを起動しても、次の再起動ではスロット A が起動します。</p>
-<p>この動作のため、出荷時のシステムの実行中は、レジスターの値から現在の起動スロットを判定できません。出荷時のシステムでは、<code>install.sh</code> は U-Boot の環境変数 <code>bootsystem</code> で現在の起動スロットを<a href="https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/install.sh#L92-L101">判定します</a>。</p>
+<p>この動作のため、出荷時のシステムの実行中は、レジスターの値から現在の起動スロットを判定できません。出荷時のシステムでは、<code>install.sh</code> は U-Boot の環境変数 <code>bootsystem</code> で現在の起動スロットを<a href="https://github.com/owhinata/llm630/blob/25b60ea59b99c1c86ab706c6862d9c03cbccc796/install.sh#L100-L109">判定します</a>。</p>
 <p>U-Boot のソース（<a href="https://github.com/dianjixz/module_kit_uboot">dianjixz/module_kit_uboot</a>）では、U-Boot はこのレジスターの値から <code>bootsystem</code> を設定します。環境変数を書き換えても、起動スロットは切り替わりません。</p>
 <h2 id="起動に失敗したときの動作">起動に失敗したときの動作<a class="headerlink" href="#起動に失敗したときの動作" title="Permanent link">&para;</a></h2>
 <p>スロット A に 6.18、スロット B に出荷時のカーネルを書き込んだ構成で、2026-12-20 に測定しました（カーネルは 6.18.57）。</p>
@@ -1552,12 +1552,12 @@
 </table>
 <p>6.18.70 のビルドでは、13.8 MB の <code>Image</code> が 6.4 MB に、29 KB の DTB が 9 KB になりました。</p>
 <ul>
-<li>イメージは <code>build.sh sign</code> が作成します（<a href="https://github.com/owhinata/llm630/blob/2310fe161fab111f058e3df9bdacf9067b7ccb1d/kernel/6.18/build.sh#L48-L57">6.18</a>、<a href="https://github.com/owhinata/llm630/blob/a9d50d9e4601a9c758a13028c6d91fe1258296a4/kernel/4.19/build.sh#L42-L50">4.19</a>）。圧縮プログラム <code>ax_gzip</code>、署名スクリプト、テスト用の鍵は、M5Stack が <a href="https://github.com/dianjixz/module_kit_linux">dianjixz/module_kit_linux</a> で公開しているものを使用します。</li>
-<li><code>install.sh</code> は、書き込む前にマジックナンバーを確認し、この形式でないファイルは<a href="https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/install.sh#L65-L70">書き込みません</a>。</li>
+<li>イメージは <code>build.sh sign</code> が作成します（<a href="https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/build.sh#L53-L62">7.3</a>、<a href="https://github.com/owhinata/llm630/blob/2310fe161fab111f058e3df9bdacf9067b7ccb1d/kernel/6.18/build.sh#L48-L57">6.18</a>、<a href="https://github.com/owhinata/llm630/blob/a9d50d9e4601a9c758a13028c6d91fe1258296a4/kernel/4.19/build.sh#L42-L50">4.19</a>）。圧縮プログラム <code>ax_gzip</code>、署名スクリプト、テスト用の鍵は、M5Stack が <a href="https://github.com/dianjixz/module_kit_linux">dianjixz/module_kit_linux</a> で公開しているものを使用します。</li>
+<li><code>install.sh</code> は、書き込む前にマジックナンバーを確認し、この形式でないファイルは<a href="https://github.com/owhinata/llm630/blob/25b60ea59b99c1c86ab706c6862d9c03cbccc796/install.sh#L66-L71">書き込みません</a>。</li>
 <li>U-Boot のソースによると、U-Boot はヘッダーにある本体のチェックサムを常に検証し、署名はセキュアブートが有効なときだけ検証します。</li>
 </ul>
 <h2 id="出荷時のカーネルの再現">出荷時のカーネルの再現<a class="headerlink" href="#出荷時のカーネルの再現" title="Permanent link">&para;</a></h2>
-<p>6.18 を書き込む前に、出荷時の 4.19.125 のカーネルをソースから再ビルドし、ビルド方法とイメージの形式を確認しました。手順は <code>kernel/4.19/build.sh</code> にあります。6.18 を使うだけであれば、この手順は不要です。</p>
+<p>6.18 を書き込む前に、出荷時の 4.19.125 のカーネルをソースから再ビルドし、ビルド方法とイメージの形式を確認しました。手順は <code>kernel/4.19/build.sh</code> にあります。このシステムを使うだけであれば、この手順は不要です。</p>
 <p>入力は、kernel.org の 4.19.125、M5Stack のパッチ（<a href="https://github.com/dianjixz/module_kit_linux">dianjixz/module_kit_linux</a> の <code>071d313</code>）、Arm の GCC 10.3-2021.07 です。2026-12-19 に、ボードの内容（2025-03-26 のビルド）と比較しました。</p>
 <table>
 <thead>
@@ -1599,7 +1599,7 @@
 </ul>
 <h2 id="debian-の起動">Debian の起動<a class="headerlink" href="#debian-の起動" title="Permanent link">&para;</a></h2>
 <p>eMMC のパーティションは作り直せないため、Debian は専用のパーティションではなく、<code>rootfs</code> のパーティションのディレクトリ <code>/debian13</code> にインストールします。出荷時のシステムは、同じパーティションにそのまま残ります。</p>
-<p>6.18 のカーネルには、initramfs として 1 つのプログラム <a href="https://github.com/owhinata/llm630/blob/2310fe161fab111f058e3df9bdacf9067b7ccb1d/kernel/6.18/initramfs/init.c"><code>init</code></a> を組み込んでいます。<code>init</code> は、次の順に処理します。</p>
+<p>スロット A のカーネル（7.3。6.18 も同じ）には、initramfs として 1 つのプログラム <a href="https://github.com/owhinata/llm630/blob/2310fe161fab111f058e3df9bdacf9067b7ccb1d/kernel/6.18/initramfs/init.c"><code>init</code></a> を組み込んでいます。リンク先は <code>kernel/6.18</code> のファイルで、<code>kernel/7.3</code> のファイルも同じ内容です。<code>init</code> は、次の順に処理します。</p>
 <ol>
 <li><code>/dev/mmcblk0p16</code> が現れるのを待ち（最長 20 秒）、読み取り専用でマウントします。</li>
 <li><code>/debian13/usr/lib/systemd/systemd</code> があれば、パーティションを読み書き可能で再マウントし、<code>/debian13</code> をルートファイルシステムにします。</li>
@@ -1609,11 +1609,11 @@
 <p><code>init</code> は、どちらを選択したかをカーネルのログに出力します。出荷時のカーネル（スロット B）は、これまでどおり、パーティションのルートディレクトリをルートファイルシステムにします。そのため、<code>/debian13</code> があっても、出荷時のシステムが起動します。</p>
 <h2 id="安全策">安全策<a class="headerlink" href="#安全策" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>スロット B に出荷時のカーネルを残す</strong>: 出荷時のシステムがスロット A から起動している最初のインストールでは、<code>install.sh</code> は、スロット A に書き込む前に、スロット A のカーネルとデバイスツリーをスロット B にコピーします。それ以外のとき（Debian の更新など）は、スロット A に書き込む前に、スロット B のカーネルのパーティションを<a href="https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/install.sh#L194-L200">確認します</a>。確認するのは、イメージのヘッダー（マジックナンバー）があることと、内容が今回書き込むカーネルのイメージと同じでないことの 2 つです。出荷時のカーネルであることまでは確認しません（別のビルドの 6.18 が入っていても、この確認を通ります）。<code>install.sh kernel</code> も、スロット A に書き込む前に同じ確認をします。</li>
+<li><strong>スロット B に出荷時のカーネルを残す</strong>: 出荷時のシステムがスロット A から起動している最初のインストールでは、<code>install.sh</code> は、スロット A に書き込む前に、スロット A のカーネルとデバイスツリーをスロット B にコピーします。それ以外のとき（Debian の更新など）は、スロット A に書き込む前に、スロット B のカーネルのパーティションを<a href="https://github.com/owhinata/llm630/blob/25b60ea59b99c1c86ab706c6862d9c03cbccc796/install.sh#L202-L208">確認します</a>。確認するのは、イメージのヘッダー（マジックナンバー）があることと、内容が今回書き込むカーネルのイメージと同じでないことの 2 つです。出荷時のカーネルであることまでは確認しません（別のビルドのカーネルが入っていても、この確認を通ります）。<code>install.sh kernel</code> も、スロット A に書き込む前に同じ確認をします。</li>
 <li><strong>バックアップと検証</strong>: 書き込む前に、<code>install.sh install</code> は起動に関わる 15 個のパーティションを、<code>install.sh kernel</code> はスロット A の <code>dtb</code> と <code>kernel</code> の 2 個のパーティションを、PC にバックアップします。Debian がスロット A で動作しているときは、動作中のカーネルのモジュールもバックアップします。カーネルは、同じビルドのモジュールと組み合わせて使用するためです。書き込んだ後は、パーティションを読み戻してハッシュを検証します。</li>
 <li><strong>起動成功フラグは起動処理の最後に設定する</strong>: 起動が完了する前にボードがリセットされると、次の起動で出荷時のシステムに切り替わります。</li>
 <li><strong>ウォッチドッグ</strong>: カーネルは、起動から約 5 分たってもどのプロセスも <code>/dev/watchdog</code> を開かない場合、ボードをリセットします。Debian では、<code>systemd</code> が <code>/dev/watchdog</code> を開きます。<code>systemd</code> がハングしたときは 30 秒でリセットされるように<a href="https://github.com/owhinata/llm630/blob/4b595862fa4e460ab3724305b320ac6eacd7c754/rootfs/files/etc/systemd/system.conf.d/watchdog.conf">設定しています</a>。</li>
-<li><strong>ログの保存</strong>: 6.18 のカーネルは、コンソールのログを、出荷時のカーネルと同じメモリー領域（<code>ramoops</code>）に保存します。切り替わった後のシステムから、失敗した起動のログを読めます。2026-12-23 の 7.3.10 の起動の失敗では、ログは出荷時のシステムの <code>/var/lib/systemd/pstore</code> に移動されていました。</li>
+<li><strong>ログの保存</strong>: スロット A のカーネル（7.3。6.18 も同じ）は、コンソールのログを、出荷時のカーネルと同じメモリー領域（<code>ramoops</code>）に保存します。切り替わった後のシステムから、失敗した起動のログを読めます。2026-12-23 の 7.3.10 の起動の失敗では、ログは出荷時のシステムの <code>/var/lib/systemd/pstore</code> に移動されていました。</li>
 </ul>
 <p>起動スロットで復旧できるのは、カーネルとデバイスツリーの問題だけです。<code>spl</code>、<code>ddrinit</code>、<code>env</code>、<code>rootfs</code> には、予備のパーティションがありません。出荷時のシステムと Debian は同じ <code>rootfs</code> のパーティションにあるため、このパーティションが壊れると、どちらも起動しません。</p>
 <h2 id="未確認事項">未確認事項<a class="headerlink" href="#未確認事項" title="Permanent link">&para;</a></h2>

@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Development guide for running Linux 6.18 and Debian 13 on the M5Stack LLM630 Compute Kit">
+        <meta name="description" content="Development guide for running Linux 7.3 and Debian 13 on the M5Stack LLM630 Compute Kit">
       
       
       
@@ -1403,7 +1403,7 @@
 
 
 <h1 id="board-overview">Board overview<a class="headerlink" href="#board-overview" title="Permanent link">&para;</a></h1>
-<p>This page describes the hardware of the M5Stack LLM630 Compute Kit, the layout of its memory and eMMC, and the status of each feature on Linux 6.18. The camera, the NPU, the encoders, Wi-Fi, microSD and USB work on 6.18. Ethernet, Bluetooth, audio and the video decoder are untested. Display output is not supported.</p>
+<p>This page describes the hardware of the M5Stack LLM630 Compute Kit, the layout of its memory and eMMC, and the status of each feature on Linux 7.3 and 6.18. The camera, the NPU, the encoders, Wi-Fi, microSD and USB work on 7.3 and 6.18. Ethernet, Bluetooth, audio and the video decoder are untested. Display output is not supported.</p>
 <pre class="mermaid"><code>flowchart LR
   subgraph SOC["Axera AX630C"]
     direction TB
@@ -1509,7 +1509,7 @@
 <p>Linux can use 1.5 GiB of memory. Camera frames, the encoder's input and the NPU's models are placed in the CMM region (<a href="../axera_osal/">Using Axera's drivers on Linux 6.18 (OSAL)</a>).</p>
 <p>Source: <a href="https://github.com/owhinata/llm630/blob/8b2795d66809b3dc0b058c967ea32aa6ebb40f31/kernel/6.18/m5stack-llm630-compute-kit.dts#L39-L50">the <code>memory</code> node of the device tree</a></p>
 <h2 id="emmc-partitions">eMMC partitions<a class="headerlink" href="#emmc-partitions" title="Permanent link">&para;</a></h2>
-<p>The eMMC has no partition table (such as GPT). The <code>blkdevparts</code> parameter on the kernel command line defines the partitions. The 6.18 kernel also has the same partition definition <a href="https://github.com/owhinata/llm630/blob/c6b692969975f65ac203866cc8c4742c37f9e3ae/kernel/6.18/llm630.config#L12">built into its command line</a>.</p>
+<p>The eMMC has no partition table (such as GPT). The <code>blkdevparts</code> parameter on the kernel command line defines the partitions. The kernel in slot A (7.3 and 6.18) also has the same partition definition <a href="https://github.com/owhinata/llm630/blob/c6b692969975f65ac203866cc8c4742c37f9e3ae/kernel/6.18/llm630.config#L12">built into its command line</a>.</p>
 <div class="admonition warning">
 <p class="admonition-title">Do not repartition the eMMC</p>
 <p>A partition table is written to the beginning of the eMMC. The beginning of the eMMC is the <code>spl</code> partition. Writing a partition table to <code>/dev/mmcblk0</code> can therefore make the board unbootable.</p>
@@ -1603,7 +1603,7 @@
 <tbody>
 <tr>
 <td><code>dtb</code>, <code>kernel</code> (slot A)</td>
-<td>Linux 6.18</td>
+<td>Linux 7.3</td>
 </tr>
 <tr>
 <td><code>dtb_b</code>, <code>kernel_b</code> (slot B)</td>
@@ -1616,6 +1616,7 @@
 </tbody>
 </table>
 <h2 id="status-on-linux-618">Status on Linux 6.18<a class="headerlink" href="#status-on-linux-618" title="Permanent link">&para;</a></h2>
+<p>The default kernel is Linux 7.3. The tables in this section are the results measured on 6.18. On 7.3.10, the eMMC, microSD, adb, Wi-Fi, the camera, the NPU, the H.264 and JPEG encoders and the frequency limits by temperature were verified (2026-12-23, 2026-12-24). See <a href="../kernel_7.3/#test-results">The Linux 7.3 kernel</a> for the results. The read and write speeds and the Wi-Fi transfer speeds in the table were not measured on 7.3. H.265 encoding was not verified on 7.3.</p>
 <h3 id="supported-and-tested-features">Supported and tested features<a class="headerlink" href="#supported-and-tested-features" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -1709,7 +1710,7 @@
 <li><strong>StackFlow</strong>: M5Stack's LLM service does not work on Debian. Use it on the stock system.</li>
 </ul>
 <h2 id="stock-software">Stock software<a class="headerlink" href="#stock-software" title="Permanent link">&para;</a></h2>
-<p>This is the system installed on the board as shipped. It was examined on 2026-12-19 on a board in its factory state. It remains in slot B and in the root file system after 6.18 and Debian are installed.</p>
+<p>This is the system installed on the board as shipped. It was examined on 2026-12-19 on a board in its factory state. It remains in slot B and in the root file system after this system is installed.</p>
 <table>
 <thead>
 <tr>
@@ -1742,7 +1743,7 @@
 </table>
 <ul>
 <li>On the stock system, both <code>adb shell</code> and SSH log in as root (<a href="../../setup/connections/">Connecting to the board</a>).</li>
-<li>Without Debian in <code>/debian13</code> (<code>/debian13/usr/lib/systemd/systemd</code>), the 6.18 kernel boots the stock system read-only. The stock drivers, however, cannot be loaded on 6.18.</li>
+<li>Without Debian in <code>/debian13</code> (<code>/debian13/usr/lib/systemd/systemd</code>), the kernel in slot A boots the stock system read-only. The stock drivers, however, cannot be loaded on 7.3 or 6.18.</li>
 <li>The stock kernel <a href="../boot_flow/">can be rebuilt and reproduced from source</a>.</li>
 </ul>
 <h2 id="unverified-items">Unverified items<a class="headerlink" href="#unverified-items" title="Permanent link">&para;</a></h2>

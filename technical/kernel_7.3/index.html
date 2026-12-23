@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="M5Stack LLM630 Compute Kit で Linux 6.18 と Debian 13 を動作させる開発環境のガイド">
+        <meta name="description" content="M5Stack LLM630 Compute Kit で Linux 7.3 と Debian 13 を動作させる開発環境のガイド">
       
       
       
@@ -1398,13 +1398,15 @@
 
 
 <h1 id="linux-73-カーネル">Linux 7.3 カーネル<a class="headerlink" href="#linux-73-カーネル" title="Permanent link">&para;</a></h1>
-<p>このボードで Linux 7.3（kernel.org の安定版 7.3.10）を使用する構成を説明します。<a href="../kernel_6.18/">Linux 6.18 カーネル</a>と同じ構成を 7.3 に載せたもので、このページでは 6.18 との違いを説明します。2026-12-23 に、ボードでの起動と主な機能を確認しました。</p>
-<p><code>install.sh install</code>、<a href="../rootfs/">ルートファイルシステム</a>、アプリのビルドは、6.18（<code>kernel/6.18</code>）を使用します。7.3 は、6.18 のシステムをインストールしたボードで、カーネルだけを入れ替えて使用します。</p>
+<p>このボードで Linux 7.3（kernel.org の安定版 7.3.10）を使用する構成を説明します。<a href="../kernel_6.18/">Linux 6.18 カーネル</a>と同じ構成を 7.3 に載せたもので、このページでは 6.18 との違いを説明します。2026-12-23 に、ボードでの起動と主な機能を確認しました。2026-12-24 に、<code>./install.sh install</code> でのインストールと、その後の動作を確認しました（<a href="#テスト結果">テスト結果</a>）。</p>
+<p>7.3 は、このシステムの標準のカーネルです（2026-12-24 から。それまでは 6.18）。<code>install.sh install</code> が 7.3 のカーネルを書き込み、<a href="../rootfs/">ルートファイルシステム</a>は 7.3 のモジュールを含み、アプリは <code>kernel/7.3/build.sh sdk</code> が展開した SDK を使用します。6.18 は、このシステムをインストールしたボードで、<code>./install.sh kernel 6.18</code> でカーネルだけを入れ替えて使用できます。</p>
 <h2 id="ビルドとインストール">ビルドとインストール<a class="headerlink" href="#ビルドとインストール" title="Permanent link">&para;</a></h2>
-<p>Axera の SDK のアーカイブを <code>kernel/7.3/dl/</code> に置き、次を実行します。</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>kernel/7.3/build.sh<span class="w">       </span><span class="c1"># ビルド成果物は build/kernel-7.3</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>./install.sh<span class="w"> </span>kernel<span class="w"> </span><span class="m">7</span>.3<span class="w">   </span><span class="c1"># インストール済みの Debian のカーネルだけを入れ替える</span>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>./install.sh<span class="w"> </span>kernel<span class="w"> </span><span class="m">6</span>.18<span class="w">  </span><span class="c1"># 6.18 に戻す</span>
+<p>Axera の SDK のアーカイブを <code>kernel/7.3/dl/</code> に置き、次を実行します。手順の全体は、<a href="../../setup/getting_started/">ビルドとインストール</a>を参照してください。</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>kernel/7.3/build.sh<span class="w">        </span><span class="c1"># カーネル、ドライバー、SDK のライブラリ。ビルド成果物は build/kernel-7.3</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>rootfs/build.sh<span class="w">            </span><span class="c1"># 7.3 のモジュールを含む Debian</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>./install.sh<span class="w"> </span>install<span class="w">       </span><span class="c1"># 7.3 のカーネルと Debian をインストールする</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>./install.sh<span class="w"> </span>kernel<span class="w"> </span><span class="m">6</span>.18<span class="w">   </span><span class="c1"># カーネルだけを 6.18 に入れ替える（kernel/6.18/build.sh の後）</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>./install.sh<span class="w"> </span>kernel<span class="w"> </span><span class="m">7</span>.3<span class="w">    </span><span class="c1"># 7.3 に戻す</span>
 </code></pre></div>
 <div class="admonition danger">
 <p class="admonition-title">eMMC のカーネルを書き換えます</p>
@@ -1413,10 +1415,11 @@
 <p><code>install.sh kernel</code> の前提、処理の順序、エラーメッセージは、<a href="../../setup/getting_started/#カーネルだけを入れ替える">カーネルだけを入れ替える</a>を参照してください。</p>
 <ul>
 <li><code>build.sh</code> のステージは、6.18 と同じです（<a href="../kernel_6.18/#buildsh-のステージ">build.sh のステージ</a>）。</li>
-<li>6.18 と 7.3 のモジュールは、別のディレクトリ（<code>/lib/modules/6.18.70+</code>、<code>/lib/modules/7.3.10+</code>）にインストールされます。カーネルを入れ替えても、もう一方のモジュールは残ります。</li>
+<li><code>rootfs/build.sh</code> が生成する <code>rootfs.tar</code> は、7.3 のモジュールだけを含みます。<code>install.sh install</code> は、<code>rootfs.tar</code> のモジュールが、書き込むカーネルのビルド（<code>build/kernel-7.3</code>）のモジュールと一致しないときは、ボードに接続する前にエラーで終了します。比較するのは、ビルドしたカーネルのリリース名（<code>7.3.10+</code>）のディレクトリにある、すべてのモジュール（<code>.ko</code>）の内容です。<code>kernel/7.3/build.sh</code> の後に、<code>rootfs/build.sh</code> を実行し直してください。</li>
+<li>6.18 と 7.3 のモジュールは、別のディレクトリ（<code>/lib/modules/6.18.70+</code>、<code>/lib/modules/7.3.10+</code>）にインストールされます。<code>install.sh kernel</code> は、書き込むカーネルのモジュールを <code>/lib/modules</code> に追加します。カーネルを入れ替えても、もう一方のモジュールは残ります。</li>
 <li>7.3 の起動に失敗したときは、スロット B の出荷時のシステムが自動で起動します（<a href="../../setup/boot_slots/">起動スロットと復旧</a>）。</li>
 </ul>
-<p>出典: <a href="https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/install.sh#L366-L398"><code>install.sh</code></a></p>
+<p>出典: <a href="https://github.com/owhinata/llm630/blob/14031f7f11b1d1015cf17b67c94c34b9dddbdbb6/install.sh#L392-L446"><code>install.sh</code></a>（<code>install</code> と <code>kernel</code>）、<a href="https://github.com/owhinata/llm630/blob/14031f7f11b1d1015cf17b67c94c34b9dddbdbb6/install.sh#L73-L120"><code>check_rootfs()</code></a></p>
 <h2 id="618-との違い">6.18 との違い<a class="headerlink" href="#618-との違い" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1756,12 +1759,46 @@
 </tr>
 </tbody>
 </table>
+<p>標準のカーネルを 7.3 にした後の <code>./install.sh install</code> は、2026-12-24 に確認しました。条件は、このシステムをインストール済みのボード（スロット A で 7.3.10 が動作）の更新です。<code>rootfs.tar</code> は、7.3.10 のモジュールだけを含むように生成し直したものです。カーネルとデバイスツリーは、書き込む前と同じビルドです。アプリは、<code>kernel/7.3</code> の SDK でビルドし直したものです。結果は 1 回の実行のものです。</p>
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>結果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>install.sh install</code></td>
+<td>成功した（117 秒）。バックアップに、起動に関わる 15 個のパーティションと、書き込む前のカーネルのモジュール（<code>modules-7.3.10+.tar</code>）が保存された</td>
+</tr>
+<tr>
+<td>起動、モジュール</td>
+<td>Debian がスロット A から起動し、失敗したユニットはなかった。起動時間は 18.3 秒（<code>systemd-analyze</code>。カーネル 2.5 秒、ユーザー空間 15.9 秒）。起動時の 14 個のモジュールを読み込んだ。<code>/lib/modules</code> は <code>7.3.10+</code> だけ。カーネルログに <code>BUG</code>、<code>WARNING:</code>、<code>Oops</code>、<code>Call trace</code> を含む行はなかった</td>
+</tr>
+<tr>
+<td>アプリのテスト</td>
+<td>camera_detect、webrtc_detect、npu_llm は 3 個、onnxruntime_benchmark は 7 個、すべて成功</td>
+</tr>
+<tr>
+<td>H.264 エンコード（120 フレーム）</td>
+<td><code>axcamerasrc ! axh264enc</code> で 120 フレームをエンコードした。<code>ax_venc</code> の割り込みは 120 回増え、<code>clk_irq_waits</code>、<code>clk_late_stops</code>、<code>clk_atomic_stops</code> は 0 のまま</td>
+</tr>
+<tr>
+<td>連続動作（18000 フレーム）</td>
+<td><code>axcamerasrc ! axh264enc</code> で、1 回の実行で 18000 フレームをエンコードした（22 分 18 秒、平均 13.5 fps）。<code>ax_venc</code> の割り込みは 18000 回増え、<code>clk_irq_waits</code>、<code>clk_late_stops</code>、<code>clk_atomic_stops</code> は 0 のまま。SoC の温度は最高 67.3 ℃（開始の約 17 分後から終了まで、30 秒ごとに記録した値）。終了後も、失敗したユニットと、カーネルログの <code>BUG</code> を含む行はなかった</td>
+</tr>
+</tbody>
+</table>
+<p>18000 フレームの連続動作では、カメラのフレームレートが、大部分の時間で 12 fps でした。暗い部屋で、自動露出が露光時間を 80 ms に延ばしたためです。センサーの設定は 30 fps のままでした。カーネルの違いによるものではなく、6.18 でも、暗い部屋で 11〜25 fps になることを確認しています（2026-12-20）。開始から 11486 フレームの時点（12 fps の間）で、カメラの入力のフレームドロップは 0 でした（VIN の統計情報を 1 回読み取った値）。最後の約 2 分は、部屋が明るくなり、露光時間が 10 ms、フレームレートが 30 fps になりました。SoC の温度は、12 fps の間は 54.6〜57.1 ℃、30 fps になってからは 63.6 ℃ から 67.3 ℃ に上がりました。</p>
 <h2 id="未確認事項">未確認事項<a class="headerlink" href="#未確認事項" title="Permanent link">&para;</a></h2>
 <ul>
-<li>PR のレビューを受けた変更のうち、エラーが発生したときの動作。I2C の追加のリセットの解除の失敗と、<code>/lib/modules</code> を対象にしたモジュールの入れ替えの失敗は、実機で発生させていません。モジュールの入れ替えの失敗は、PC 上で失敗を模擬するテスト（<a href="https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/tests/install_modules.sh"><code>tests/install_modules.sh</code></a>）と、実機の <code>/tmp</code> のディレクトリを対象にした実行で確認しました。</li>
+<li>PR のレビューを受けた変更のうち、エラーが発生したときの動作。I2C の追加のリセットの解除の失敗と、<code>/lib/modules</code> を対象にしたモジュールの入れ替えの失敗は、実機で発生させていません。モジュールの入れ替えの失敗は、PC 上で失敗を模擬するテスト（<a href="https://github.com/owhinata/llm630/blob/14031f7f11b1d1015cf17b67c94c34b9dddbdbb6/tests/install_modules.sh"><code>tests/install_modules.sh</code></a>）と、実機の <code>/tmp</code> のディレクトリを対象にした実行で確認しました。</li>
 <li>スリープできないコンテキストからクロックの停止が要求されたときの動作と、クロックを記録できなかったときの動作。7.3.10 では、起動、アプリのテスト（4 個）、H.264 エンコード（120 フレーム）、<code>ax_venc</code> の読み込みの後に、<code>clk_atomic_stops</code> は 0 でした（2026-12-23 と 2026-12-24）。この範囲では、スリープできないコンテキストからの停止の要求は、ありませんでした。停止をワークに渡す処理そのものは、6.18.70 で、すべての停止に対して実行されました（2026-12-24）。ただし 6.18 では、スピンロックを保持した呼び出しかどうかを区別できないので、そのような呼び出しがあったかどうかは分かりません。Axera のドライバーが、確認した範囲の外の処理で、スリープできないコンテキストから停止を要求するかどうかは、確認していません。クロックを記録できなかったときの処理は、実機では一度も実行されていません。確認は PC 上のテストだけです。</li>
 <li>デバイスの解放の時点の割り込み待ち、保留を取り消した後の停止の数え方、複数の CPU からのカウンターの同時の更新。この 3 つは、実機では発生させていません。複数のデバイスが同時に停止を要求したときのカウンターの値は、PC のスレッドで確認しただけです。</li>
-<li>数分を超える連続動作。</li>
+<li>30 fps での 10 分以上の連続動作。2026-12-24 の 22 分 18 秒の連続動作は、大部分が 12 fps でした（30 fps は最後の約 2 分）。</li>
+<li>出荷時のシステムからの <code>./install.sh install</code>。7.3 のカーネルを書き込み、出荷時のカーネルをスロット B へコピーする経路は、7.3 では実行していません（2026-12-24 の確認は、このシステムをインストール済みのボードの更新です）。</li>
+<li>性能の数値（検出処理時間、トークンの生成速度など）は、7.3 では測定し直していません。</li>
 <li>有線 LAN（ケーブルを接続した通信）、Bluetooth。</li>
 <li><code>ax_vdec</code>、<code>ax_ive</code>、<code>ax_avs</code>、<code>ax_audio</code> を使用する処理。読み込みと、デバイスファイルの作成まで確認しました。</li>
 <li>6.18.70 では発生していない起動の失敗が、対策前の 7.3.10 で発生した理由。</li>

@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Development guide for running Linux 6.18 and Debian 13 on the M5Stack LLM630 Compute Kit">
+        <meta name="description" content="Development guide for running Linux 7.3 and Debian 13 on the M5Stack LLM630 Compute Kit">
       
       
       
@@ -1398,13 +1398,15 @@
 
 
 <h1 id="the-linux-73-kernel">The Linux 7.3 kernel<a class="headerlink" href="#the-linux-73-kernel" title="Permanent link">&para;</a></h1>
-<p>This page explains the configuration that runs Linux 7.3 (kernel.org's stable release 7.3.10) on this board. It is the configuration of <a href="../kernel_6.18/">the Linux 6.18 kernel</a> moved to 7.3, and this page explains the differences from 6.18. Booting on the board and the main features were verified on 2026-12-23.</p>
-<p><code>install.sh install</code>, <a href="../rootfs/">the root file system</a> and the app builds use 6.18 (<code>kernel/6.18</code>). 7.3 is used on a board that has the 6.18 system installed, by replacing only the kernel.</p>
+<p>This page explains the configuration that runs Linux 7.3 (kernel.org's stable release 7.3.10) on this board. It is the configuration of <a href="../kernel_6.18/">the Linux 6.18 kernel</a> moved to 7.3, and this page explains the differences from 6.18. Booting on the board and the main features were verified on 2026-12-23. The install with <code>./install.sh install</code> and the operation after it were verified on 2026-12-24 (<a href="#test-results">Test results</a>).</p>
+<p>7.3 is the default kernel of this system (since 2026-12-24; until then it was 6.18). <code>install.sh install</code> writes the 7.3 kernel, <a href="../rootfs/">the root file system</a> contains the modules of 7.3, and the apps use the SDK that <code>kernel/7.3/build.sh sdk</code> extracts. 6.18 can be used on a board that has this system installed, by replacing only the kernel with <code>./install.sh kernel 6.18</code>.</p>
 <h2 id="build-and-install">Build and install<a class="headerlink" href="#build-and-install" title="Permanent link">&para;</a></h2>
-<p>Put the archive of Axera's SDK in <code>kernel/7.3/dl/</code> and run the following.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>kernel/7.3/build.sh<span class="w">       </span><span class="c1"># the build artifacts are in build/kernel-7.3</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>./install.sh<span class="w"> </span>kernel<span class="w"> </span><span class="m">7</span>.3<span class="w">   </span><span class="c1"># replaces only the kernel of the installed Debian</span>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>./install.sh<span class="w"> </span>kernel<span class="w"> </span><span class="m">6</span>.18<span class="w">  </span><span class="c1"># goes back to 6.18</span>
+<p>Put the archive of Axera's SDK in <code>kernel/7.3/dl/</code> and run the following. For the complete procedure, see <a href="../../setup/getting_started/">Build and install</a>.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>kernel/7.3/build.sh<span class="w">        </span><span class="c1"># kernel, drivers and the SDK's libraries; the build artifacts are in build/kernel-7.3</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>rootfs/build.sh<span class="w">            </span><span class="c1"># Debian with the modules of 7.3</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>./install.sh<span class="w"> </span>install<span class="w">       </span><span class="c1"># installs the 7.3 kernel and Debian</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>./install.sh<span class="w"> </span>kernel<span class="w"> </span><span class="m">6</span>.18<span class="w">   </span><span class="c1"># replaces only the kernel with 6.18 (after kernel/6.18/build.sh)</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>./install.sh<span class="w"> </span>kernel<span class="w"> </span><span class="m">7</span>.3<span class="w">    </span><span class="c1"># goes back to 7.3</span>
 </code></pre></div>
 <div class="admonition danger">
 <p class="admonition-title">This overwrites the kernel on the eMMC</p>
@@ -1413,10 +1415,11 @@
 <p>For the prerequisites, the steps and the error messages of <code>install.sh kernel</code>, see <a href="../../setup/getting_started/#replace-only-the-kernel">Replace only the kernel</a>.</p>
 <ul>
 <li>The stages of <code>build.sh</code> are the same as for 6.18 (<a href="../kernel_6.18/#stages-of-buildsh">Stages of build.sh</a>).</li>
-<li>The modules of 6.18 and 7.3 are installed in separate directories (<code>/lib/modules/6.18.70+</code> and <code>/lib/modules/7.3.10+</code>). When the kernel is replaced, the modules of the other one stay.</li>
+<li>The <code>rootfs.tar</code> that <code>rootfs/build.sh</code> generates contains only the modules of 7.3. When the modules in <code>rootfs.tar</code> do not match the modules of the kernel build that it writes (<code>build/kernel-7.3</code>), <code>install.sh install</code> exits with an error before it connects to the board. It compares the content of every module (<code>.ko</code>) in the directory with the name of the release of the kernel that was built (<code>7.3.10+</code>). Run <code>rootfs/build.sh</code> again after <code>kernel/7.3/build.sh</code>.</li>
+<li>The modules of 6.18 and 7.3 are installed in separate directories (<code>/lib/modules/6.18.70+</code> and <code>/lib/modules/7.3.10+</code>). <code>install.sh kernel</code> adds the modules of the kernel that it writes to <code>/lib/modules</code>. When the kernel is replaced, the modules of the other one stay.</li>
 <li>If 7.3 fails to boot, the stock system in slot B boots automatically (<a href="../../setup/boot_slots/">Boot slots and recovery</a>).</li>
 </ul>
-<p>Source: <a href="https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/install.sh#L366-L398"><code>install.sh</code></a></p>
+<p>Source: <a href="https://github.com/owhinata/llm630/blob/14031f7f11b1d1015cf17b67c94c34b9dddbdbb6/install.sh#L392-L446"><code>install.sh</code></a> (<code>install</code> and <code>kernel</code>), <a href="https://github.com/owhinata/llm630/blob/14031f7f11b1d1015cf17b67c94c34b9dddbdbb6/install.sh#L73-L120"><code>check_rootfs()</code></a></p>
 <h2 id="differences-from-618">Differences from 6.18<a class="headerlink" href="#differences-from-618" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1756,12 +1759,46 @@
 </tr>
 </tbody>
 </table>
+<p><code>./install.sh install</code> with 7.3 as the default kernel was verified on 2026-12-24. The condition was an update of a board that already had this system installed (7.3.10 running from slot A). The <code>rootfs.tar</code> was generated again so that it contains only the modules of 7.3.10. The kernel and the device tree are the same build as before the write. The apps were built again with the SDK of <code>kernel/7.3</code>. The results are from one run.</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>install.sh install</code></td>
+<td>Succeeded (117 seconds). The backup holds the 15 partitions involved in booting and the modules of the kernel before the write (<code>modules-7.3.10+.tar</code>)</td>
+</tr>
+<tr>
+<td>Boot, modules</td>
+<td>Debian booted from slot A, and no unit failed. The boot time was 18.3 seconds (<code>systemd-analyze</code>; kernel 2.5 seconds, user space 15.9 seconds). The 14 modules of the boot were loaded. <code>/lib/modules</code> holds only <code>7.3.10+</code>. No line of the kernel log contains <code>BUG</code>, <code>WARNING:</code>, <code>Oops</code> or <code>Call trace</code></td>
+</tr>
+<tr>
+<td>App tests</td>
+<td>All tests passed: 3 each for camera_detect, webrtc_detect and npu_llm, and 7 for onnxruntime_benchmark</td>
+</tr>
+<tr>
+<td>H.264 encoding (120 frames)</td>
+<td>120 frames were encoded with <code>axcamerasrc ! axh264enc</code>. The interrupt count of <code>ax_venc</code> increased by 120, and <code>clk_irq_waits</code>, <code>clk_late_stops</code> and <code>clk_atomic_stops</code> stayed 0</td>
+</tr>
+<tr>
+<td>Continuous run (18000 frames)</td>
+<td>18000 frames were encoded with <code>axcamerasrc ! axh264enc</code> in one run (22 minutes 18 seconds, 13.5 fps on average). The interrupt count of <code>ax_venc</code> increased by 18000, and <code>clk_irq_waits</code>, <code>clk_late_stops</code> and <code>clk_atomic_stops</code> stayed 0. The SoC temperature reached at most 67.3 ℃ (values recorded every 30 seconds, from about 17 minutes after the start to the end). After the run, no unit had failed, and no line of the kernel log contained <code>BUG</code></td>
+</tr>
+</tbody>
+</table>
+<p>In the continuous run of 18000 frames, the frame rate of the camera was 12 fps for most of the time. The cause is that auto exposure lengthened the exposure time to 80 ms in a dark room. The setting of the sensor stayed at 30 fps. This does not come from the difference between the kernels: with 6.18, the frame rate has also dropped to 11 to 25 fps in a dark room (2026-12-20). At frame 11486 from the start, while the frame rate was 12 fps, the input from the camera had dropped no frames (one reading of the statistics of VIN). In the last 2 minutes or so, the room became brighter, the exposure time became 10 ms and the frame rate became 30 fps. The SoC temperature was 54.6 to 57.1 ℃ while the frame rate was 12 fps, and rose from 63.6 ℃ to 67.3 ℃ after it became 30 fps.</p>
 <h2 id="unverified-items">Unverified items<a class="headerlink" href="#unverified-items" title="Permanent link">&para;</a></h2>
 <ul>
-<li>The behavior on errors of the changes made after the review of the PR. A failure to deassert the extra I2C reset and a failure while the modules in <code>/lib/modules</code> are replaced were not produced on the board. The failure while the modules are replaced was verified on the PC with a test that simulates the failures (<a href="https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/tests/install_modules.sh"><code>tests/install_modules.sh</code></a>) and on the board with a run on a directory under <code>/tmp</code>.</li>
+<li>The behavior on errors of the changes made after the review of the PR. A failure to deassert the extra I2C reset and a failure while the modules in <code>/lib/modules</code> are replaced were not produced on the board. The failure while the modules are replaced was verified on the PC with a test that simulates the failures (<a href="https://github.com/owhinata/llm630/blob/14031f7f11b1d1015cf17b67c94c34b9dddbdbb6/tests/install_modules.sh"><code>tests/install_modules.sh</code></a>) and on the board with a run on a directory under <code>/tmp</code>.</li>
 <li>The behavior when a stop of a clock is requested from a context that cannot sleep, and the behavior when a clock cannot be recorded. With 7.3.10, <code>clk_atomic_stops</code> was 0 after the boot, the app tests (4 apps), H.264 encoding (120 frames) and loading <code>ax_venc</code> (2026-12-23 and 2026-12-24). Within this range, no stop was requested from a context that cannot sleep. The handling that passes the stop to the work was itself executed with 6.18.70, for every stop (2026-12-24). However, 6.18 cannot tell whether a call holds a spinlock, so it is unknown whether there were such calls. Whether Axera's drivers request a stop from a context that cannot sleep in processing outside the verified range was not checked. The handling of a clock that cannot be recorded has never been executed on the board. It was verified only by the test on the PC.</li>
 <li>The wait for interrupts when the device is released, the counting of a stop after a cancelled deferred stop and simultaneous updates of the counters from several CPUs. These 3 were not produced on the board. The values of the counters when several devices request a stop at the same time were verified only with threads on the PC.</li>
-<li>Continuous runs longer than a few minutes.</li>
+<li>A continuous run of 10 minutes or longer at 30 fps. Most of the continuous run of 22 minutes 18 seconds on 2026-12-24 was at 12 fps (30 fps only in the last 2 minutes or so).</li>
+<li><code>./install.sh install</code> from the stock system. The path that writes the 7.3 kernel and copies the stock kernel to slot B has not been run with 7.3 (the verification of 2026-12-24 was an update of a board that already had this system installed).</li>
+<li>The performance figures (detection time, token generation speed and others) were not measured again with 7.3.</li>
 <li>Ethernet (communication over a connected cable) and Bluetooth.</li>
 <li>Processing that uses <code>ax_vdec</code>, <code>ax_ive</code>, <code>ax_avs</code> or <code>ax_audio</code>. They were verified only as far as loading and the creation of the device files.</li>
 <li>Why the boot failure, which has not occurred with 6.18.70, occurred with 7.3.10 before the fix.</li>

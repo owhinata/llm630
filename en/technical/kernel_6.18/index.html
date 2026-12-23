@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Development guide for running Linux 6.18 and Debian 13 on the M5Stack LLM630 Compute Kit">
+        <meta name="description" content="Development guide for running Linux 7.3 and Debian 13 on the M5Stack LLM630 Compute Kit">
       
       
       
@@ -1448,8 +1448,9 @@
 
 
 <h1 id="the-linux-618-kernel">The Linux 6.18 kernel<a class="headerlink" href="#the-linux-618-kernel" title="Permanent link">&para;</a></h1>
-<p>This page explains the source structure and the build of the Linux 6.18 kernel used on this board. The base is kernel.org's stable release (currently 6.18.70). The changes for the AX630C, the device tree of this board and the Wi-Fi driver are added to it. The drivers for the camera and the NPU are Axera's drivers, <a href="../axera_osal/">relinked</a>, and are not included in the kernel source tree.</p>
-<p>The build steps are in <a href="../../setup/getting_started/">Build and install</a>.</p>
+<p>This page explains the source structure and the build of the Linux 6.18 kernel. 6.18 was the default kernel until 2026-12-24. The current default is <a href="../kernel_7.3/">the Linux 7.3 kernel</a>. The base is kernel.org's stable release (currently 6.18.70). The changes for the AX630C, the device tree of this board and the Wi-Fi driver are added to it. The drivers for the camera and the NPU are Axera's drivers, <a href="../axera_osal/">relinked</a>, and are not included in the kernel source tree.</p>
+<p>What this page explains (the source structure, the stages of <code>build.sh</code>, the device tree and the kernel configuration) applies to both 6.18 and 7.3, except where it names a version.</p>
+<p>To use 6.18, put the archive of Axera's SDK in <code>kernel/6.18/dl/</code>, run <code>kernel/6.18/build.sh</code>, and replace only the kernel with <code>./install.sh kernel 6.18</code>. To go back to 7.3, run <code>./install.sh kernel 7.3</code> (<a href="../../setup/getting_started/#replace-only-the-kernel">Replace only the kernel</a>).</p>
 <h2 id="source-structure">Source structure<a class="headerlink" href="#source-structure" title="Permanent link">&para;</a></h2>
 <pre class="mermaid"><code>flowchart LR
   ST["kernel.org's stable release&lt;br&gt;v6.18.70"] --&gt; SRC["Kernel source"]
@@ -1773,9 +1774,9 @@
 </tr>
 </tbody>
 </table>
-<p>6.18 was selected because it is a long-term support (LTS) release and because there is an example of it working on the AX630C. With every version, the challenge is that the source of Axera's drivers is not public. This was solved by relinking the object files of the SDK (<a href="../axera_osal/">Using Axera's drivers on Linux 6.18 (OSAL)</a>).</p>
-<p>Linux 7.3 can also be built with <code>kernel/7.3</code> in this repository (<a href="../kernel_7.3/">The Linux 7.3 kernel</a>). It applies the same setup as <code>kernel/6.18</code> to kernel.org's stable release <code>v7.3.10</code>. The boot was verified in slot A of the board on 2026-12-23. Of the 136 files that onekvm changes, 8 files conflicted with 7.3.10. <code>kernel/7.3/build.sh</code> applies the diff without those 8 files. Patch <a href="https://github.com/owhinata/llm630/blob/21890a3e09e7d752f15c908a0597d554f41cb2b5/kernel/7.3/patches/0003-onekvm-changes-that-conflict-with-linux-7.3.patch"><code>0003</code></a> adds the changes for 7.3 to 7 of them. The remaining file (<code>drivers/usb/dwc3/drd.c</code>) stays as it is in 7.3.10.</p>
-<p>The default kernel is still 6.18. <code>install.sh install</code>, <code>rootfs/build.sh</code> and the builds of the apps use the files of <code>kernel/6.18</code>. The projected end of maintenance is December 2028 for 6.18 and October 2028 for 7.3 (checked on kernel.org on 2026-12-23).</p>
+<p>6.18 was selected as the first target of the update (as of December 2026) because it is a long-term support (LTS) release and because there is an example of it working on the AX630C. With every version, the challenge is that the source of Axera's drivers is not public. This was solved by relinking the object files of the SDK (<a href="../axera_osal/">Using Axera's drivers on Linux 6.18 (OSAL)</a>).</p>
+<p>Linux 7.3 is built with <code>kernel/7.3</code> in this repository (<a href="../kernel_7.3/">The Linux 7.3 kernel</a>). It applies the same setup as <code>kernel/6.18</code> to kernel.org's stable release <code>v7.3.10</code>. The boot was verified in slot A of the board on 2026-12-23. Of the 136 files that onekvm changes, 8 files conflicted with 7.3.10. <code>kernel/7.3/build.sh</code> applies the diff without those 8 files. Patch <a href="https://github.com/owhinata/llm630/blob/21890a3e09e7d752f15c908a0597d554f41cb2b5/kernel/7.3/patches/0003-onekvm-changes-that-conflict-with-linux-7.3.patch"><code>0003</code></a> adds the changes for 7.3 to 7 of them. The remaining file (<code>drivers/usb/dwc3/drd.c</code>) stays as it is in 7.3.10.</p>
+<p>On 2026-12-24, the default kernel was changed to 7.3. <code>install.sh install</code>, <code>rootfs/build.sh</code> and the builds of the apps use the files of <code>kernel/7.3</code>. <code>kernel/6.18</code> remains and can be used with <code>./install.sh kernel 6.18</code>. The projected end of maintenance is December 2028 for 6.18 and October 2028 for 7.3 (checked on kernel.org on 2026-12-23).</p>
 <h2 id="unverified-items">Unverified items<a class="headerlink" href="#unverified-items" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Ethernet was verified only as far as the detection of the PHY. Communication over a connected cable was not tried.</li>

@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Development guide for running Linux 6.18 and Debian 13 on the M5Stack LLM630 Compute Kit">
+        <meta name="description" content="Development guide for running Linux 7.3 and Debian 13 on the M5Stack LLM630 Compute Kit">
       
       
       
@@ -1511,7 +1511,7 @@
 <li><strong>OSAL</strong> (<code>osal_*.c</code>): implements the functions that the drivers call, using the functions of the 6.18 kernel. It is built as <code>ax_osal.ko</code>.</li>
 <li><strong>Conversion script</strong> (<a href="https://github.com/owhinata/llm630/blob/2764fd0edf1d8f54da2e61fc700caf4f9907b6d9/kernel/6.18/axera_osal/prepare.py">prepare.py</a>): converts the SDK's objects into objects that can be linked into 6.18 modules.</li>
 </ul>
-<p>The OSAL for Linux 7.3 is separate and is in <code>kernel/7.3/axera_osal/</code>. It adds compatibility functions for the semaphore structure and the platform driver registration, both of which changed in 7.3. The clock functions (<code>osal_clk.c</code>) are the same file as for 6.18 (<a href="../kernel_7.3/#axeras-drivers">The Linux 7.3 kernel</a>).</p>
+<p>The default kernel is Linux 7.3 (since 2026-12-24). The <code>ax_osal.ko</code> and <code>ax_*.ko</code> installed in Debian are the ones that <code>kernel/7.3/build.sh</code> builds from <code>kernel/7.3/axera_osal/</code>. This page describes the OSAL for 6.18. The OSAL for 7.3 is the one for 6.18 with added compatibility functions for the semaphore structure and the platform driver registration, both of which changed in 7.3. The clock functions (<code>osal_clk.c</code>) are the same file as for 6.18 (<a href="../kernel_7.3/#axeras-drivers">The Linux 7.3 kernel</a>).</p>
 <h3 id="what-the-osal-provides">What the OSAL provides<a class="headerlink" href="#what-the-osal-provides" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -1634,10 +1634,13 @@
   P -- "converted objects, glue code" --&gt; KB["Built as&lt;br&gt;6.18 modules"]
   SRC["osal_*.c&lt;br&gt;Custom OSAL"] --&gt; KB
   KB --&gt; M["ax_osal.ko and ax_*.ko&lt;br&gt;Installed in Debian"]</code></pre>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>kernel/6.18/build.sh<span class="w">          </span><span class="c1"># build everything, including the kernel</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>kernel/6.18/build.sh<span class="w"> </span>axera<span class="w">    </span><span class="c1"># rebuild only the drivers</span>
+<p>The diagram is for 6.18. The modules for 7.3 are built in the same way from the files in <code>kernel/7.3/axera_osal/</code>.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>kernel/7.3/build.sh<span class="w">           </span><span class="c1"># the default, 7.3: build everything, including the kernel</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>kernel/7.3/build.sh<span class="w"> </span>axera<span class="w">     </span><span class="c1"># the default, 7.3: rebuild only the drivers</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>kernel/6.18/build.sh<span class="w">          </span><span class="c1"># 6.18: build everything, including the kernel</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>kernel/6.18/build.sh<span class="w"> </span>axera<span class="w">    </span><span class="c1"># 6.18: rebuild only the drivers</span>
 </code></pre></div>
-<p>The SDK's files may not be redistributed. Each user obtains them and places them in <code>kernel/6.18/dl/</code> (<a href="../../setup/getting_started/">Build and install</a>). The built modules may not be redistributed either.</p>
+<p>The SDK's files may not be redistributed. Each user obtains them and places them in <code>kernel/7.3/dl/</code>. To build 6.18, place them in <code>kernel/6.18/dl/</code> as well (<a href="../../setup/getting_started/">Build and install</a>). The built modules may not be redistributed either.</p>
 <p>At boot, Debian loads the following 14 modules in this order (<a href="https://github.com/owhinata/llm630/blob/4b595862fa4e460ab3724305b320ac6eacd7c754/rootfs/files/etc/modules-load.d/axera.conf">axera.conf</a>).</p>
 <table>
 <thead>
@@ -1753,7 +1756,7 @@
 <h2 id="use-without-root-privileges">Use without root privileges<a class="headerlink" href="#use-without-root-privileges" title="Permanent link">&para;</a></h2>
 <p>Users in the group <code>axera</code> can use the camera, the NPU and the encoders without being root. The Debian user <code>debian</code> belongs to this group.</p>
 <ul>
-<li>A udev rule (<a href="https://github.com/owhinata/llm630/blob/528092698774ce892c6c54ff96a8bbcb22518878/rootfs/files/etc/udev/rules.d/60-axera.rules">60-axera.rules</a>) sets the group of the device files to <code>axera</code>.</li>
+<li>A udev rule (<a href="https://github.com/owhinata/llm630/blob/25b60ea59b99c1c86ab706c6862d9c03cbccc796/rootfs/files/etc/udev/rules.d/60-axera.rules">60-axera.rules</a>) sets the group of the device files to <code>axera</code>.</li>
 <li>Some of Axera's drivers check for root privileges when a device is opened. In place of this check, the OSAL controls access through the permissions of the device files.</li>
 <li>At the same time, the OSAL restricts the physical memory that a non-root program can map through <code>/dev/mem</code> and the drivers to the ranges that the SDK uses (<a href="https://github.com/owhinata/llm630/blob/2764fd0edf1d8f54da2e61fc700caf4f9907b6d9/kernel/6.18/axera_osal/osal_dev.c#L222">ax_mem_allowed()</a>). The ranges are the 2.5 GiB for the drivers, 2 pages of registers, and the pages of <code>/dev/ax_os_mem</code> and <code>logctl</code>. Kernel memory cannot be mapped.</li>
 <li>The camera, the NPU and H.264 used only these ranges (verified on 2026-12-20).</li>

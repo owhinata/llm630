@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Development guide for running Linux 6.18 and Debian 13 on the M5Stack LLM630 Compute Kit">
+        <meta name="description" content="Development guide for running Linux 7.3 and Debian 13 on the M5Stack LLM630 Compute Kit">
       
       
       
@@ -1331,7 +1331,7 @@
 
 
 <h1 id="npu_llm">npu_llm<a class="headerlink" href="#npu_llm" title="Permanent link">&para;</a></h1>
-<p>This app runs the large language model (LLM) Qwen2.5 0.5B on the NPU. It uses Axera's drivers and SDK on Linux 6.18. The model is the one included in the stock system.</p>
+<p>This app runs the large language model (LLM) Qwen2.5 0.5B on the NPU. It uses Axera's drivers and SDK on the kernel of this system (Linux 7.3). The model is the one included in the stock system.</p>
 <pre class="mermaid"><code>flowchart LR
   Q["Prompt"] --&gt; ENC["encode.py&lt;br&gt;converts it to token IDs"]
   subgraph APP["npu_llm"]
@@ -1342,7 +1342,7 @@
   CPU --&gt; A["Generated text"]</code></pre>
 <p><code>encode.py</code> converts the prompt to token IDs. <code>npu_llm</code> runs the model on the NPU to compute the scores of the whole vocabulary. Then it selects the token with the highest score on the CPU. It uses the selected token as the next input and repeats these steps. Generation ends when an end token is selected or when the number of tokens reaches a limit.</p>
 <h2 id="performance">Performance<a class="headerlink" href="#performance" title="Permanent link">&para;</a></h2>
-<p>Measured on 2026-12-20 with four prompts (36 to 198 input tokens) and 270 generated tokens in total. Compared with Axera's inference engine on the stock kernel (Linux 4.19), every selected token was identical. The scores of the whole vocabulary, compared by their hash values, were also identical.</p>
+<p>Measured on 2026-12-20 on Linux 6.18 with four prompts (36 to 198 input tokens) and 270 generated tokens in total. Compared with Axera's inference engine on the stock kernel (Linux 4.19), every selected token was identical. The scores of the whole vocabulary, compared by their hash values, were also identical.</p>
 <table>
 <thead>
 <tr>
@@ -1364,7 +1364,7 @@
 </tr>
 </tbody>
 </table>
-<p>In our measurement, loading the model took about 12 seconds. We did not measure M5Stack's LLM service, so there is no comparison with it.</p>
+<p>In our measurement, loading the model took about 12 seconds. We did not measure M5Stack's LLM service, so there is no comparison with it. We have not measured the performance again on Linux 7.3, but the three tests of the app passed on 7.3.10 (2026-12-24).</p>
 <h2 id="build-and-run">Build and run<a class="headerlink" href="#build-and-run" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nb">source</span><span class="w"> </span>apps/llm630.sh
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>llm630<span class="w"> </span>cmake<span class="w"> </span>-G<span class="w"> </span>Ninja<span class="w"> </span>-S<span class="w"> </span>apps/npu_llm<span class="w"> </span>-B<span class="w"> </span>build/npu_llm

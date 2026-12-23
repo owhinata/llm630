@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Development guide for running Linux 6.18 and Debian 13 on the M5Stack LLM630 Compute Kit">
+        <meta name="description" content="Development guide for running Linux 7.3 and Debian 13 on the M5Stack LLM630 Compute Kit">
       
       
       
@@ -1437,7 +1437,8 @@
 <h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../../setup/getting_started/">Build and install</a> is complete, and a board that runs Debian is connected by USB.</li>
-<li>You have run <code>kernel/6.18/build.sh</code>. Apps use the headers and libraries that this script extracts from the SDK. To extract only the SDK's headers and libraries, run <code>kernel/6.18/build.sh sdk</code>.</li>
+<li>You have run <code>kernel/7.3/build.sh</code>. Apps use the headers and libraries that this script extracts from the SDK to <code>kernel/7.3/work/axera-sdk</code>. To extract only the SDK's headers and libraries, run <code>kernel/7.3/build.sh sdk</code>.</li>
+<li>The SDK's directory is stored in the CMake cache variable <code>AX_SDK_DIR</code>. A build directory created when Linux 6.18 was the default keeps using <code>kernel/6.18/work/axera-sdk</code> until you run <code>llm630 cmake -U AX_SDK_DIR build/NAME</code>.</li>
 </ul>
 <h2 id="the-llm630-command">The llm630 command<a class="headerlink" href="#the-llm630-command" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nb">source</span><span class="w"> </span>apps/llm630.sh<span class="w">                                      </span><span class="c1"># once per shell; works in bash and zsh</span>
