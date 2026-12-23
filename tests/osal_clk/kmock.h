@@ -3,15 +3,20 @@
  * What the osal_clk.c of kernel/6.18/axera_osal and kernel/7.3/axera_osal uses of the kernel,
  * for a test on the computer. tests/osal_clk.sh puts this file in place of every <linux/...>
  * header of that file.
- * There is one thread, and time passes only where the code under test sleeps or the test
- * says so. test.c has the other side of these functions.
+ * Time passes only where the code under test sleeps or the test says so. The other side of
+ * these functions is in test.c, which has one thread and one device, and in count.c, which
+ * has a thread for each of several devices.
  */
 #ifndef TESTS_OSAL_CLK_KMOCK_H_
 #define TESTS_OSAL_CLK_KMOCK_H_
 
 #include <errno.h>
+#include <pthread.h>
+#include <stdarg.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 /*
  * The one option that the file asks for. With it the kernel counts preemption, and in_atomic()
@@ -55,14 +60,19 @@ static inline void list_del(struct list_head *entry)
 	entry->next->prev = entry->prev;
 }
 
-/* A lock that is taken twice, or held where the kernel may sleep, fails the test. */
+/*
+ * A lock that is taken twice, or held where the kernel may sleep, fails the test. With
+ * several threads it is the mutex that keeps the others out.
+ */
 typedef struct {
 	bool held;
+	pthread_mutex_t mutex;
 } spinlock_t;
-#define DEFINE_SPINLOCK(name) spinlock_t name
+#define DEFINE_SPINLOCK(name) spinlock_t name = { false, PTHREAD_MUTEX_INITIALIZER }
 void kmock_lock(spinlock_t *lock);
 void kmock_unlock(spinlock_t *lock);
-#define spin_lock_init(lock) ((lock)->held = false)
+#define spin_lock_init(lock) \
+	((lock)->held = false, (void)pthread_mutex_init(&(lock)->mutex, NULL))
 #define spin_lock_irqsave(lock, flags) ((flags) = 0, kmock_lock(lock))
 #define spin_unlock_irqrestore(lock, flags) ((void)(flags), kmock_unlock(lock))
 bool in_atomic(void);
@@ -119,7 +129,64 @@ bool __clk_is_enabled(struct clk *clk);
 int clk_set_rate(struct clk *clk, unsigned long rate);
 unsigned long clk_get_rate(struct clk *clk);
 
-#define module_param(name, type, perm)
+/* A number that several processors may count at once. */
+typedef struct {
+	int counter;
+} atomic_t;
+#define ATOMIC_INIT(value) { (value) }
+static inline void atomic_inc(atomic_t *v)
+{
+	__atomic_fetch_add(&v->counter, 1, __ATOMIC_SEQ_CST);
+}
+static inline int atomic_read(const atomic_t *v)
+{
+	return __atomic_load_n(&v->counter, __ATOMIC_SEQ_CST);
+}
+
+/*
+ * A parameter of the module that has its own function for reading. A test reads it as
+ * /sys/module/ax_osal/parameters does: kmock_param_read(&kmock_param_<name>).
+ */
+#define PAGE_SIZE 4096
+struct kernel_param;
+struct kernel_param_ops {
+	int (*set)(const char *value, const struct kernel_param *kp);
+	int (*get)(char *buffer, const struct kernel_param *kp);
+};
+struct kernel_param {
+	const char *name;
+	const struct kernel_param_ops *ops;
+	void *arg;
+};
+#define module_param_cb(name, ops, arg, perm) \
+	static const struct kernel_param kmock_param_##name __attribute__((unused)) = \
+		{ #name, ops, arg }
+__attribute__((format(printf, 3, 4)))
+static inline int scnprintf(char *buffer, size_t size, const char *format, ...)
+{
+	va_list args;
+	int n;
+
+	va_start(args, format);
+	n = vsnprintf(buffer, size, format, args);
+	va_end(args);
+	if (n < 0)
+		return 0;
+	return (size_t)n < size ? n : (int)size - 1;
+}
+/* The number that the parameter shows, or -1 when it is not one line with one number. */
+static inline long kmock_param_read(const struct kernel_param *kp)
+{
+	char page[PAGE_SIZE];
+	char *end;
+	int n = kp->ops->get(page, kp);
+	unsigned long value;
+
+	if (n < 2 || n >= PAGE_SIZE || page[n - 1] != '\n' || page[n] != '\0')
+		return -1;
+	value = strtoul(page, &end, 10);
+	return end == page + n - 1 ? (long)value : -1;
+}
 #define MODULE_PARM_DESC(name, text)
 #define EXPORT_SYMBOL(name)
 

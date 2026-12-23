@@ -4,6 +4,7 @@
  * kernel/6.18 and kernel/7.3 have the same file.
  */
 
+#include <linux/atomic.h>
 #include <linux/clk.h>
 #include <linux/clk-provider.h>
 #include <linux/delay.h>
@@ -16,6 +17,7 @@
 #include <linux/ktime.h>
 #include <linux/list.h>
 #include <linux/module.h>
+#include <linux/moduleparam.h>
 #include <linux/platform_device.h>
 #include <linux/preempt.h>
 #include <linux/slab.h>
@@ -60,17 +62,32 @@ struct ax_clk_owner {
 static LIST_HEAD(ax_clk_owners);
 static DEFINE_SPINLOCK(ax_clk_owners_lock);
 
-static unsigned int clk_irq_waits;
-module_param(clk_irq_waits, uint, 0444);
+/*
+ * The counters are the module's, for the clocks of all devices, and two of those may stop on
+ * two processors at once. /sys/module/ax_osal/parameters shows them.
+ */
+static int ax_clk_count_get(char *buffer, const struct kernel_param *kp)
+{
+	const atomic_t *count = kp->arg;
+
+	return scnprintf(buffer, PAGE_SIZE, "%u\n", (unsigned int)atomic_read(count));
+}
+
+static const struct kernel_param_ops ax_clk_count_ops = {
+	.get = ax_clk_count_get,
+};
+
+static atomic_t clk_irq_waits = ATOMIC_INIT(0);
+module_param_cb(clk_irq_waits, &ax_clk_count_ops, &clk_irq_waits, 0444);
 MODULE_PARM_DESC(clk_irq_waits, "Times a clock waited for an interrupt before it stopped");
 
-static unsigned int clk_late_stops;
-module_param(clk_late_stops, uint, 0444);
+static atomic_t clk_late_stops = ATOMIC_INIT(0);
+module_param_cb(clk_late_stops, &ax_clk_count_ops, &clk_late_stops, 0444);
 MODULE_PARM_DESC(clk_late_stops,
 		 "Times a clock stayed on for a pending interrupt, until the interrupt was answered");
 
-static unsigned int clk_atomic_stops;
-module_param(clk_atomic_stops, uint, 0444);
+static atomic_t clk_atomic_stops = ATOMIC_INIT(0);
+module_param_cb(clk_atomic_stops, &ax_clk_count_ops, &clk_atomic_stops, 0444);
 MODULE_PARM_DESC(clk_atomic_stops,
 		 "Times a stop was left to the work, as the caller could not sleep or might not");
 
@@ -114,7 +131,7 @@ static bool ax_clk_irqs_at_rest(struct platform_device *pdev, bool wait)
 				return false;
 			if (!waited) {
 				waited = true;
-				clk_irq_waits++;
+				atomic_inc(&clk_irq_waits);
 			}
 			usleep_range(50, 100);
 		}
@@ -170,7 +187,7 @@ static void ax_clk_stop_late(struct work_struct *work)
 	owner->taken = 0;
 	spin_unlock_irqrestore(&owner->lock, flags);
 	if (late) {
-		clk_late_stops++;
+		atomic_inc(&clk_late_stops);
 		dev_warn_ratelimited(&owner->pdev->dev,
 				     "an interrupt is still pending, the clock stays on for it\n");
 	}
@@ -293,8 +310,19 @@ int AX_OSAL_DEV_clk_prepare_enable(void *clk)
 	/* A clock that still runs for a stop that is owed stays on in place of that stop. */
 	spin_lock_irqsave(&owner->lock, flags);
 	kept = owner->owed > 0;
-	if (kept)
+	if (kept) {
 		owner->owed--;
+		/*
+		 * With the last stop taken back, the next one that is put off is a new one: it
+		 * is counted and logged for itself. The work may be at stops that it has taken;
+		 * what the log has said is about those then.
+		 */
+		if (!owner->owed) {
+			owner->unseen = false;
+			if (!owner->taken)
+				owner->warned = false;
+		}
+	}
 	owner->on++;
 	spin_unlock_irqrestore(&owner->lock, flags);
 	if (kept)
@@ -347,11 +375,11 @@ void AX_OSAL_DEV_clk_disable_unprepare(void *clk)
 		owner->unseen = true;
 	spin_unlock_irqrestore(&owner->lock, flags);
 	if (sleeps) {
-		clk_late_stops++;
+		atomic_inc(&clk_late_stops);
 		dev_warn_ratelimited(&owner->pdev->dev,
 				     "an interrupt is still pending, the clock stays on for it\n");
 	} else {
-		clk_atomic_stops++;
+		atomic_inc(&clk_atomic_stops);
 	}
 	schedule_delayed_work(&owner->late, sleeps ? msecs_to_jiffies(AX_CLK_LATE_POLL_MS) : 0);
 }

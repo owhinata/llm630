@@ -324,6 +324,19 @@ unsigned long clk_get_rate(struct clk *clk)
 
 /* The test's side. */
 
+/* The counters, as reading the parameters of the module gives them. */
+static unsigned int shown(const struct kernel_param *kp)
+{
+	long value = kmock_param_read(kp);
+
+	CHECK(value >= 0, "the parameter %s does not read as one number", kp->name);
+	return value;
+}
+
+#define irq_waits() shown(&kmock_param_clk_irq_waits)
+#define late_stops() shown(&kmock_param_clk_late_stops)
+#define atomic_stops() shown(&kmock_param_clk_atomic_stops)
+
 static void *clk;	/* what the driver got from AX_OSAL_DEV_devm_clk_get() */
 static unsigned int waits, lates, atomics;
 static int left_on;	/* starts of the clock that are to be left at the end */
@@ -360,9 +373,9 @@ static void prepare(const char *what, int interrupts)
 	no_memory = false;
 	no_action = 0;
 	left_on = 0;
-	waits = clk_irq_waits;
-	lates = clk_late_stops;
-	atomics = clk_atomic_stops;
+	waits = irq_waits();
+	lates = late_stops();
+	atomics = atomic_stops();
 }
 
 static void begin(const char *what, int interrupts)
@@ -454,14 +467,14 @@ static void at_rest(int who)
 	CHECK(!SEEN(), "the driver is told that the clock is on");
 	if (known(who)) {
 		CHECK(the_clk.count == 0 && !late, "the clock is not off, or the work was queued");
-		CHECK(clk_atomic_stops == atomics, "the stop is counted as left to the work");
+		CHECK(atomic_stops() == atomics, "the stop is counted as left to the work");
 	} else {
 		CHECK(the_clk.count == 1, "the clock was stopped under a caller that may not sleep");
 		CHECK(queued() && late->at == now, "the work is not queued for now");
-		CHECK(clk_atomic_stops == atomics + 1, "the stop is not counted as left to the work");
+		CHECK(atomic_stops() == atomics + 1, "the stop is not counted as left to the work");
 		CHECK(run_late() && the_clk.count == 0 && !queued(), "the work did not stop the clock");
 	}
-	CHECK(sleeps == 0 && clk_irq_waits == waits && clk_late_stops == lates, "it waited");
+	CHECK(sleeps == 0 && irq_waits() == waits && late_stops() == lates, "it waited");
 	CHECK(messages == 0, "%d messages", messages);
 	end();
 }
@@ -477,7 +490,7 @@ static void short_wait(void)
 	OFF();
 	CHECK(the_clk.count == 0 && !SEEN(), "the clock is not off");
 	CHECK(now - start >= 5000 && now - start < 6000, "it waited %lu us", now - start);
-	CHECK(clk_irq_waits == waits + 1 && clk_late_stops == lates, "the counters are wrong");
+	CHECK(irq_waits() == waits + 1 && late_stops() == lates, "the counters are wrong");
 	CHECK(!late, "the work was queued");
 	end();
 }
@@ -496,7 +509,7 @@ static void long_wait(void)
 	CHECK(now - start >= 100000 && now - start < 110000, "it waited %lu us", now - start);
 	CHECK(the_clk.count == 1, "the clock is off with the interrupt pending");
 	CHECK(!SEEN(), "the driver is told that the clock is on");
-	CHECK(clk_irq_waits == waits + 1 && clk_late_stops == lates + 1, "the counters are wrong");
+	CHECK(irq_waits() == waits + 1 && late_stops() == lates + 1, "the counters are wrong");
 	while (irqs[1].pending && run_late()) {
 		runs++;
 		CHECK(the_clk.count == (irqs[1].pending ? 1 : 0), "run %d of the work: clock %d",
@@ -504,7 +517,7 @@ static void long_wait(void)
 	}
 	CHECK(runs >= 9 && runs <= 11, "the work ran %d times in 200 ms", runs);
 	CHECK(the_clk.count == 0 && !SEEN() && !queued(), "the clock is not off at the end");
-	CHECK(clk_late_stops == lates + 1, "the late stop is counted more than once");
+	CHECK(late_stops() == lates + 1, "the late stop is counted more than once");
 	CHECK(messages == 2, "%d messages, not one for the wait and one for its end", messages);
 	end();
 }
@@ -525,21 +538,21 @@ static void left_to_work(int who)
 	start = now;
 	off_as(who);
 	CHECK(now == start && sleeps == 0, "the caller waited");
-	CHECK(the_clk.count == 1 && !SEEN() && clk_atomic_stops == atomics + 1,
+	CHECK(the_clk.count == 1 && !SEEN() && atomic_stops() == atomics + 1,
 	      "the stop is not left to the work");
-	CHECK(clk_irq_waits == waits && clk_late_stops == lates && messages == 0,
+	CHECK(irq_waits() == waits && late_stops() == lates && messages == 0,
 	      "the caller looked at the interrupt");
 	CHECK(queued() && late->at == now, "the work is not queued for now");
 	while (irqs[1].pending && run_late()) {
 		runs++;
 		CHECK(the_clk.count == (irqs[1].pending ? 1 : 0), "run %d of the work: clock %d",
 		      runs, the_clk.count);
-		CHECK(clk_late_stops == lates + 1, "run %d of the work: %u late stops", runs,
-		      clk_late_stops - lates);
+		CHECK(late_stops() == lates + 1, "run %d of the work: %u late stops", runs,
+		      late_stops() - lates);
 	}
 	CHECK(runs >= 15 && runs <= 17, "the work ran %d times in 300 ms", runs);
 	CHECK(the_clk.count == 0 && !SEEN() && !queued(), "the clock is not off at the end");
-	CHECK(sleeps == 0 && clk_irq_waits == waits, "a wait is counted");
+	CHECK(sleeps == 0 && irq_waits() == waits, "a wait is counted");
 	CHECK(messages == 2, "%d messages, not one for the interrupt and one for its end", messages);
 	end();
 }
@@ -562,6 +575,61 @@ static void on_again(int who)
 	if (!known(who))
 		CHECK(run_late(), "the second stop was not left to the work");
 	CHECK(the_clk.count == 0 && !SEEN() && !queued(), "the clock is not off");
+	end();
+}
+
+/*
+ * The second review of PR #19: a stop is late for interrupt A. The driver takes the stop back
+ * by switching the clock on, before the work has run again, and asks for a stop once more
+ * while a new interrupt B is pending. That is another late stop, with a message of its own.
+ * A later look that finds B still pending is not one more.
+ */
+static void late_again(int who)
+{
+	begin(named("a caller that %s, a late stop is taken back and asked again: two late stops",
+		    who), 1);
+	ON();
+	command(1, NEVER);
+	off_as(who);
+	if (!known(who))
+		CHECK(run_late(), "the first stop was not left to the work");
+	CHECK(late_stops() == lates + 1 && messages == 1,
+	      "%u late stops and %d messages for interrupt A", late_stops() - lates, messages);
+	answer(1);
+	CHECK(ON() == 0 && the_clk.count == 1 && SEEN(), "the clock is not on once");
+	command(1, NEVER);
+	off_as(who);
+	CHECK(run_late() && the_clk.count == 1 && !SEEN(), "the second stop is not owed");
+	CHECK(late_stops() == lates + 2 && messages == 2,
+	      "%u late stops and %d messages after interrupt B", late_stops() - lates, messages);
+	CHECK(run_late() && the_clk.count == 1, "the clock stopped while B was pending");
+	CHECK(late_stops() == lates + 2 && messages == 2,
+	      "%u late stops and %d messages after one more look at B", late_stops() - lates,
+	      messages);
+	answer(1);
+	CHECK(run_late() && the_clk.count == 0 && !queued(), "the clock is not off at the end");
+	CHECK(messages == 3, "%d messages, not two late stops and one end", messages);
+	end();
+}
+
+/* Two stops that are left to the work while one interrupt is pending are one late stop. */
+static void two_stops_one_interrupt(void)
+{
+	begin("two stops are left to the work while one interrupt is pending: one late stop", 1);
+	ON();
+	ON();
+	command(1, NEVER);
+	off_as(HOLDS_LOCK);
+	CHECK(run_late() && the_clk.count == 2 && SEEN(), "the first stop is not owed");
+	off_as(HOLDS_LOCK);
+	CHECK(run_late() && the_clk.count == 2 && !SEEN(), "the second stop is not owed");
+	CHECK(atomic_stops() == atomics + 2, "%u stops left to the work",
+	      atomic_stops() - atomics);
+	CHECK(late_stops() == lates + 1 && messages == 1, "%u late stops and %d messages",
+	      late_stops() - lates, messages);
+	answer(1);
+	CHECK(run_late() && the_clk.count == 0 && !queued(), "the clock is not off at the end");
+	CHECK(messages == 2, "%d messages, not one late stop and one end", messages);
 	end();
 }
 
@@ -593,8 +661,8 @@ static void stop_asked_after_the_look(void)
 	CHECK(!SEEN(), "the driver is told that the clock is on");
 	CHECK(run_late() && the_clk.count == 1, "the work stopped the clock while it was pending");
 	/* A caller that waits counts each of its two stops; the work counts the one it found. */
-	CHECK(clk_late_stops == lates + (known(MAY_SLEEP) ? 2 : 1), "%u late stops",
-	      clk_late_stops - lates);
+	CHECK(late_stops() == lates + (known(MAY_SLEEP) ? 2 : 1), "%u late stops",
+	      late_stops() - lates);
 	answer(1);
 	CHECK(run_late() && the_clk.count == 0 && !queued(), "the clock is not off at the end");
 	end();
@@ -613,7 +681,7 @@ static void two_interrupts(void)
 	if (known(MAY_SLEEP)) {
 		CHECK(now - start >= 100000 && now - start < 110000,
 		      "the two had %lu us together, not 100 ms", now - start);
-		CHECK(clk_irq_waits == waits + 1, "the wait is not counted once");
+		CHECK(irq_waits() == waits + 1, "the wait is not counted once");
 	}
 	CHECK(the_clk.count == 1, "the stop is not owed once");
 	answer(1);
@@ -671,7 +739,7 @@ static void device_goes_with_its_handler(void)
 	CHECK(now - start > 40000 && now >= irqs[1].answer_at && now < irqs[1].answer_at + 1000,
 	      "the release waited %lu us, not until the interrupt was answered", now - start);
 	CHECK(the_clk.count == 0 && !queued(), "the clock is not off after the release");
-	CHECK(clk_irq_waits == waits + (waited ? 2 : 1), "the wait of the release is not counted");
+	CHECK(irq_waits() == waits + (waited ? 2 : 1), "the wait of the release is not counted");
 	end();
 }
 
@@ -775,6 +843,9 @@ int main(void)
 	}
 	on_again(MAY_SLEEP);
 	on_again(HOLDS_LOCK);
+	late_again(MAY_SLEEP);
+	late_again(HOLDS_LOCK);
+	two_stops_one_interrupt();
 	stop_asked_after_the_look();
 	two_interrupts();
 	started_twice();
