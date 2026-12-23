@@ -56,5 +56,6 @@ has been answered. A caller that cannot sleep leaves both the check and the stop
 `/sys/module/ax_osal/parameters/clk_irq_waits` counts the waits, `clk_late_stops` the clocks that stayed on
 and `clk_atomic_stops` the callers that could not sleep. With the interrupt of `ax_venc` held back for 0.3 s,
 the clock stayed on until 25 ms after the handler had run, and the interrupt came once (measured 2026-12-23,
-with the build before the handling of a caller that cannot sleep; that build is not on the board).
-`tests/osal_clk.sh` runs this code on the computer, without a board. The OSAL of `kernel/6.18` does not wait.
+with the build before the handling of a caller that cannot sleep). The build with that handling has not been
+written to the board. `tests/osal_clk.sh` runs this code on the computer, without a board. The OSAL of
+`kernel/6.18` does not wait.
