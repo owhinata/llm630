@@ -47,7 +47,7 @@ We wrote the following two components in `kernel/6.18/axera_osal/`. We did not u
 - **OSAL** (`osal_*.c`): implements the functions that the drivers call, using the functions of the 6.18 kernel. It is built as `ax_osal.ko`.
 - **Conversion script** ([prepare.py](https://github.com/owhinata/llm630/blob/528092698774ce892c6c54ff96a8bbcb22518878/kernel/6.18/axera_osal/prepare.py)): converts the SDK's objects into objects that can be linked into 6.18 modules.
 
-The OSAL for Linux 7.3 is separate and is in `kernel/7.3/axera_osal/`. It adds compatibility functions for the semaphore structure and the platform driver registration, both of which changed in 7.3 ([The Linux 7.3 kernel](kernel_7.3.md#axeras-drivers)).
+The OSAL for Linux 7.3 is separate and is in `kernel/7.3/axera_osal/`. It adds compatibility functions for the semaphore structure and the platform driver registration, both of which changed in 7.3, and a wait for interrupts before a clock stops. The clock functions are in `osal_clk.c`, separate from `osal_dev.c` ([The Linux 7.3 kernel](kernel_7.3.md#axeras-drivers)).
 
 ### What the OSAL provides
 

@@ -47,7 +47,7 @@ flowchart TB
 - **OSAL**（`osal_*.c`）: ドライバーが呼び出す関数を、6.18 のカーネルの関数で実装したものです。ビルドすると `ax_osal.ko` になります。
 - **変換スクリプト**（[prepare.py](https://github.com/owhinata/llm630/blob/528092698774ce892c6c54ff96a8bbcb22518878/kernel/6.18/axera_osal/prepare.py)）: SDK のオブジェクトを、6.18 のモジュールにリンクできるオブジェクトに変換します。
 
-Linux 7.3 用の OSAL は、別に `kernel/7.3/axera_osal/` にあります。7.3 で変わったセマフォの構造体と、プラットフォームドライバーの登録に対応する互換関数を追加しています（[Linux 7.3 カーネル](kernel_7.3.md#axera-のドライバー)）。
+Linux 7.3 用の OSAL は、別に `kernel/7.3/axera_osal/` にあります。7.3 で変わったセマフォの構造体と、プラットフォームドライバーの登録に対応する互換関数、クロックを停止する前の割り込み待ちを追加しています。クロックの関数は、`osal_dev.c` から `osal_clk.c` に分けています（[Linux 7.3 カーネル](kernel_7.3.md#axera-のドライバー)）。
 
 ### OSAL が提供する機能
 

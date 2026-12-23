@@ -101,7 +101,7 @@ The deferred stop (the third and fourth items above) was added after the review 
 | The interrupt handler ran | 305 ms | Running |
 | The clock stopped | 330 ms | Stopped |
 
-The interrupt of `ax_venc` occurred only once. In one run without the higher priority of the printing thread (one line took about 1 second), the interrupt was not delayed (it was handled 34 µs after the start of the command). In one run with the implementation that measured the limit with `jiffies`, the limit was 97 ms under the same conditions. `jiffies` falls behind while the CPU that updates it has interrupts disabled, so the limit is measured with `ktime`.
+The interrupt of `ax_venc` occurred only once. In one run without the higher priority of the printing thread (one line took about 1 second), the interrupt was not delayed (it was handled 34 µs after the start of the command). In one run with the implementation that measured the limit with `jiffies`, the limit was 97 ms under the same conditions as the table (with the higher priority of the printing thread). The cause of the limit being shorter than 100 ms is presumed to be that `jiffies` falls behind while the CPU that updates it has interrupts disabled (not confirmed). The 102 ms in the table was measured after the limit was changed to be measured with `ktime`.
 
 Sequences that are hard to produce on the board, such as the driver enabling and stopping the clock right after a check, are verified by a test on the PC ([`tests/osal_clk.sh`](https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/tests/osal_clk.sh)). This test builds `osal_clk.c` for the PC and verifies in 10 cases that the clock does not stop while an interrupt is pending.
 
