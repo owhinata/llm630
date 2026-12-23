@@ -90,7 +90,7 @@ llm630 cmake -G Ninja -S apps/onnxruntime_benchmark -B build/onnxruntime_benchma
 llm630 cmake --build build/onnxruntime_benchmark --target run
 ```
 
-`run` transfers the EP, the script and the models to `/home/debian/work/onnxruntime_benchmark` on the board, and runs the six models one after another. The script prints one line per model. The values are the session creation time, the time of the first inference and the average time of the inferences after it, in ms.
+`run` transfers the EP, the script and the models to `/home/debian/work/onnxruntime_benchmark` on the board, and runs the six models one after another. The script prints one line per model. The values are the session creation time, the time of the first inference and the average time of the inferences after it, in ms. When the script cannot get one of the three values from the output of `onnxruntime_perf_test`, it prints `NO RESULT` on that line and exits with a non-zero status.
 
 ### Run directly on the board
 
@@ -100,7 +100,7 @@ cd /home/debian/work/onnxruntime_benchmark
 ./onnxruntime_benchmark.sh --runs 50 mobilenetv2_100_Opset17-npu2.onnx
 ```
 
-For options that the script does not have, run `onnxruntime_perf_test` directly. `onnxruntime_perf_test -h` lists its options.
+For options that the script does not have, run `onnxruntime_perf_test` directly. `onnxruntime_perf_test -h` lists its options. A direct run does not include the model check that the script does ([Notes and limitations](#notes-and-limitations)).
 
 ```bash
 onnxruntime_perf_test -I -m times -r 50 --plugin_ep_libs "axera|$PWD/libaxera_ep.so" \
@@ -129,16 +129,19 @@ llm630 ctest --test-dir build/onnxruntime_benchmark             # with -LE board
 | `mobilenetv2` | Board | Runs MobileNet v2 on the NPU and verifies the format of the script's output |
 | `ep` | PC (QEMU) | Verifies the results when ONNX Runtime loads the EP and runs the `EPContext` node of a test model |
 | `benchmark` | PC (QEMU) | Verifies that the script can run `onnxruntime_perf_test` with the EP |
+| `cpu` | PC (QEMU) | Verifies that a test model in the form before the conversion runs on the CPU alone |
+| `not_compiled` | PC (QEMU) | Verifies that the script does not run a model in the form before the conversion with `--device npu`, and exits with an error |
+| `script` | PC | Uses a stub of `onnxruntime_perf_test` to verify what the script does with models that do not match the device and with output that lacks a value |
 
-The tests on the PC use stubs ([test/](https://github.com/owhinata/llm630/tree/aa4008f9afbc5388a7151c5153e16f72f4191376/apps/onnxruntime_benchmark/test)) in place of Axera's libraries, so they do not need the NPU. On 2026-12-23, we confirmed that the four tests pass.
+The tests on the PC (QEMU) use stubs ([test/](https://github.com/owhinata/llm630/tree/133d0dabe4826d0751fe44b811d91320deb3ba54/apps/onnxruntime_benchmark/test)) in place of Axera's libraries, so they do not need the NPU. On 2026-12-23, we confirmed that the four tests `deploy`, `mobilenetv2`, `ep` and `benchmark` pass. After that, we added the model check and the output check to the script, and added `cpu`, `not_compiled` and `script`. The five tests on the PC also pass after this change (2026-12-23). The two tests on the board have not been run again after this change.
 
 ## Options
 
-The options of `onnxruntime_benchmark.sh` ([source](https://github.com/owhinata/llm630/blob/aa4008f9afbc5388a7151c5153e16f72f4191376/apps/onnxruntime_benchmark/src/onnxruntime_benchmark.sh)):
+The options of `onnxruntime_benchmark.sh` ([source](https://github.com/owhinata/llm630/blob/133d0dabe4826d0751fe44b811d91320deb3ba54/apps/onnxruntime_benchmark/src/onnxruntime_benchmark.sh)):
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--device npu` / `--device cpu` | `npu` | `npu`: runs the models converted with `models/build.sh` (`NAME-npu2.onnx`) with the EP. `cpu`: runs the models before the conversion on the CPU |
+| `--device npu` / `--device cpu` | `npu` | `npu`: runs the models converted with `models/build.sh` (`NAME-npu2.onnx`) with the EP. `cpu`: runs the models before the conversion on the CPU. A model that does not match the device makes the script exit with an error before it measures anything |
 | `--threads N` | 2 | Number of threads for the part that runs on the CPU |
 | `--runs N` | 10 | Number of measured inferences. One inference that is not measured runs before them |
 | `MODEL.onnx...` | All models for the specified device in the directory of the script | Models to run |
@@ -163,6 +166,7 @@ The EP is a shared library that uses ONNX Runtime's API for plugin EPs. It does 
 - A relative path in `--plugin_ep_libs` is resolved from the directory of the `onnxruntime_perf_test` executable, not from the current directory. Specify the EP library with an absolute path. The script passes an absolute path.
 - Right after the board boots, the session creation time can be invalid. `onnxruntime_perf_test` measures the session creation time with the system clock. A board connected to a network synchronizes its clock after boot, so a session created during that time gets an invalid creation time. The average inference time was not affected.
 - When `NAME-npu2.onnx` runs without the EP, ONNX Runtime returns an error that no EP can run the `EPContext` node.
+- The EP runs no node other than `EPContext` nodes. A model before the conversion therefore runs on the CPU alone, even with the EP. The script checks all models before it measures anything. With `--device npu`, it exits with an error when a model has no `EPContext` node for the EP. With `--device cpu`, it exits with an error when a model has an `EPContext` node. A direct run of `onnxruntime_perf_test` has no such check, so with a model before the conversion it measures the inference time on the CPU.
 - The input is data that `onnxruntime_perf_test` generates. It is not an image.
 - For every inference, the EP copies the input and the output between ONNX Runtime's memory and the NPU's memory.
 - One inference processes one image. Only models converted with `models/build.sh onnx` can run.
@@ -170,5 +174,6 @@ The EP is a shared library that uses ONNX Runtime's API for plugin EPs. It does 
 ## Unverified items
 
 - The inference time on the CPU (`--device cpu`) has not been measured.
+- After the model check and the output check were added to the script, the run on the board has not been verified. Only the tests on the PC were verified.
 - For the classification models, the breakdown of the inference time into the NPU inference time and the time of the copies and other processing has not been measured.
 - Whether the ONNX model converted from the TensorFlow Lite face detection model detects the same faces as the original model is unverified. The comparison was between the converted float ONNX model and the model converted from it for the NPU.

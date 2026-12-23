@@ -68,6 +68,13 @@ llm630 cmake --build build/webrtc_detect --target run
 
 コンパイル後のモデルの入力は、uint8、高さ × 幅 × 3、RGB です。元のモデルが期待する正規化と色の順は、オプションで指定します。
 
+変換できるのは、入力が次の表のどちらかの形式のモデルです。どちらの形式でも、バッチサイズは 1 です（バッチサイズが動的なモデルは、1 に固定します）。入力の高さと幅が動的なモデルでは、`--size` で入力サイズを指定します。これ以外の入力のモデルは、エラーになります。
+
+| 元のモデルの入力 | NPU で実行する範囲 | 指定方法 |
+|---|---|---|
+| float、1 × 3 × 高さ × 幅（NCHW）。`--mean` と `--std` で正規化した画像 | モデルの全体 | `--start` と `--end` を指定しない |
+| uint8、1 × 高さ × 幅 × 3（NHWC）。正規化する前の画像 | `--start` から `--end` までの範囲 | `--start` と `--end` を指定する |
+
 ```
 models/build.sh onnx MODEL.onnx [NPU1|NPU2] [オプション]
 ```
@@ -80,7 +87,7 @@ models/build.sh onnx MODEL.onnx [NPU1|NPU2] [オプション]
 | `--std R G B` | `255 255 255` | 元のモデルが期待する標準偏差（平均値を引いた結果を割る値） |
 | `--start TENSOR` | なし | このテンソルから `--end` までの範囲だけを NPU で実行する。`--end` と一緒に指定する |
 | `--end TENSOR...` | なし | これらのテンソルより後の部分を、CPU で実行する部分として残す |
-| `--size 高さ 幅` | なし | 入力サイズ。元のモデルが入力サイズを持たないときに指定する |
+| `--size 高さ 幅` | なし | 入力サイズ。元のモデルの入力の高さと幅が動的なときに指定する。入力サイズが固定のモデルに、異なる値を指定するとエラーになる |
 | `IMAGES=画像.zip` | COCO128 の 64 枚 | キャリブレーション用画像 |
 | `CALIBRATION=KL` など | `MinMax` | [キャリブレーション方式](#キャリブレーション方式) |
 
@@ -96,20 +103,23 @@ models/build.sh onnx ssd_mobilenet_v1_12.onnx --mean 127.5 127.5 127.5 --std 127
     --size 300 300 --start Preprocessor/sub:0 --end concat:0 concat_1:0
 ```
 
-`--start` と `--end` を指定すると、`--end` より後の部分は、出力する ONNX にそのまま残り、CPU で実行されます。`--start` より前の部分（画像を正規化する処理）は ONNX から除かれ、コンパイル後のモデルが同じ処理を行います。スクリプトは、次の 2 点を検証します。
+`--start` と `--end` を指定すると、`--end` より後の部分は、出力する ONNX にそのまま残り、CPU で実行されます。`--start` より前の部分（画像を正規化する処理）は ONNX から除かれ、コンパイル後のモデルが同じ処理を行います。スクリプトは、次の 3 点を検証します。
 
 - `--start` より前の部分の処理が、`--mean`、`--std`、`--format` の指定と一致すること
 - CPU に残す部分の出力が、元のモデルの出力と一致すること
+- CPU に残す部分が、ONNX から除かれる部分（`--start` より前の部分と、NPU で実行する部分）のテンソルを使う場合は、その値が画像の値に依存しないこと。スクリプトは、グラフの依存関係をたどって判定します（[changing](https://github.com/owhinata/llm630/blob/23e2af106d49d5d5d687ca41e7c3693aafe13ae1/models/convert_onnx.py#L443-L485)）。依存しない値（入力の形状だけで決まる値など）は、定数として ONNX に残します。依存する可能性がある値は、定数にせず、エラーで終了します
 
 ### スクリプトが行う書き換え
 
-[`convert_onnx.py`](https://github.com/owhinata/llm630/blob/d0e239b98ef85694fe27d9785a0677ac7fdaa0ea/models/convert_onnx.py) は、コンパイルの前に、モデルの次の 3 か所を、同じ結果になる形に書き換えます。
+[`convert_onnx.py`](https://github.com/owhinata/llm630/blob/23e2af106d49d5d5d687ca41e7c3693aafe13ae1/models/convert_onnx.py) は、コンパイルの前に、モデルの次の 3 か所を、同じ結果になる形に書き換えます。
 
 | 対象 | 書き換え | 理由 |
 |---|---|---|
 | `LRN` | `Mul`、`Conv`、2 個の `Sqrt`、`Mul`、`Div` に分解し、その範囲を 16 ビットに量子化する。`beta` が 0.75 のときだけ対応する | Pulsar2 は `LRN` に対応していない。測定では、この範囲を 8 ビットに量子化した Inception v1 は、誤った結果を出力した |
-| パディングを平均に含めない `AveragePool` | パディングを含める `AveragePool` と定数の `Mul`、または `GlobalAveragePool` にする | Pulsar2 は、元の形の `AveragePool` を CPU 用にコンパイルする |
+| パディングを平均に含めない `AveragePool` | パディングを含める `AveragePool` と定数の `Mul`、または `GlobalAveragePool` にする。`dilations`、`ceil_mode`、`auto_pad` を使うノードは、書き換えない | Pulsar2 は、元の形の `AveragePool` を CPU 用にコンパイルする |
 | 最初の `Conv`（`--format BGR` のとき） | 重みのチャンネルの順を入れ替え、RGB を入力とするモデルにする | Pulsar2 は、コンパイル後のモデルの色の順を変更しない |
+
+`models/build.sh test` は、スクリプトが生成する小さなモデルで、これらの書き換えと、`--start` と `--end` による分割を検証します（[test_convert_onnx.py](https://github.com/owhinata/llm630/blob/23e2af106d49d5d5d687ca41e7c3693aafe13ae1/models/test_convert_onnx.py)）。Pulsar2 とボードは使いません。
 
 ### onnxruntime_benchmark のモデルを変換する
 
@@ -193,7 +203,7 @@ YOLO26 の表は COCO val2017 の 500 枚での mAP50-95、この表は COCO128 
 
 - `NPU1` は NPU の半分を使います。`NPU1` で変換した YOLO11n の NPU の推論時間は、2.48 ms（320 × 320）と 11.7 ms（640 × 640）でした。
 - YOLO26 には 2 つの検出ヘッドがあります。変換では、1 つの物体に 1 つの検出枠を出力するヘッド（one-to-one ヘッド）を使います。ただし、このヘッドも、同じ物体に 2 つの検出枠を出力することがあります。`camera_detect` と `webrtc_detect` は、同じクラスの検出枠どうしの重なり（IoU）が 0.6 を超えるとき、信頼度スコアの低いほうを除きます。変換したモデルの出力を自分のプログラムでデコードするときも、同じ処理を入れてください。
-- 画像 1 枚を入力とする ONNX のモデルは、`models/build.sh onnx` で変換できます（[ONNX のモデルを変換する（ONNX Runtime 用）](#onnx-のモデルを変換するonnx-runtime-用)）。Pulsar2 の設定は、スクリプトが生成します。それ以外の種類のモデルには、それぞれに合わせたエクスポートの処理と Pulsar2 の設定が必要です。Pulsar2 自体は、NPU が対応する演算だけで構成された ONNX であれば変換できます。AX630C では、`--target_hardware AX620E` を指定します。
+- [ONNX のモデルを変換する（ONNX Runtime 用）](#onnx-のモデルを変換するonnx-runtime-用)の表にある 2 つの形式の入力を持つ ONNX のモデルは、`models/build.sh onnx` で変換できます。Pulsar2 の設定は、スクリプトが生成します。それ以外の種類のモデルには、それぞれに合わせたエクスポートの処理と Pulsar2 の設定が必要です。Pulsar2 自体は、NPU が対応する演算だけで構成された ONNX であれば変換できます。AX630C では、`--target_hardware AX620E` を指定します。
 - 2026-12-23 の測定では、Pulsar2 は、入力が 1 × 3 × 高さ × 幅（NCHW）のモデルでだけ、キャリブレーション用画像を読み込めました。入力が 1 × 高さ × 幅 × 3（NHWC）のモデルでは、読み込めませんでした。
 - Pulsar2 は、コンテナの中で root として実行する必要があります。root 以外のユーザーで実行すると、Pulsar2 はライセンスを検出できません（`H0007`）。
 - YOLO26、YOLO11 と、その重みのライセンスは AGPL-3.0 です。

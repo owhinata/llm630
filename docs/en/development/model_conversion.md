@@ -68,6 +68,13 @@ llm630 cmake --build build/webrtc_detect --target run
 
 The input of the compiled model is uint8, height × width × 3, RGB. The options specify the normalization and the colour order that the original model expects.
 
+The script converts models whose input has one of the two forms in the following table. In both forms, the batch size is 1 (a dynamic batch size is fixed to 1). For a model with a dynamic input height and width, specify the input size with `--size`. A model with any other input causes an error.
+
+| Input of the original model | Range that runs on the NPU | How to specify it |
+|---|---|---|
+| float, 1 × 3 × height × width (NCHW). The image normalized with `--mean` and `--std` | The whole model | Do not specify `--start` and `--end` |
+| uint8, 1 × height × width × 3 (NHWC). The image before normalization | The range from `--start` to `--end` | Specify `--start` and `--end` |
+
 ```
 models/build.sh onnx MODEL.onnx [NPU1|NPU2] [OPTION...]
 ```
@@ -80,7 +87,7 @@ models/build.sh onnx MODEL.onnx [NPU1|NPU2] [OPTION...]
 | `--std R G B` | `255 255 255` | Standard deviation that the original model expects (divides the result of the subtraction) |
 | `--start TENSOR` | None | Runs only the range from this tensor to `--end` on the NPU. Specify it together with `--end` |
 | `--end TENSOR...` | None | Keeps the part after these tensors as the part that runs on the CPU |
-| `--size HEIGHT WIDTH` | None | Input size. Specify it when the original model does not define its input size |
+| `--size HEIGHT WIDTH` | None | Input size. Specify it when the input height and width of the original model are dynamic. A value that differs from the fixed input size of a model causes an error |
 | `IMAGES=IMAGES.zip` | 64 images from COCO128 | Calibration images |
 | `CALIBRATION=KL` etc. | `MinMax` | [Calibration method](#calibration-methods) |
 
@@ -96,20 +103,23 @@ models/build.sh onnx ssd_mobilenet_v1_12.onnx --mean 127.5 127.5 127.5 --std 127
     --size 300 300 --start Preprocessor/sub:0 --end concat:0 concat_1:0
 ```
 
-With `--start` and `--end`, the part after `--end` stays unchanged in the ONNX file that the script writes, and runs on the CPU. The part before `--start` (the processing that normalizes the image) is removed from the ONNX file, and the compiled model does the same processing. The script verifies the following two points.
+With `--start` and `--end`, the part after `--end` stays unchanged in the ONNX file that the script writes, and runs on the CPU. The part before `--start` (the processing that normalizes the image) is removed from the ONNX file, and the compiled model does the same processing. The script verifies the following three points.
 
 - The part before `--start` matches what `--mean`, `--std` and `--format` specify
 - The output of the part kept for the CPU matches the output of the original model
+- When the part kept for the CPU uses a tensor of a part that is removed from the ONNX file (the part before `--start` or the part that runs on the NPU), its value does not depend on the values of the image. The script decides this by following the dependencies in the graph ([changing](https://github.com/owhinata/llm630/blob/23e2af106d49d5d5d687ca41e7c3693aafe13ae1/models/convert_onnx.py#L443-L485)). A value that does not depend on them (for example, a value determined only by the shape of the input) stays in the ONNX file as a constant. A value that may depend on them does not become a constant, and the script exits with an error
 
 ### Rewrites that the script applies
 
-Before compiling, [`convert_onnx.py`](https://github.com/owhinata/llm630/blob/d0e239b98ef85694fe27d9785a0677ac7fdaa0ea/models/convert_onnx.py) rewrites the following three parts of the model into forms that give the same result.
+Before compiling, [`convert_onnx.py`](https://github.com/owhinata/llm630/blob/23e2af106d49d5d5d687ca41e7c3693aafe13ae1/models/convert_onnx.py) rewrites the following three parts of the model into forms that give the same result.
 
 | Target | Rewrite | Reason |
 |---|---|---|
 | `LRN` | Decomposes it into `Mul`, `Conv`, two `Sqrt`, `Mul` and `Div`, and quantizes this range to 16 bits. Supports only `beta` 0.75 | Pulsar2 does not support `LRN`. In our measurement, Inception v1 gave wrong results when this range was quantized to 8 bits |
-| `AveragePool` that excludes its padding from the average | Replaces it with an `AveragePool` that includes the padding and a `Mul` with a constant, or with `GlobalAveragePool` | Pulsar2 compiles the original form of `AveragePool` for the CPU |
+| `AveragePool` that excludes its padding from the average | Replaces it with an `AveragePool` that includes the padding and a `Mul` with a constant, or with `GlobalAveragePool`. A node that uses `dilations`, `ceil_mode` or `auto_pad` is not rewritten | Pulsar2 compiles the original form of `AveragePool` for the CPU |
 | The first `Conv` (with `--format BGR`) | Reverses the channel order of its weights, so that the model takes RGB | Pulsar2 does not change the colour order of the compiled model |
+
+`models/build.sh test` verifies these rewrites and the split with `--start` and `--end`, using small models that the script generates ([test_convert_onnx.py](https://github.com/owhinata/llm630/blob/23e2af106d49d5d5d687ca41e7c3693aafe13ae1/models/test_convert_onnx.py)). It uses neither Pulsar2 nor the board.
 
 ### Convert the models of onnxruntime_benchmark
 
@@ -193,7 +203,7 @@ The YOLO26 table shows the mAP50-95 on 500 images of COCO val2017, and this tabl
 
 - `NPU1` uses half of the NPU. For YOLO11n converted with `NPU1`, the NPU inference time was 2.48 ms (320 × 320) and 11.7 ms (640 × 640).
 - YOLO26 has two detection heads. The conversion uses the head that outputs one bounding box per object (the one-to-one head). However, this head also sometimes outputs two boxes for the same object. `camera_detect` and `webrtc_detect` remove the box with the lower confidence score when two boxes of the same class overlap (IoU) by more than 0.6. Do the same when you decode the output of a converted model in your own program.
-- `models/build.sh onnx` converts an ONNX model that takes one image as its input ([Convert an ONNX model (for ONNX Runtime)](#convert-an-onnx-model-for-onnx-runtime)). The script generates the Pulsar2 configuration. Other kinds of models need their own export code and Pulsar2 configuration. Pulsar2 itself can convert any ONNX model that consists only of operators that the NPU supports. For the AX630C, specify `--target_hardware AX620E`.
+- `models/build.sh onnx` converts an ONNX model whose input has one of the two forms in the table in [Convert an ONNX model (for ONNX Runtime)](#convert-an-onnx-model-for-onnx-runtime). The script generates the Pulsar2 configuration. Other kinds of models need their own export code and Pulsar2 configuration. Pulsar2 itself can convert any ONNX model that consists only of operators that the NPU supports. For the AX630C, specify `--target_hardware AX620E`.
 - In our measurement on 2026-12-23, Pulsar2 loaded the calibration images only for a model with an input of 1 × 3 × height × width (NCHW). For a model with an input of 1 × height × width × 3 (NHWC), it could not load them.
 - Pulsar2 must run as root in its container. As any other user, Pulsar2 cannot find its licence (`H0007`).
 - YOLO26, YOLO11 and their weights are licensed under AGPL-3.0.
