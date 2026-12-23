@@ -33,8 +33,22 @@ check() {
 # benchmark that is not there, the status would be 1.
 check 'a model that is not compiled, on the NPU' 2 'plain.onnx is not compiled for the NPU' \
     env PERF_TEST=/nowhere/perf_test "$SCRIPT" "$DIR/plain.onnx"
-check 'a compiled model on the CPU' 2 'stub.onnx is compiled for the NPU' \
+check 'a compiled model on the CPU' 2 'stub.onnx has a node EPContext' \
     env PERF_TEST=/nowhere/perf_test "$SCRIPT" --device cpu "$DIR/stub.onnx"
+# Only the nodes count: described.onnx has the words in its description, and nodes for the CPU.
+check 'a model that only says the words, on the NPU' 2 \
+    'described.onnx is not compiled for the NPU' \
+    env PERF_TEST=/nowhere/perf_test "$SCRIPT" "$DIR/described.onnx"
+check 'a model that only says the words, on the CPU' 0 '^described +250\.0 +7\.0 +1\.50$' \
+    env FAKE_RESULT="$SESSION"$'\n'"$FIRST"$'\n'"$AVERAGE" \
+    "$SCRIPT" --device cpu "$DIR/described.onnx"
+# other.onnx is compiled for another execution provider, and names this one in its description.
+check 'a model for another provider, on the NPU' 2 'other.onnx is not compiled for the NPU' \
+    env PERF_TEST=/nowhere/perf_test "$SCRIPT" "$DIR/other.onnx"
+check 'a model for another provider, on the CPU' 2 'other.onnx has a node EPContext' \
+    env PERF_TEST=/nowhere/perf_test "$SCRIPT" --device cpu "$DIR/other.onnx"
+check 'a file that is not a model' 2 'stub.axmodel is not an ONNX model' \
+    env PERF_TEST=/nowhere/perf_test "$SCRIPT" "$DIR/stub.axmodel"
 check 'one of two models is not compiled' 2 'plain.onnx is not compiled for the NPU' \
     env FAKE_RESULT="$SESSION"$'\n'"$FIRST"$'\n'"$AVERAGE" \
     "$SCRIPT" "$DIR/stub.onnx" "$DIR/plain.onnx"

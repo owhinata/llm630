@@ -10,7 +10,8 @@
 #   --runs     measured runs, after one that is not measured (default: 10)
 #   MODEL      default: every model for the device next to this script
 # A model that is not for the device is an error, before anything runs: on the NPU run only models
-# with a node EPContext for the execution provider, on the CPU only models without one.
+# with a node EPContext for the execution provider, on the CPU only models without a node
+# EPContext. epcontext.py, next to this script, reads that from the graph of each model.
 #
 # For other options run the benchmark itself: onnxruntime_perf_test -h
 # For the tests on the PC: PERF_TEST is the command to run instead of onnxruntime_perf_test,
@@ -54,26 +55,32 @@ if [ ${#models[@]} -eq 0 ]; then
     done
     [ ${#models[@]} -gt 0 ] || { echo "no models for $device in $DIR" >&2; exit 1; }
 fi
-# A compiled model has a node EPContext that names the execution provider. Only the execution
-# provider can run that node, so such a model never runs on the CPU alone. Any other model
-# would: the execution provider takes none of its nodes, and ONNX Runtime runs it on the CPU.
-compiled() { grep -q -a EPContext "$1" && grep -q -a "$EP" "$1"; }
+# A compiled model has a node EPContext whose attribute source names the execution provider:
+# that is the node that the execution provider takes (IsOurs in ep.cc). Only it can run that
+# node, so such a model never runs on the CPU alone. Any other model would: the execution
+# provider takes none of its nodes, and ONNX Runtime runs it on the CPU. The CPU, in turn, can
+# run no node EPContext, whoever it is for. epcontext.py reads the nodes of the graph; the same
+# words elsewhere in the file do not count.
 for model in "${models[@]}"; do
     [ -f "$model" ] || { echo "no $model" >&2; exit 2; }
+    found=0
     case "$device" in
-        npu)
-            compiled "$model" || {
-                echo "$model is not compiled for the NPU (models/build.sh onnx);" \
-                     "it would run on the CPU" >&2
-                exit 2
-            }
+        npu) python3 "$DIR/epcontext.py" --source "$EP" "$model" || found=$? ;;
+        cpu) python3 "$DIR/epcontext.py" "$model" || found=$? ;;
+    esac
+    case "$device:$found" in
+        npu:0 | cpu:1) ;;
+        npu:1)
+            echo "$model is not compiled for the NPU (models/build.sh onnx);" \
+                 "it would run on the CPU" >&2
+            exit 2
             ;;
-        cpu)
-            ! compiled "$model" || {
-                echo "$model is compiled for the NPU; --device cpu takes the model before that" >&2
-                exit 2
-            }
+        cpu:0)
+            echo "$model has a node EPContext, which the CPU cannot run;" \
+                 "--device cpu takes the model as it is before the compilation" >&2
+            exit 2
             ;;
+        *) exit 2 ;;    # epcontext.py has said why
     esac
 done
 command -v "${perf_test[0]}" > /dev/null || {

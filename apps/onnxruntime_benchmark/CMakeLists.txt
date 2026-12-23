@@ -57,7 +57,7 @@ endforeach()
 # What the target deploy copies to the board
 install(TARGETS axera_ep DESTINATION .)
 install(FILES ${MODEL_FILES} DESTINATION .)
-install(PROGRAMS src/onnxruntime_benchmark.sh DESTINATION .)
+install(PROGRAMS src/onnxruntime_benchmark.sh src/epcontext.py DESTINATION .)
 
 include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/llm630-board.cmake)
 llm630_add_board_targets(RUN "./onnxruntime_benchmark.sh")

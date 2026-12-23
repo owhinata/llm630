@@ -6,6 +6,11 @@ and one of its two results goes on to a node for the CPU. The node names its
 results in the other order than stub.axmodel, and its input by another name.
 
 plain.onnx: a model that is not compiled, with nodes for the CPU only.
+
+described.onnx: plain.onnx with a description that has the words "EPContext"
+and "AxeraExecutionProvider". Its nodes are for the CPU all the same.
+
+other.onnx: stub.onnx compiled for another execution provider.
 """
 import os
 
@@ -39,3 +44,13 @@ graph = helper.make_graph(
 model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)])
 model.ir_version = 8
 onnx.save(model, os.path.join(os.path.dirname(__file__), "plain.onnx"))
+
+model.doc_string = "not compiled: no EPContext for AxeraExecutionProvider"
+onnx.save(model, os.path.join(os.path.dirname(__file__), "described.onnx"))
+
+model = onnx.load(os.path.join(os.path.dirname(__file__), "stub.onnx"))
+for attribute in model.graph.node[0].attribute:
+    if attribute.name == "source":
+        attribute.s = b"OtherExecutionProvider"
+model.doc_string = "not for AxeraExecutionProvider"
+onnx.save(model, os.path.join(os.path.dirname(__file__), "other.onnx"))

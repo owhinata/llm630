@@ -74,7 +74,11 @@ in ms. When the benchmark does not give all three, the line says `NO RESULT` and
 The script runs on the NPU only models with a node `EPContext` for the execution provider, and stops before
 it measures anything when a model is not one. The execution provider takes no other node, so a model as it is
 before the compilation would run on the CPU alone, also with the execution provider. `--device cpu` refuses
-the compiled models the same way.
+every model with a node `EPContext`, which the CPU cannot run. [`epcontext.py`](src/epcontext.py) reads this
+from the nodes of the graph, by the rule of the execution provider: the operator `EPContext` of the domain
+`com.microsoft`, for the NPU with the attribute `source` `AxeraExecutionProvider`. The same words elsewhere
+in the file, in a description for example, do not count. It needs Python, which the root file system has, and
+no package.
 
 For everything else run the benchmark itself; `onnxruntime_perf_test -h` lists its options. The benchmark
 itself does not check the model: with a model that is not compiled it measures the CPU.
@@ -123,7 +127,8 @@ On the PC, in QEMU, with stand-ins for Axera's libraries ([`test/`](test/)): ONN
 provider, gives it the node `EPContext` of a test model, and the results are the ones of the stand-in (`ep`,
 `benchmark`). A model that is not compiled runs there on the CPU (`cpu`), and the script refuses it for the NPU
 (`not_compiled`). `script` checks, with a stand-in for the benchmark, what the script does with models that are
-not for the device and with results that are not complete. That is what `ctest -LE board` runs.
+not for the device (also one that only has the words in its description, and one compiled for another
+execution provider) and with results that are not complete. That is what `ctest -LE board` runs.
 
 ## Limits
 
