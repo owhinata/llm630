@@ -16,9 +16,8 @@ system and the apps still take their files from `kernel/6.18`.
 Wi-Fi, eMMC, microSD, adb and the frequency limits by temperature work, and so do the tests on the board
 of camera_detect, webrtc_detect, npu_llm and onnxruntime_benchmark, 4K H.264 with GStreamer, and JPEG.
 `ax_vdec`, `ax_ive`, `ax_avs` and `ax_audio` load and make their devices. Ethernet was not tested with a
-cable, and no test ran longer than some minutes. The board ran builds from before three later changes,
-which are built but not tested on it yet: the clock that stays on for a pending interrupt, the check of
-the extra I2C reset, and the modules in the backup of `install.sh`.
+cable, and no test ran longer than some minutes. `install.sh kernel 7.3`, `restore` of its backup and
+`kernel 7.3` again brought the board to the build before and back, with the modules of each.
 
 `install.sh kernel` keeps the modules of both kernels in `/lib/modules`, saves the kernel and the device tree
 of slot A and the modules of that kernel in `backups/`, and asks before it writes.
@@ -51,7 +50,9 @@ handler called without end. Loading `ax_venc` while the processor that takes the
 serial console reproduces it (measured); that console output delayed the interrupt in that first start is an
 inference.
 
-The OSAL here waits for the interrupts of a device before it stops the device's clock, up to 100 ms. When an
-interrupt is still pending then, the clock stays on and stops after the interrupt has been answered.
-`/sys/module/ax_osal/parameters/clk_irq_waits` counts the waits and `clk_late_stops` the clocks that stayed on.
-The OSAL of `kernel/6.18` does not wait.
+The OSAL here (`axera_osal/osal_clk.c`) waits for the interrupts of a device before it stops the device's
+clock, up to 100 ms. When an interrupt is still pending then, the clock stays on and stops after the interrupt
+has been answered. `/sys/module/ax_osal/parameters/clk_irq_waits` counts the waits and `clk_late_stops` the
+clocks that stayed on. With the interrupt of `ax_venc` held back for 0.3 s, the clock stayed on until 25 ms
+after the handler had run, and the interrupt came once (measured 2026-12-23). `tests/osal_clk.sh` runs this
+code on the computer, without a board. The OSAL of `kernel/6.18` does not wait.

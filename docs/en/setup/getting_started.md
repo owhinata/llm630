@@ -138,7 +138,7 @@ It has two prerequisites.
 5. It writes the device tree and then the kernel to slot A. After each write, it reads the data back and verifies the hash.
 6. It reboots the board and waits until Debian has finished booting.
 
-When it finishes, it prints `runs RELEASE; the kernel before is in BACKUP`. One run of `./install.sh kernel 7.3` took 56 seconds (measured on 2026-12-23, with the implementation before the backup of the modules and the transfer and verification before the write were added). The time with the current implementation has not been measured.
+When it finishes, it prints `runs RELEASE; the kernel before is in BACKUP`. Running `./install.sh kernel 7.3` took 45 seconds and 43 seconds (measured on 2026-12-23, 2 runs, replacing 7.3.10 with 7.3.10).
 
 It differs from `install` as follows.
 
@@ -152,7 +152,7 @@ It differs from `install` as follows.
 ./install.sh restore backups/DATE
 ```
 
-`restore` writes `12-dtb.img` and `14-kernel.img` (the device tree and the kernel of slot A) from the specified backup to slot A. A backup made by `install` or `backup` holds 15 partitions, and a backup made by `kernel` holds these two partitions. In both cases, `restore` uses only these two partitions. If the backup has `modules-RELEASE.tar` (the modules of the kernel, saved when Debian is running from slot A), `restore` also writes `/lib/modules/RELEASE` of Debian back.
+`restore` writes `12-dtb.img` and `14-kernel.img` (the device tree and the kernel of slot A) from the specified backup to slot A. A backup made by `install` or `backup` holds 15 partitions, and a backup made by `kernel` holds these two partitions. In both cases, `restore` uses only these two partitions. If the backup has `modules-RELEASE.tar` (the modules of the kernel, saved when Debian is running from slot A), `restore` also writes `/lib/modules/RELEASE` of Debian back. The files to write back are decided by the records in `SHA256SUMS` of the backup. If a recorded file is missing or its hash does not match, `restore` exits without writing anything.
 
 The backup that contains the stock kernel is the first one. Run `restore` with the first backup and reboot the board, and the stock system boots.
 
@@ -172,4 +172,5 @@ The backup that contains the stock kernel is the first one. Run `restore` with t
 | `this needs our Debian, running from slot A; see: ./install.sh install` | `kernel` was run, but Debian is not running from slot A. Run `./install.sh install` first. |
 | `usage: ./install.sh kernel VERSION, after kernel/VERSION/build.sh` | The version is missing, or `build/kernel-VERSION` does not contain `kernel_signed.img` and `dtb_signed.img`. Run `kernel/VERSION/build.sh`. |
 | `the modules of RELEASE are not complete; those on the board are as before` | The transfer, the unpacking or `depmod` of the modules failed. The installed modules and slot A are unchanged. Run the command again. |
+| `the backup has lost FILE`, `SHA256SUMS of the backup does not name FILE`, `the backup is damaged` | The files of the backup given to `restore` do not match the records in `SHA256SUMS`: a file is missing, there are modules without a record, or the content is damaged. Nothing was written to the board. Specify another backup. |
 | `no modules in build/kernel-VERSION` | `build/kernel-VERSION` does not contain the build artifacts of the modules. Run `kernel/VERSION/build.sh`. |

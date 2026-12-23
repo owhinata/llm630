@@ -23,7 +23,7 @@ kernel/7.3/build.sh       # ビルド成果物は build/kernel-7.3
 - 6.18 と 7.3 のモジュールは、別のディレクトリ（`/lib/modules/6.18.70+`、`/lib/modules/7.3.10+`）にインストールされます。カーネルを入れ替えても、もう一方のモジュールは残ります。
 - 7.3 の起動に失敗したときは、スロット B の出荷時のシステムが自動で起動します（[起動スロットと復旧](../setup/boot_slots.md)）。
 
-出典: [`install.sh`](https://github.com/owhinata/llm630/blob/21890a3e09e7d752f15c908a0597d554f41cb2b5/install.sh#L354-L386)
+出典: [`install.sh`](https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/install.sh#L366-L398)
 
 ## 6.18 との違い
 
@@ -57,7 +57,7 @@ kernel/7.3/build.sh       # ビルド成果物は build/kernel-7.3
 
 ## Axera のドライバー
 
-Axera のドライバーは、4.19 用のオブジェクトファイルを[再リンクして](axera_osal.md)使用します。7.3 用の OSAL は `kernel/7.3/axera_osal/` にあり、6.18 用の OSAL に次の 3 点を追加したものです。変換スクリプト（`prepare.py`）が OSAL の `ax_compat_*` に置き換えるシンボルは、6.18 の 36 個から 41 個になりました。
+Axera のドライバーは、4.19 用のオブジェクトファイルを[再リンクして](axera_osal.md)使用します。7.3 用の OSAL は `kernel/7.3/axera_osal/` にあり、6.18 用の OSAL に次の 3 点を追加したものです。クロックの関数は、`osal_dev.c` から `osal_clk.c` に分けています。変換スクリプト（`prepare.py`）が OSAL の `ax_compat_*` に置き換えるシンボルは、6.18 の 36 個から 41 個になりました。
 
 ### ビルドでは検出できない違い
 
@@ -68,7 +68,7 @@ Axera のドライバーは、4.19 用のオブジェクトファイルを[再�
 | `struct semaphore` のサイズ | 24 バイト | 16 バイト | `ax_cmm`、`ax_venc`、`ax_jenc`（自分で確保したセマフォに `down()`、`up()` を呼ぶ） | 4.19 のレイアウトで動作する `down()`、`down_interruptible()`、`up()` を OSAL に実装し、シンボルを置き換えた |
 | `__platform_driver_register()` の引数 | 2 個 | 3 個 | `ax_avs` | 4.19 のレイアウトの構造体から、7.3 の `struct platform_driver` を作成して登録する関数を OSAL に実装した |
 
-出典: [`osal_sync.c`](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/axera_osal/osal_sync.c#L99-L172)、[`osal_dev.c`](https://github.com/owhinata/llm630/blob/21890a3e09e7d752f15c908a0597d554f41cb2b5/kernel/7.3/axera_osal/osal_dev.c#L527-L607)、[`prepare.py`](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/axera_osal/prepare.py#L29-L43)
+出典: [`osal_sync.c`](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/axera_osal/osal_sync.c#L99-L172)、[`osal_dev.c`](https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/kernel/7.3/axera_osal/osal_dev.c#L522-L602)、[`prepare.py`](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/axera_osal/prepare.py#L29-L43)
 
 ### クロックを停止する前の割り込み待ち
 
@@ -87,21 +87,31 @@ Axera のドライバーは、4.19 用のオブジェクトファイルを[再�
 
 - クロックを取得したデバイスを記録します。
 - クロックを停止する前に、そのデバイスの割り込み（ハンドラーが登録されているもの）が、割り込みコントローラーで保留中でなくなるまで待ちます。この待ち時間は、デバイスのすべての割り込みを合わせて最長 100 ms です。保留中でなくなった後に、実行中のハンドラーの終了を待ちます（この時間は 100 ms に含まれません）。
-- 100 ms を過ぎても割り込みが保留中のときは、クロックを停止せずに、呼び出し元に戻ります。その後は 20 ms ごとに確認し、割り込みが処理された後でクロックを停止します。
+- 100 ms を過ぎても割り込みが保留中のときは、クロックを停止せずに、呼び出し元に戻ります。その後は 20 ms ごとに確認し、割り込みが処理された後でクロックを停止します。この確認で停止するのは、確認の前に保留した停止だけです。確認の後にドライバーが要求した停止は、次の確認まで保留します。
 - クロックの停止を保留している間、ドライバーからは、クロックが停止した状態に見えます（`AX_OSAL_DEV_clk_is_enabled()`）。その間にドライバーがクロックを再び有効にしたときは、保留していた停止を取り消し、クロックは動作したままになります。
 - 待った回数は `/sys/module/ax_osal/parameters/clk_irq_waits`、停止を保留した回数は `clk_late_stops` で読めます。
 
 次の試験は、100 ms を過ぎるとクロックを停止する最初の実装で行いました（2026-12-23）。上の再現の条件で 7 回読み込み、割り込みは毎回 1 回だけでした。カウンターを追加した後の 2 回は、どちらも `clk_irq_waits` が 0 から 1 に増えました。通常の起動は、3 回続けて成功しました。
 
-停止の保留（上の 3 つ目と 4 つ目の動作）は、PR のレビューを受けて追加しました。ビルドは成功しましたが、実機では未確認です。
+停止の保留（上の 3 つ目と 4 つ目の動作）は、PR のレビューを受けて追加し、実機で確認しました（2026-12-23、7.3.10）。割り込みの処理を 100 ms より長く遅らせるために、カーネルメッセージをシリアルコンソールに出力するスレッドを CPU0 に固定して優先度を上げ（`SCHED_FIFO`）、ボーレートを 9600 bps に下げました。1 行の出力に約 0.3 秒かかるメッセージを 20 行出力しながら、CPU1 で `ax_venc` を読み込みました。結果は次のとおりです（1 回の測定。時間はカーネルログの時刻、クロックの状態は 2 ms 間隔で読み出したレジスターの値）。
+
+| 時点 | コマンドの開始からの時間 | エンコーダーのクロック |
+|---|---|---|
+| 割り込み待ちの期限（`clk_late_stops` が 0 から 1 に増えた） | 102 ms | 動作 |
+| 割り込みハンドラーの実行 | 305 ms | 動作 |
+| クロックの停止 | 330 ms | 停止 |
+
+`ax_venc` の割り込みは 1 回だけでした。出力スレッドの優先度を上げない条件（1 行は約 1 秒）の 1 回では、割り込みは遅れませんでした（コマンドの開始の 34 µs 後に処理）。期限を `jiffies` で計っていた実装の 1 回では、同じ条件で期限が 97 ms でした。`jiffies` を更新する CPU が割り込みを禁止している間は `jiffies` が遅れるので、期限は `ktime` で計ります。
+
+確認の直後にドライバーがクロックを有効にして停止する場合など、実機で発生させにくい順序は、PC 上のテスト（[`tests/osal_clk.sh`](https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/tests/osal_clk.sh)）で確認します。このテストは、`osal_clk.c` を PC 用にビルドし、割り込みが保留中にクロックが停止しないことを 10 個のケースで確認します。
 
 この競合は、ドライバーの初期化の手順によるものです。6.18.70 では起動の失敗は発生していませんが、同じ条件での試験はしていません。`kernel/6.18` の OSAL には、この対策を入れていません。
 
-出典: [`osal_dev.c`](https://github.com/owhinata/llm630/blob/21890a3e09e7d752f15c908a0597d554f41cb2b5/kernel/7.3/axera_osal/osal_dev.c#L691-L883)
+出典: [`osal_clk.c`](https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/kernel/7.3/axera_osal/osal_clk.c#L21-L270)
 
 ## テスト結果
 
-2026-12-23 に、割り込み待ちを追加した 7.3.10 をスロット A に書き込んで確認しました。カーネルは 2 回書き込みました。2 回目は、1 回目のビルドが起動時に出力した `alloc_workqueue()` の警告を修正したビルドです。表の「カーネルログ」は 2 回目のビルドの結果で、ほかの項目と数値は 1 回目のビルドの結果です。2 回目のビルドでも、起動、起動時のモジュール、Wi-Fi、アプリのテスト（4 個）、H.264 エンコード（120 フレーム）を確認しました。どちらも、PR のレビューを受けた変更（クロックの停止の保留、I2C のリセットの確認、`install.sh kernel` の処理の順序）より前のビルドです。
+2026-12-23 に、割り込み待ちを追加した 7.3.10 をスロット A に書き込んで確認しました。カーネルは 2 回書き込みました。2 回目は、1 回目のビルドが起動時に出力した `alloc_workqueue()` の警告を修正したビルドです。表の「カーネルログ」は 2 回目のビルドの結果で、ほかの項目と数値は 1 回目のビルドの結果です。2 回目のビルドでも、起動、起動時のモジュール、Wi-Fi、アプリのテスト（4 個）、H.264 エンコード（120 フレーム）を確認しました。どちらも、PR のレビューを受けた変更（クロックの停止の保留、I2C のリセットの確認、`install.sh kernel` の処理の順序）より前のビルドです。変更後のビルドの結果は、表の後に示します。
 
 | 項目 | 結果 |
 |---|---|
@@ -117,10 +127,20 @@ Axera のドライバーは、4.19 用のオブジェクトファイルを[再�
 | JPEG エンコード | `camera_detect --save` で、1280 × 720 の JPEG を保存した。PC でデコードできた |
 | 連続動作 | 2 つの CPU に負荷をかけながら、H.264 で 3600 フレームをエンコードした（124 秒、29.0 fps） |
 
+PR のレビューを受けた変更を入れたビルドは、同じ日に、`./install.sh kernel 7.3`、`./install.sh restore`、`./install.sh kernel 7.3` の順に実行して確認しました。
+
+| 項目 | 結果 |
+|---|---|
+| `install.sh kernel 7.3` | 2 回成功した（45 秒、43 秒）。バックアップに、書き込む前のカーネルのモジュール（`modules-7.3.10+.tar`、7,700,480 バイト）が保存された |
+| `install.sh restore` | 1 回目のバックアップを指定して成功した（17 秒）。再起動の後、書き込む前のカーネルとモジュールで起動した |
+| 起動、モジュール、I2C | Debian が起動し、起動時の 14 個のモジュールを読み込んだ。I2C のアダプターは 2 個とも作成された。カーネルログの `fail`、`error`、`Cannot` を含む行は、変更前と同じ 5 行 |
+| アプリのテスト | camera_detect、webrtc_detect、npu_llm は 3 個、onnxruntime_benchmark は 7 個、すべて成功 |
+| H.264 エンコード | `axcamerasrc ! axh264enc` で 120 フレームをエンコードした。`ax_venc` の割り込みは 120 回増え、`clk_irq_waits` と `clk_late_stops` は 0 のまま |
+
 ## 未確認事項
 
-- PR のレビューを受けた変更の、実機での動作。対象は、割り込みが 100 ms を超えて保留されたときにクロックを停止しないこと、I2C の追加のリセットの確認、`install.sh kernel` と `restore` でのモジュールのバックアップと書き戻しです。`install.sh` のモジュールの処理は、PC 上で失敗を模擬するテスト（[`tests/install_modules.sh`](https://github.com/owhinata/llm630/blob/21890a3e09e7d752f15c908a0597d554f41cb2b5/tests/install_modules.sh)）で確認しました。
-- `./install.sh kernel 6.18` で 7.3 から 6.18 に戻す操作。7.3.10 から 7.3.10 への書き換えは確認しました。
+- PR のレビューを受けた変更のうち、エラーが発生したときの動作。I2C の追加のリセットの解除の失敗と、`/lib/modules` を対象にしたモジュールの入れ替えの失敗は、実機で発生させていません。モジュールの入れ替えの失敗は、PC 上で失敗を模擬するテスト（[`tests/install_modules.sh`](https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/tests/install_modules.sh)）と、実機の `/tmp` のディレクトリを対象にした実行で確認しました。
+- `./install.sh kernel 6.18` で 7.3 から 6.18 に戻す操作。7.3.10 から 7.3.10 への書き換えと、`restore` での書き戻しは確認しました。
 - 数分を超える連続動作。
 - 有線 LAN（ケーブルを接続した通信）、Bluetooth。
 - `ax_vdec`、`ax_ive`、`ax_avs`、`ax_audio` を使用する処理。読み込みと、デバイスファイルの作成まで確認しました。

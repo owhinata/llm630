@@ -23,7 +23,7 @@ For the prerequisites, the steps and the error messages of `install.sh kernel`, 
 - The modules of 6.18 and 7.3 are installed in separate directories (`/lib/modules/6.18.70+` and `/lib/modules/7.3.10+`). When the kernel is replaced, the modules of the other one stay.
 - If 7.3 fails to boot, the stock system in slot B boots automatically ([Boot slots and recovery](../setup/boot_slots.md)).
 
-Source: [`install.sh`](https://github.com/owhinata/llm630/blob/21890a3e09e7d752f15c908a0597d554f41cb2b5/install.sh#L354-L386)
+Source: [`install.sh`](https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/install.sh#L366-L398)
 
 ## Differences from 6.18
 
@@ -57,7 +57,7 @@ Building the 6.18.70 configuration with 7.3.10 gave errors or warnings in the fo
 
 ## Axera's drivers
 
-Axera's drivers are the object files for 4.19, [relinked](axera_osal.md). The OSAL for 7.3 is in `kernel/7.3/axera_osal/`. It is the OSAL for 6.18 with the following 3 additions. The conversion script (`prepare.py`) replaces 41 symbols with the `ax_compat_*` functions of the OSAL (36 for 6.18).
+Axera's drivers are the object files for 4.19, [relinked](axera_osal.md). The OSAL for 7.3 is in `kernel/7.3/axera_osal/`. It is the OSAL for 6.18 with the following 3 additions. The clock functions are in `osal_clk.c`, separate from `osal_dev.c`. The conversion script (`prepare.py`) replaces 41 symbols with the `ax_compat_*` functions of the OSAL (36 for 6.18).
 
 ### Differences that the build does not detect
 
@@ -68,7 +68,7 @@ The types of the kernel functions (34) and data (5) that the object files call d
 | Size of `struct semaphore` | 24 bytes | 16 bytes | `ax_cmm`, `ax_venc`, `ax_jenc` (they call `down()` and `up()` on semaphores that they allocate themselves) | `down()`, `down_interruptible()` and `up()` that work with the 4.19 layout are implemented in the OSAL, and the symbols are replaced |
 | Arguments of `__platform_driver_register()` | 2 | 3 | `ax_avs` | A function in the OSAL creates a `struct platform_driver` of 7.3 from the structure in the 4.19 layout and registers it |
 
-Source: [`osal_sync.c`](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/axera_osal/osal_sync.c#L99-L172), [`osal_dev.c`](https://github.com/owhinata/llm630/blob/21890a3e09e7d752f15c908a0597d554f41cb2b5/kernel/7.3/axera_osal/osal_dev.c#L527-L607), [`prepare.py`](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/axera_osal/prepare.py#L29-L43)
+Source: [`osal_sync.c`](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/axera_osal/osal_sync.c#L99-L172), [`osal_dev.c`](https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/kernel/7.3/axera_osal/osal_dev.c#L522-L602), [`prepare.py`](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/axera_osal/prepare.py#L29-L43)
 
 ### Waiting for interrupts before a clock stops
 
@@ -87,21 +87,31 @@ As a fix, a wait for interrupts was added to the function of the OSAL that stops
 
 - It records the device that got the clock.
 - Before the clock stops, it waits until the interrupts of that device (those with a registered handler) are no longer pending in the interrupt controller. This wait is at most 100 ms for all interrupts of the device together. After that, it waits for a running handler to finish (this time is not part of the 100 ms).
-- If an interrupt is still pending after 100 ms, it returns to the caller without stopping the clock. It then checks every 20 ms and stops the clock after the interrupt has been handled.
+- If an interrupt is still pending after 100 ms, it returns to the caller without stopping the clock. It then checks every 20 ms and stops the clock after the interrupt has been handled. This check carries out only the stops that were deferred before it. A stop that the driver requests after the check stays deferred until the next check.
 - While the stop is deferred, the driver sees the clock as stopped (`AX_OSAL_DEV_clk_is_enabled()`). If the driver enables the clock again in that time, the deferred stop is cancelled and the clock keeps running.
 - `/sys/module/ax_osal/parameters/clk_irq_waits` shows how many times it waited, and `clk_late_stops` shows how many times it deferred the stop.
 
 The following tests were run with the first implementation, which stopped the clock after 100 ms (2026-12-23). The module was loaded 7 times under the conditions above, and the interrupt occurred only once each time. In the 2 runs after the counter was added, `clk_irq_waits` went from 0 to 1 both times. A normal boot succeeded 3 times in a row.
 
-The deferred stop (the third and fourth items above) was added after the review of the PR. The build succeeded, but it is unverified on the board.
+The deferred stop (the third and fourth items above) was added after the review of the PR and was verified on the board (2026-12-23, 7.3.10). To delay the handling of the interrupt by more than 100 ms, the thread that prints kernel messages to the serial console was pinned to CPU0 and given a higher priority (`SCHED_FIFO`), and the baud rate was lowered to 9600 bps. `ax_venc` was loaded on CPU1 while 20 messages were printed, each of which takes about 0.3 seconds to print. The result is as follows (one measurement; the times are from the kernel log, and the clock state is the register value read every 2 ms).
+
+| Point in time | Time from the start of the command | Clock of the encoder |
+|---|---|---|
+| Limit of the wait for the interrupt (`clk_late_stops` went from 0 to 1) | 102 ms | Running |
+| The interrupt handler ran | 305 ms | Running |
+| The clock stopped | 330 ms | Stopped |
+
+The interrupt of `ax_venc` occurred only once. In one run without the higher priority of the printing thread (one line took about 1 second), the interrupt was not delayed (it was handled 34 µs after the start of the command). In one run with the implementation that measured the limit with `jiffies`, the limit was 97 ms under the same conditions. `jiffies` falls behind while the CPU that updates it has interrupts disabled, so the limit is measured with `ktime`.
+
+Sequences that are hard to produce on the board, such as the driver enabling and stopping the clock right after a check, are verified by a test on the PC ([`tests/osal_clk.sh`](https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/tests/osal_clk.sh)). This test builds `osal_clk.c` for the PC and verifies in 10 cases that the clock does not stop while an interrupt is pending.
 
 This race comes from the initialization sequence of the driver. No boot of 6.18.70 has failed this way, but it was not tested under the same conditions. The OSAL of `kernel/6.18` does not have this fix.
 
-Source: [`osal_dev.c`](https://github.com/owhinata/llm630/blob/21890a3e09e7d752f15c908a0597d554f41cb2b5/kernel/7.3/axera_osal/osal_dev.c#L691-L883)
+Source: [`osal_clk.c`](https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/kernel/7.3/axera_osal/osal_clk.c#L21-L270)
 
 ## Test results
 
-On 2026-12-23, 7.3.10 with the wait for interrupts was written to slot A and verified. The kernel was written twice. The second build fixes the warning of `alloc_workqueue()` that the first build printed at boot. The row "Kernel log" is the result of the second build, and the other rows and figures are results of the first build. The boot, the modules loaded at boot, Wi-Fi, the app tests (4 apps) and H.264 encoding (120 frames) were also verified with the second build. Both builds predate the changes made after the review of the PR (the deferred clock stop, the check of the I2C reset, and the order of the steps of `install.sh kernel`).
+On 2026-12-23, 7.3.10 with the wait for interrupts was written to slot A and verified. The kernel was written twice. The second build fixes the warning of `alloc_workqueue()` that the first build printed at boot. The row "Kernel log" is the result of the second build, and the other rows and figures are results of the first build. The boot, the modules loaded at boot, Wi-Fi, the app tests (4 apps) and H.264 encoding (120 frames) were also verified with the second build. Both builds predate the changes made after the review of the PR (the deferred clock stop, the check of the I2C reset, and the order of the steps of `install.sh kernel`). The results of the build with these changes follow the table.
 
 | Item | Result |
 |---|---|
@@ -117,10 +127,20 @@ On 2026-12-23, 7.3.10 with the wait for interrupts was written to slot A and ver
 | JPEG encoding | `camera_detect --save` saved a 1280 × 720 JPEG. The PC decoded it |
 | Continuous run | H.264 encoding of 3600 frames with a load on both CPUs (124 seconds, 29.0 fps) |
 
+The build with the changes made after the review of the PR was verified on the same day by running `./install.sh kernel 7.3`, `./install.sh restore` and `./install.sh kernel 7.3` in this order.
+
+| Item | Result |
+|---|---|
+| `install.sh kernel 7.3` | Succeeded 2 times (45 seconds, 43 seconds). The backup holds the modules of the kernel before the write (`modules-7.3.10+.tar`, 7,700,480 bytes) |
+| `install.sh restore` | Succeeded with the first of these backups (17 seconds). After a reboot, the board started with the kernel and the modules from before the write |
+| Boot, modules, I2C | Debian started and loaded the 14 modules of the boot. Both I2C adapters were created. The lines of the kernel log with `fail`, `error` or `Cannot` are the same 5 lines as before the changes |
+| App tests | All tests passed: 3 each for camera_detect, webrtc_detect and npu_llm, and 7 for onnxruntime_benchmark |
+| H.264 encoding | 120 frames were encoded with `axcamerasrc ! axh264enc`. The interrupt count of `ax_venc` increased by 120, and `clk_irq_waits` and `clk_late_stops` stayed 0 |
+
 ## Unverified items
 
-- The behavior on the board of the changes made after the review of the PR: that the clock does not stop when an interrupt stays pending for more than 100 ms, the check of the extra I2C reset, and the backup and restore of the modules in `install.sh kernel` and `restore`. The handling of the modules in `install.sh` was verified on the PC with a test that simulates the failures ([`tests/install_modules.sh`](https://github.com/owhinata/llm630/blob/21890a3e09e7d752f15c908a0597d554f41cb2b5/tests/install_modules.sh)).
-- Going back from 7.3 to 6.18 with `./install.sh kernel 6.18`. Replacing 7.3.10 with 7.3.10 was verified.
+- The behavior on errors of the changes made after the review of the PR. A failure to deassert the extra I2C reset and a failure while the modules in `/lib/modules` are replaced were not produced on the board. The failure while the modules are replaced was verified on the PC with a test that simulates the failures ([`tests/install_modules.sh`](https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/tests/install_modules.sh)) and on the board with a run on a directory under `/tmp`.
+- Going back from 7.3 to 6.18 with `./install.sh kernel 6.18`. Replacing 7.3.10 with 7.3.10 and writing a backup back with `restore` were verified.
 - Continuous runs longer than a few minutes.
 - Ethernet (communication over a connected cable) and Bluetooth.
 - Processing that uses `ax_vdec`, `ax_ive`, `ax_avs` or `ax_audio`. They were verified only as far as loading and the creation of the device files.

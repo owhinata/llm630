@@ -64,7 +64,7 @@ SPL は、起動成功フラグを **クリアしてから** スロットを起�
 
 出荷時のシステムは、起動のたびに、起動スロットの選択情報を A に設定します（`/soc/scripts/S99checkboot systemA`）。そのため、スロット B から出荷時のシステムを起動しても、次の再起動ではスロット A が起動します。
 
-この動作のため、出荷時のシステムの実行中は、レジスターの値から現在の起動スロットを判定できません。出荷時のシステムでは、`install.sh` は U-Boot の環境変数 `bootsystem` で現在の起動スロットを[判定します](https://github.com/owhinata/llm630/blob/21890a3e09e7d752f15c908a0597d554f41cb2b5/install.sh#L92-L101)。
+この動作のため、出荷時のシステムの実行中は、レジスターの値から現在の起動スロットを判定できません。出荷時のシステムでは、`install.sh` は U-Boot の環境変数 `bootsystem` で現在の起動スロットを[判定します](https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/install.sh#L92-L101)。
 
 U-Boot のソース（[dianjixz/module_kit_uboot](https://github.com/dianjixz/module_kit_uboot)）では、U-Boot はこのレジスターの値から `bootsystem` を設定します。環境変数を書き換えても、起動スロットは切り替わりません。
 
@@ -100,7 +100,7 @@ U-Boot のソース（[dianjixz/module_kit_uboot](https://github.com/dianjixz/mo
 6.18.70 のビルドでは、13.8 MB の `Image` が 6.4 MB に、29 KB の DTB が 9 KB になりました。
 
 - イメージは `build.sh sign` が作成します（[6.18](https://github.com/owhinata/llm630/blob/2310fe161fab111f058e3df9bdacf9067b7ccb1d/kernel/6.18/build.sh#L48-L57)、[4.19](https://github.com/owhinata/llm630/blob/a9d50d9e4601a9c758a13028c6d91fe1258296a4/kernel/4.19/build.sh#L42-L50)）。圧縮プログラム `ax_gzip`、署名スクリプト、テスト用の鍵は、M5Stack が [dianjixz/module_kit_linux](https://github.com/dianjixz/module_kit_linux) で公開しているものを使用します。
-- `install.sh` は、書き込む前にマジックナンバーを確認し、この形式でないファイルは[書き込みません](https://github.com/owhinata/llm630/blob/21890a3e09e7d752f15c908a0597d554f41cb2b5/install.sh#L65-L70)。
+- `install.sh` は、書き込む前にマジックナンバーを確認し、この形式でないファイルは[書き込みません](https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/install.sh#L65-L70)。
 - U-Boot のソースによると、U-Boot はヘッダーにある本体のチェックサムを常に検証し、署名はセキュアブートが有効なときだけ検証します。
 
 ## 出荷時のカーネルの再現
@@ -136,7 +136,7 @@ eMMC のパーティションは作り直せないため、Debian は専用の�
 
 ## 安全策
 
-- **スロット B に出荷時のカーネルを残す**: 出荷時のシステムがスロット A から起動している最初のインストールでは、`install.sh` は、スロット A に書き込む前に、スロット A のカーネルとデバイスツリーをスロット B にコピーします。それ以外のとき（Debian の更新など）は、スロット A に書き込む前に、スロット B のカーネルのパーティションを[確認します](https://github.com/owhinata/llm630/blob/21890a3e09e7d752f15c908a0597d554f41cb2b5/install.sh#L182-L188)。確認するのは、イメージのヘッダー（マジックナンバー）があることと、内容が今回書き込むカーネルのイメージと同じでないことの 2 つです。出荷時のカーネルであることまでは確認しません（別のビルドの 6.18 が入っていても、この確認を通ります）。`install.sh kernel` も、スロット A に書き込む前に同じ確認をします。
+- **スロット B に出荷時のカーネルを残す**: 出荷時のシステムがスロット A から起動している最初のインストールでは、`install.sh` は、スロット A に書き込む前に、スロット A のカーネルとデバイスツリーをスロット B にコピーします。それ以外のとき（Debian の更新など）は、スロット A に書き込む前に、スロット B のカーネルのパーティションを[確認します](https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/install.sh#L194-L200)。確認するのは、イメージのヘッダー（マジックナンバー）があることと、内容が今回書き込むカーネルのイメージと同じでないことの 2 つです。出荷時のカーネルであることまでは確認しません（別のビルドの 6.18 が入っていても、この確認を通ります）。`install.sh kernel` も、スロット A に書き込む前に同じ確認をします。
 - **バックアップと検証**: 書き込む前に、`install.sh install` は起動に関わる 15 個のパーティションを、`install.sh kernel` はスロット A の `dtb` と `kernel` の 2 個のパーティションを、PC にバックアップします。Debian がスロット A で動作しているときは、動作中のカーネルのモジュールもバックアップします。カーネルは、同じビルドのモジュールと組み合わせて使用するためです。書き込んだ後は、パーティションを読み戻してハッシュを検証します。
 - **起動成功フラグは起動処理の最後に設定する**: 起動が完了する前にボードがリセットされると、次の起動で出荷時のシステムに切り替わります。
 - **ウォッチドッグ**: カーネルは、起動から約 5 分たってもどのプロセスも `/dev/watchdog` を開かない場合、ボードをリセットします。Debian では、`systemd` が `/dev/watchdog` を開きます。`systemd` がハングしたときは 30 秒でリセットされるように[設定しています](https://github.com/owhinata/llm630/blob/4b595862fa4e460ab3724305b320ac6eacd7c754/rootfs/files/etc/systemd/system.conf.d/watchdog.conf)。

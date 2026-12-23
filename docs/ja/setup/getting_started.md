@@ -138,7 +138,7 @@ kernel/7.3/build.sh        # ビルド成果物は build/kernel-7.3 に生成さ
 5. スロット A に、デバイスツリー、カーネルの順に書き込みます。それぞれ、書き込んだ内容を読み戻してハッシュを検証します。
 6. ボードを再起動し、Debian の起動が完了するのを待ちます。
 
-完了すると、`runs バージョン; the kernel before is in バックアップ` と表示します。`./install.sh kernel 7.3` の実行は 56 秒でした（2026-12-23 の測定。モジュールのバックアップと、書き込み前の転送と検証を追加する前の実装）。現在の実装での実行時間は未測定です。
+完了すると、`runs バージョン; the kernel before is in バックアップ` と表示します。`./install.sh kernel 7.3` の実行は、45 秒と 43 秒でした（2026-12-23 の測定、2 回。7.3.10 から 7.3.10 への入れ替え）。
 
 `install` との違いは、次のとおりです。
 
@@ -152,7 +152,7 @@ kernel/7.3/build.sh        # ビルド成果物は build/kernel-7.3 に生成さ
 ./install.sh restore backups/日時
 ```
 
-`restore` は、指定したバックアップの `12-dtb.img` と `14-kernel.img`（スロット A のデバイスツリーとカーネル）を、スロット A に書き込みます。`install` と `backup` のバックアップには 15 個のパーティションが、`kernel` のバックアップにはこの 2 個のパーティションが保存されています。どちらの場合も、`restore` が使うパーティションはこの 2 つだけです。バックアップに `modules-リリース.tar`（Debian がスロット A で動作しているときに保存される、そのカーネルのモジュール）があるときは、Debian の `/lib/modules/リリース` も書き戻します。
+`restore` は、指定したバックアップの `12-dtb.img` と `14-kernel.img`（スロット A のデバイスツリーとカーネル）を、スロット A に書き込みます。`install` と `backup` のバックアップには 15 個のパーティションが、`kernel` のバックアップにはこの 2 個のパーティションが保存されています。どちらの場合も、`restore` が使うパーティションはこの 2 つだけです。バックアップに `modules-リリース.tar`（Debian がスロット A で動作しているときに保存される、そのカーネルのモジュール）があるときは、Debian の `/lib/modules/リリース` も書き戻します。書き戻すファイルは、バックアップの `SHA256SUMS` の記録で決まります。記録されたファイルがない、またはハッシュが一致しないときは、何も書き込まずに終了します。
 
 出荷時のカーネルが含まれているのは、最初のバックアップです。最初のバックアップを指定して `restore` を実行し、ボードを再起動すると、出荷時のシステムが起動します。
 
@@ -172,4 +172,5 @@ kernel/7.3/build.sh        # ビルド成果物は build/kernel-7.3 に生成さ
 | `this needs our Debian, running from slot A; see: ./install.sh install` | `kernel` の実行時に、Debian がスロット A から動作していません。先に `./install.sh install` を実行します。 |
 | `usage: ./install.sh kernel VERSION, after kernel/VERSION/build.sh` | バージョンの指定がないか、`build/kernel-VERSION` に `kernel_signed.img` と `dtb_signed.img` がありません。`kernel/VERSION/build.sh` を実行します。 |
 | `the modules of リリース are not complete; those on the board are as before` | モジュールの転送、展開、`depmod` のいずれかが失敗しました。インストール済みのモジュールとスロット A は変更されていません。もう一度実行します。 |
+| `the backup has lost ファイル`、`SHA256SUMS of the backup does not name ファイル`、`the backup is damaged` | `restore` に指定したバックアップのファイルが、`SHA256SUMS` の記録と一致しません。ファイルがない、記録にないモジュールがある、内容が壊れている、のいずれかです。ボードには何も書き込まれていません。別のバックアップを指定します。 |
 | `no modules in build/kernel-VERSION` | `build/kernel-VERSION` に、モジュールのビルド成果物がありません。`kernel/VERSION/build.sh` を実行します。 |
