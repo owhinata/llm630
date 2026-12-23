@@ -73,4 +73,5 @@ Two more were added after a review (2026-12-24). The build with them has not run
   pending and still has its handler, the clock is left on.
 
 `tests/osal_clk.sh` runs this code on the computer, without a board, once as a kernel that counts preemption
-and once as one that does not.
+and once as one that does not. It also runs 4 devices on 4 threads under the thread sanitizer: the three
+counters are atomic, for the clocks of all devices.
