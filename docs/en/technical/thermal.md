@@ -1,6 +1,6 @@
 # Thermal throttling
 
-This page explains the temperature of the SoC under a sustained heavy load, and the mechanism that lowers the CPU and NPU frequencies when the temperature rises (thermal throttling). In a measurement with a heat sink attached, the temperature stabilized at around 98 °C when object detection and video streaming ran for about 15 minutes. The upper limit of the SoC is 125 °C. The kernel lowers the frequencies from 105 °C and shuts down the board at 120 °C.
+This page explains the temperature of the SoC under a sustained heavy load, and the mechanism that lowers the CPU and NPU frequencies when the temperature rises (thermal throttling). In a measurement with Linux 6.18 and a heat sink attached, the temperature stabilized at around 98 °C when object detection and video streaming ran for about 15 minutes. The upper limit of the SoC is 125 °C. The kernel lowers the frequencies from 105 °C and shuts down the board at 120 °C.
 
 In the measurements, lowering the frequencies hardly lowered the temperature. We assume that this is because the voltage is not changed (a guess). The settings therefore start throttling at a temperature (105 °C) at which the normal load is not throttled.
 
@@ -48,7 +48,7 @@ The cpufreq governor is `performance`. Without throttling, the CPU always runs a
 
 ### NPU
 
-Axera's NPU driver registers a mechanism that changes the frequency (devfreq) by calling an OSAL function. On 6.18, [the OSAL handles this call](https://github.com/owhinata/llm630/blob/2764fd0edf1d8f54da2e61fc700caf4f9907b6d9/kernel/6.18/axera_osal/osal_dev.c#L617-L754) and creates a kernel devfreq device.
+Axera's NPU driver registers a mechanism that changes the frequency (devfreq) by calling an OSAL function. On the kernels of this repository (7.3 and 6.18), [the OSAL handles this call](https://github.com/owhinata/llm630/blob/2764fd0edf1d8f54da2e61fc700caf4f9907b6d9/kernel/6.18/axera_osal/osal_dev.c#L617-L754) and creates a kernel devfreq device.
 
 - This applies only to blocks whose device tree node has `#cooling-cells`. Currently, that is only the NPU.
 - The governor is set to `performance`. The driver requests `userspace`. However, `userspace` keeps the last frequency that was set, so the frequency did not return when the temperature fell (verified on 2026-12-21).
@@ -87,7 +87,7 @@ echo 0 | sudo tee /sys/class/thermal/thermal_zone0/emul_temp         # stop the 
 !!! warning "Do not write 120000 or more"
     The settings shut down the board when 120 °C or more is emulated.
 
-The behavior was verified with this method on 2026-12-21. A check on 2026-12-22 with 6.18.70 gave the same result.
+The behavior was verified with this method on 2026-12-21. A check on 2026-12-22 with 6.18.70 gave the same result. A check on 2026-12-23 with 7.3.10 also gave the same result ([The Linux 7.3 kernel](kernel_7.3.md#test-results)).
 
 | Emulated temperature | CPU | NPU |
 |---|---|---|
@@ -99,7 +99,7 @@ When 107 °C was kept, the CPU stayed at 800 MHz. This is because the frequency 
 
 ## Measurements
 
-All measurements were made on 2026-12-21 with a heat sink attached. The room temperature was not measured. The load was [webrtc_detect](../development/webrtc_detect.md): detection with YOLO26s (640 × 640), H.264 encoding at 1280 × 720 and sending over WebRTC. The receiver was a headless Chrome.
+All measurements were made on 2026-12-21 with Linux 6.18 and a heat sink attached. They were not repeated with Linux 7.3. The room temperature was not measured. The load was [webrtc_detect](../development/webrtc_detect.md): detection with YOLO26s (640 × 640), H.264 encoding at 1280 × 720 and sending over WebRTC. The receiver was a headless Chrome.
 
 ### Without throttling
 
@@ -148,7 +148,7 @@ Next, we lowered the maximum frequencies manually, for 3 minutes each. The tempe
 
 The stock 4.19 device tree has temperature thresholds, but does not specify what to throttle (cooling-maps). The stock kernel itself does not lower the frequencies. On the stock system, we assume that the apps that use Axera's library lower the frequencies (this comes from examining the library; the behavior is unverified).
 
-On 6.18, the kernel throttles the frequencies and does not depend on the apps.
+On the kernels of this repository (7.3 and 6.18), the kernel throttles the frequencies and does not depend on the apps.
 
 ## Unverified items
 

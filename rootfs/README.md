@@ -70,5 +70,5 @@ worked. Ethernet was not tested.
 
 **Tested 2026-12-24** with Linux 7.3.10 and a `rootfs.tar` that has the modules of that kernel only, on a board
 that had this system: `install.sh install` took 117 seconds, and Debian started in 18 seconds (`systemd-analyze`)
-with the 14 modules of Axera's drivers and `/home` on the card. Wi-Fi, adb, the tests on the board of the four
-apps and 4K H.264 with GStreamer worked. The install from the stock system has not run with 7.3.
+with the 14 modules of Axera's drivers and `/home` on the card. Wi-Fi, SSH (with the host key from before), adb,
+the tests on the board of the four apps and 4K H.264 with GStreamer worked. The install from the stock system has not run with 7.3.

@@ -1,17 +1,19 @@
 # The Linux 7.3 kernel
 
-This page explains the configuration that runs Linux 7.3 (kernel.org's stable release 7.3.10) on this board. It is the configuration of [the Linux 6.18 kernel](kernel_6.18.md) moved to 7.3, and this page explains the differences from 6.18. Booting on the board and the main features were verified on 2026-12-23.
+This page explains the configuration that runs Linux 7.3 (kernel.org's stable release 7.3.10) on this board. It is the configuration of [the Linux 6.18 kernel](kernel_6.18.md) moved to 7.3, and this page explains the differences from 6.18. Booting on the board and the main features were verified on 2026-12-23. The install with `./install.sh install` and the operation after it were verified on 2026-12-24 ([Test results](#test-results)).
 
-`install.sh install`, [the root file system](rootfs.md) and the app builds use 6.18 (`kernel/6.18`). 7.3 is used on a board that has the 6.18 system installed, by replacing only the kernel.
+7.3 is the default kernel of this system (since 2026-12-24; until then it was 6.18). `install.sh install` writes the 7.3 kernel, [the root file system](rootfs.md) contains the modules of 7.3, and the apps use the SDK that `kernel/7.3/build.sh sdk` extracts. 6.18 can be used on a board that has this system installed, by replacing only the kernel with `./install.sh kernel 6.18`.
 
 ## Build and install
 
-Put the archive of Axera's SDK in `kernel/7.3/dl/` and run the following.
+Put the archive of Axera's SDK in `kernel/7.3/dl/` and run the following. For the complete procedure, see [Build and install](../setup/getting_started.md).
 
 ```bash
-kernel/7.3/build.sh       # the build artifacts are in build/kernel-7.3
-./install.sh kernel 7.3   # replaces only the kernel of the installed Debian
-./install.sh kernel 6.18  # goes back to 6.18
+kernel/7.3/build.sh        # kernel, drivers and the SDK's libraries; the build artifacts are in build/kernel-7.3
+rootfs/build.sh            # Debian with the modules of 7.3
+./install.sh install       # installs the 7.3 kernel and Debian
+./install.sh kernel 6.18   # replaces only the kernel with 6.18 (after kernel/6.18/build.sh)
+./install.sh kernel 7.3    # goes back to 7.3
 ```
 
 !!! danger "This overwrites the kernel on the eMMC"
@@ -20,10 +22,11 @@ kernel/7.3/build.sh       # the build artifacts are in build/kernel-7.3
 For the prerequisites, the steps and the error messages of `install.sh kernel`, see [Replace only the kernel](../setup/getting_started.md#replace-only-the-kernel).
 
 - The stages of `build.sh` are the same as for 6.18 ([Stages of build.sh](kernel_6.18.md#stages-of-buildsh)).
-- The modules of 6.18 and 7.3 are installed in separate directories (`/lib/modules/6.18.70+` and `/lib/modules/7.3.10+`). When the kernel is replaced, the modules of the other one stay.
+- The `rootfs.tar` that `rootfs/build.sh` generates contains only the modules of 7.3. When `rootfs.tar` has no modules of 7.3, `install.sh install` exits with an error before it connects to the board. Run `rootfs/build.sh` again after `kernel/7.3/build.sh`.
+- The modules of 6.18 and 7.3 are installed in separate directories (`/lib/modules/6.18.70+` and `/lib/modules/7.3.10+`). `install.sh kernel` adds the modules of the kernel that it writes to `/lib/modules`. When the kernel is replaced, the modules of the other one stay.
 - If 7.3 fails to boot, the stock system in slot B boots automatically ([Boot slots and recovery](../setup/boot_slots.md)).
 
-Source: [`install.sh`](https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/install.sh#L366-L398)
+Source: [`install.sh`](https://github.com/owhinata/llm630/blob/25b60ea59b99c1c86ab706c6862d9c03cbccc796/install.sh#L350-L407) (`install` and `kernel`), [`check_rootfs()`](https://github.com/owhinata/llm630/blob/25b60ea59b99c1c86ab706c6862d9c03cbccc796/install.sh#L75-L78)
 
 ## Differences from 6.18
 
@@ -174,12 +177,26 @@ The handling of the configuration with `CONFIG_PREEMPT_COUNT` disabled, the wait
 | H.264 encoding | 120 frames were encoded with `axcamerasrc ! axh264enc`. The interrupt count of `ax_venc` increased by 120, and `clk_irq_waits`, `clk_late_stops` and `clk_atomic_stops` stayed 0 |
 | Deferred clock stop | `ax_venc` was loaded under the same conditions as in the measurement above (1 run; after a reboot, and with all 3 counters at 0 before the load). The limit of the wait for the interrupt passed 101 ms after the start of the command, the interrupt handler ran 317 ms after it, and the OSAL logged the completion of the stop 341 ms after it (times of the kernel log; in milliseconds, the 3 times are the same as in the measurement of 2026-12-23). The interrupt occurred only once, `clk_irq_waits` and `clk_late_stops` increased from 0 to 1, and `clk_atomic_stops` stayed 0 |
 
+`./install.sh install` with 7.3 as the default kernel was verified on 2026-12-24. The condition was an update of a board that already had this system installed (7.3.10 running from slot A). The `rootfs.tar` was generated again so that it contains only the modules of 7.3.10. The kernel and the device tree are the same build as before the write. The apps were built again with the SDK of `kernel/7.3`. The results are from one run.
+
+| Item | Result |
+|---|---|
+| `install.sh install` | Succeeded (117 seconds). The backup holds the 15 partitions involved in booting and the modules of the kernel before the write (`modules-7.3.10+.tar`) |
+| Boot, modules | Debian booted from slot A, and no unit failed. The boot time was 18.3 seconds (`systemd-analyze`; kernel 2.5 seconds, user space 15.9 seconds). The 14 modules of the boot were loaded. `/lib/modules` holds only `7.3.10+`. No line of the kernel log contains `BUG`, `WARNING:`, `Oops` or `Call trace` |
+| App tests | All tests passed: 3 each for camera_detect, webrtc_detect and npu_llm, and 7 for onnxruntime_benchmark |
+| H.264 encoding (120 frames) | 120 frames were encoded with `axcamerasrc ! axh264enc`. The interrupt count of `ax_venc` increased by 120, and `clk_irq_waits`, `clk_late_stops` and `clk_atomic_stops` stayed 0 |
+| Continuous run (18000 frames) | 18000 frames were encoded with `axcamerasrc ! axh264enc` in one run (22 minutes 18 seconds, 13.5 fps on average). The interrupt count of `ax_venc` increased by 18000, and `clk_irq_waits`, `clk_late_stops` and `clk_atomic_stops` stayed 0. The SoC temperature reached at most 67.3 ℃ (values recorded every 30 seconds, from about 17 minutes after the start to the end). After the run, no unit had failed, and no line of the kernel log contained `BUG` |
+
+In the continuous run of 18000 frames, the frame rate of the camera was 12 fps for most of the time. The cause is that auto exposure lengthened the exposure time to 80 ms in a dark room. The setting of the sensor stayed at 30 fps. This does not come from the difference between the kernels: with 6.18, the frame rate has also dropped to 11 to 25 fps in a dark room (2026-12-20). At frame 11486 from the start, while the frame rate was 12 fps, the input from the camera had dropped no frames (one reading of the statistics of VIN). In the last 2 minutes or so, the room became brighter, the exposure time became 10 ms and the frame rate became 30 fps. The SoC temperature was 54.6 to 57.1 ℃ while the frame rate was 12 fps, and rose from 63.6 ℃ to 67.3 ℃ after it became 30 fps.
+
 ## Unverified items
 
-- The behavior on errors of the changes made after the review of the PR. A failure to deassert the extra I2C reset and a failure while the modules in `/lib/modules` are replaced were not produced on the board. The failure while the modules are replaced was verified on the PC with a test that simulates the failures ([`tests/install_modules.sh`](https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/tests/install_modules.sh)) and on the board with a run on a directory under `/tmp`.
+- The behavior on errors of the changes made after the review of the PR. A failure to deassert the extra I2C reset and a failure while the modules in `/lib/modules` are replaced were not produced on the board. The failure while the modules are replaced was verified on the PC with a test that simulates the failures ([`tests/install_modules.sh`](https://github.com/owhinata/llm630/blob/25b60ea59b99c1c86ab706c6862d9c03cbccc796/tests/install_modules.sh)) and on the board with a run on a directory under `/tmp`.
 - The behavior when a stop of a clock is requested from a context that cannot sleep, and the behavior when a clock cannot be recorded. With 7.3.10, `clk_atomic_stops` was 0 after the boot, the app tests (4 apps), H.264 encoding (120 frames) and loading `ax_venc` (2026-12-23 and 2026-12-24). Within this range, no stop was requested from a context that cannot sleep. The handling that passes the stop to the work was itself executed with 6.18.70, for every stop (2026-12-24). However, 6.18 cannot tell whether a call holds a spinlock, so it is unknown whether there were such calls. Whether Axera's drivers request a stop from a context that cannot sleep in processing outside the verified range was not checked. The handling of a clock that cannot be recorded has never been executed on the board. It was verified only by the test on the PC.
 - The wait for interrupts when the device is released, the counting of a stop after a cancelled deferred stop and simultaneous updates of the counters from several CPUs. These 3 were not produced on the board. The values of the counters when several devices request a stop at the same time were verified only with threads on the PC.
-- Continuous runs longer than a few minutes.
+- A continuous run of 10 minutes or longer at 30 fps. Most of the continuous run of 22 minutes 18 seconds on 2026-12-24 was at 12 fps (30 fps only in the last 2 minutes or so).
+- `./install.sh install` from the stock system. The path that writes the 7.3 kernel and copies the stock kernel to slot B has not been run with 7.3 (the verification of 2026-12-24 was an update of a board that already had this system installed).
+- The performance figures (detection time, token generation speed and others) were not measured again with 7.3.
 - Ethernet (communication over a connected cable) and Bluetooth.
 - Processing that uses `ax_vdec`, `ax_ive`, `ax_avs` or `ax_audio`. They were verified only as far as loading and the creation of the device files.
 - Why the boot failure, which has not occurred with 6.18.70, occurred with 7.3.10 before the fix.

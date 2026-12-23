@@ -17,7 +17,7 @@ The frames stay in hardware memory while they are processed and are not copied. 
 
 ## Performance
 
-Measured on 2026-12-20 with YOLO26n (480 × 480 input) and Chrome. The frame rate was 29 to 30 fps (frames per second) at both 1280 × 720 and 1920 × 1080. Streaming to two browsers at once used about 80 % of one CPU.
+Measured on 2026-12-20 with Linux 6.18, YOLO26n (480 × 480 input) and Chrome. The measurements were not repeated with Linux 7.3. With 7.3.10, the 3 tests on the board passed on 2026-12-24 ([Test results](../technical/kernel_7.3.md#test-results)). The frame rate was 29 to 30 fps (frames per second) at both 1280 × 720 and 1920 × 1080. Streaming to two browsers at once used about 80 % of one CPU.
 
 | Processing | Processing unit | Time per frame |
 |---|---|---|

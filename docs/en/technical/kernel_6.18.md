@@ -1,8 +1,10 @@
 # The Linux 6.18 kernel
 
-This page explains the source structure and the build of the Linux 6.18 kernel used on this board. The base is kernel.org's stable release (currently 6.18.70). The changes for the AX630C, the device tree of this board and the Wi-Fi driver are added to it. The drivers for the camera and the NPU are Axera's drivers, [relinked](axera_osal.md), and are not included in the kernel source tree.
+This page explains the source structure and the build of the Linux 6.18 kernel. 6.18 was the default kernel until 2026-12-24. The current default is [the Linux 7.3 kernel](kernel_7.3.md). The base is kernel.org's stable release (currently 6.18.70). The changes for the AX630C, the device tree of this board and the Wi-Fi driver are added to it. The drivers for the camera and the NPU are Axera's drivers, [relinked](axera_osal.md), and are not included in the kernel source tree.
 
-The build steps are in [Build and install](../setup/getting_started.md).
+What this page explains (the source structure, the stages of `build.sh`, the device tree and the kernel configuration) applies to both 6.18 and 7.3, except where it names a version.
+
+To use 6.18, put the archive of Axera's SDK in `kernel/6.18/dl/`, run `kernel/6.18/build.sh`, and replace only the kernel with `./install.sh kernel 6.18`. To go back to 7.3, run `./install.sh kernel 7.3` ([Replace only the kernel](../setup/getting_started.md#replace-only-the-kernel)).
 
 ## Source structure
 
@@ -153,11 +155,11 @@ The following versions were examined as targets for the kernel update (December 
 | 7.1 | [GoogleBot42/open-nanokvm-pro](https://github.com/GoogleBot42/open-nanokvm-pro) | The port is documented in detail |
 | 7.3 | [cocoa-xu/linux-ax620e](https://github.com/cocoa-xu/linux-ax620e) | Supports the AX620QE only. `kernel/7.3` in this repository does not use this tree |
 
-6.18 was selected because it is a long-term support (LTS) release and because there is an example of it working on the AX630C. With every version, the challenge is that the source of Axera's drivers is not public. This was solved by relinking the object files of the SDK ([Using Axera's drivers on Linux 6.18 (OSAL)](axera_osal.md)).
+6.18 was selected as the first target of the update (as of December 2026) because it is a long-term support (LTS) release and because there is an example of it working on the AX630C. With every version, the challenge is that the source of Axera's drivers is not public. This was solved by relinking the object files of the SDK ([Using Axera's drivers on Linux 6.18 (OSAL)](axera_osal.md)).
 
-Linux 7.3 can also be built with `kernel/7.3` in this repository ([The Linux 7.3 kernel](kernel_7.3.md)). It applies the same setup as `kernel/6.18` to kernel.org's stable release `v7.3.10`. The boot was verified in slot A of the board on 2026-12-23. Of the 136 files that onekvm changes, 8 files conflicted with 7.3.10. `kernel/7.3/build.sh` applies the diff without those 8 files. Patch [`0003`](https://github.com/owhinata/llm630/blob/21890a3e09e7d752f15c908a0597d554f41cb2b5/kernel/7.3/patches/0003-onekvm-changes-that-conflict-with-linux-7.3.patch) adds the changes for 7.3 to 7 of them. The remaining file (`drivers/usb/dwc3/drd.c`) stays as it is in 7.3.10.
+Linux 7.3 is built with `kernel/7.3` in this repository ([The Linux 7.3 kernel](kernel_7.3.md)). It applies the same setup as `kernel/6.18` to kernel.org's stable release `v7.3.10`. The boot was verified in slot A of the board on 2026-12-23. Of the 136 files that onekvm changes, 8 files conflicted with 7.3.10. `kernel/7.3/build.sh` applies the diff without those 8 files. Patch [`0003`](https://github.com/owhinata/llm630/blob/21890a3e09e7d752f15c908a0597d554f41cb2b5/kernel/7.3/patches/0003-onekvm-changes-that-conflict-with-linux-7.3.patch) adds the changes for 7.3 to 7 of them. The remaining file (`drivers/usb/dwc3/drd.c`) stays as it is in 7.3.10.
 
-The default kernel is still 6.18. `install.sh install`, `rootfs/build.sh` and the builds of the apps use the files of `kernel/6.18`. The projected end of maintenance is December 2028 for 6.18 and October 2028 for 7.3 (checked on kernel.org on 2026-12-23).
+On 2026-12-24, the default kernel was changed to 7.3. `install.sh install`, `rootfs/build.sh` and the builds of the apps use the files of `kernel/7.3`. `kernel/6.18` remains and can be used with `./install.sh kernel 6.18`. The projected end of maintenance is December 2028 for 6.18 and October 2028 for 7.3 (checked on kernel.org on 2026-12-23).
 
 ## Unverified items
 

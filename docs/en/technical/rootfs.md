@@ -1,6 +1,6 @@
 # The Debian root file system
 
-The system that the 6.18 kernel boots is a Debian 13 built by this repository from only the packages that are needed. It is located in the directory `/debian13`, in the same partition as the stock system (Ubuntu 22.04). The stock system is not deleted, so when 6.18 cannot boot, the stock system can boot as it is. This page explains why Debian was selected, where it is located, how it is built and what it contains.
+The system that the kernel in slot A (Linux 7.3 by default) boots is a Debian 13 built by this repository from only the packages that are needed. It is located in the directory `/debian13`, in the same partition as the stock system (Ubuntu 22.04). The stock system is not deleted, so when the kernel in slot A cannot boot, the stock system can boot as it is. This page explains why Debian was selected, where it is located, how it is built and what it contains.
 
 The installation steps are in [Build and install](../setup/getting_started.md).
 
@@ -33,7 +33,7 @@ From these, we selected Debian 13. Before and after the selection, we verified t
 
 ```mermaid
 flowchart LR
-  KA["Slot A<br>Linux 6.18 and the init<br>program inside it"]
+  KA["Slot A<br>Linux 7.3 and the init<br>program inside it"]
   KB["Slot B<br>Stock Linux 4.19"]
   subgraph P16["Root file system partition of the eMMC mmcblk0p16"]
     direction TB
@@ -49,7 +49,7 @@ flowchart LR
 ```
 
 - There is one root file system partition, and the two slots share it. Debian does not require repartitioning.
-- The `init` program of the initramfs built into the 6.18 kernel ([init.c](https://github.com/owhinata/llm630/blob/2310fe161fab111f058e3df9bdacf9067b7ccb1d/kernel/6.18/initramfs/init.c)) selects the system to boot. `init` mounts the partition read-only. If `/debian13` contains systemd, `init` remounts the partition read-write and makes `/debian13` the root. If not, it boots the stock system, still read-only.
+- The `init` program of the initramfs built into the 7.3 kernel ([init.c](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/initramfs/init.c)) selects the system to boot. The 6.18 kernel also contains an `init` with the same content. `init` mounts the partition read-only. If `/debian13` contains systemd, `init` remounts the partition read-write and makes `/debian13` the root. If not, it boots the stock system, still read-only.
 - If `init` fails, the kernel panics, and the board boots again from [the other slot](../setup/boot_slots.md). The reason for the failure is recorded in the kernel log.
 - The stock kernel (slot B) boots the stock system as before. From the stock system, `/debian13` appears as an ordinary directory.
 
@@ -59,7 +59,7 @@ flowchart LR
 ## Build process
 
 ```bash
-kernel/6.18/build.sh   # run once first: the drivers and the SDK's libraries
+kernel/7.3/build.sh    # run once first: the drivers and the SDK's libraries
 rootfs/build.sh        # about 5 minutes from the second run. The build output is build/rootfs/rootfs.tar
 ```
 
@@ -67,7 +67,7 @@ The first run of `rootfs/build.sh` also builds ONNX Runtime. In the measurement 
 
 ```mermaid
 flowchart LR
-  K["Build output of kernel/6.18/build.sh<br>Modules, the SDK's libraries"] --> ADD["Collects the files that are not<br>from Debian packages"]
+  K["Build output of kernel/7.3/build.sh<br>Modules, the SDK's libraries"] --> ADD["Collects the files that are not<br>from Debian packages"]
   F["rootfs/files/<br>Configuration files"] --> ADD
   G["rootfs/gst_axera/<br>GStreamer elements"] --> ADD
   O["rootfs/onnxruntime/<br>ONNX Runtime, onnxruntime_perf_test"] --> ADD
@@ -78,15 +78,16 @@ flowchart LR
   TAR --> INS["install.sh<br>Unpacks it to /debian13 on the board"]
 ```
 
-[rootfs/build.sh](https://github.com/owhinata/llm630/blob/e7b5bf4bd9951ac234f36db07919c06c3cdba448/rootfs/build.sh) does the following in order.
+[rootfs/build.sh](https://github.com/owhinata/llm630/blob/25b60ea59b99c1c86ab706c6862d9c03cbccc796/rootfs/build.sh) does the following in order.
 
-1. It collects the files that are not part of Debian packages: the configuration files in `rootfs/files/`, the 6.18 modules, the SDK's libraries (placed in `/opt/axera/lib`), the built GStreamer elements ([GStreamer element internals](gstreamer_elements.md)), the built [ONNX Runtime](#onnx-runtime) and the SSH public key.
+1. It collects the files that are not part of Debian packages: the configuration files in `rootfs/files/`, the 7.3 modules, the SDK's libraries (placed in `/opt/axera/lib`), the built GStreamer elements ([GStreamer element internals](gstreamer_elements.md)), the built [ONNX Runtime](#onnx-runtime) and the SSH public key.
 2. In a Docker container, `mmdebstrap` builds a Debian for arm64. It installs only the packages in [rootfs/packages](https://github.com/owhinata/llm630/blob/678bd66c8f6b4dd0ee16e3aba14bbb633bae9805/rootfs/packages) and their dependencies. It does not install recommended packages.
 3. It unpacks the collected files and regenerates the module dependencies (`depmod`) and the library cache (`ldconfig`). It locks root and creates the group `axera` and the user `debian`. It deletes the SSH host keys.
 4. It writes the build output to `rootfs.tar` and the list of installed packages to `packages.txt`.
 
 - The arm64 programs run in QEMU inside the container. QEMU is registered (binfmt_misc) only inside the container, and nothing is registered on the computer. This method uses a feature of Linux 6.7 and later, so the computer needs a kernel of version 6.7 or later.
 - The image of this container is also used to cross-compile the apps, so that they are built with the same versions of the compiler and the libraries as on the board ([Build and run an app](../development/app_basics.md)).
+- `rootfs.tar` contains the modules of only one kernel (7.3). Before it writes anything, `install.sh install` verifies that `rootfs.tar` contains the 7.3 modules. If it does not, `install.sh` exits without writing anything. Run `rootfs/build.sh` again after `kernel/7.3/build.sh`.
 - `rootfs.tar` contains Axera's files, so it may not be redistributed.
 
 ### Installed packages
@@ -145,7 +146,7 @@ In addition to the Debian packages, ONNX Runtime 1.32.0 and its benchmark tool `
 | Time synchronization | `systemd-timesyncd`. The time is not correct until the board is connected to a network |
 
 - `boot-good.service` runs after the loading of the modules, SSH, adbd and NetworkManager. If the board is reset before the boot-success flag is set, the stock system boots next ([Boot slots and recovery](../setup/boot_slots.md)).
-- The 6.18 kernel resets the board if no process has opened the watchdog about 5 minutes after boot. On Debian, systemd opens the watchdog, so this reset does not occur.
+- The kernel in slot A resets the board if no process has opened the watchdog about 5 minutes after boot. On Debian, systemd opens the watchdog, so this reset does not occur.
 - The messages of Axera's libraries are recorded in the journal (`journalctl _COMM=PROGRAM`).
 
 ## /home and microSD
@@ -175,12 +176,13 @@ To keep a package, add it to `rootfs/packages` and rebuild the root file system.
 
 ## Boot time
 
-Both values were measured on 2026-12-20.
+The date and the kernel version of each measurement are in the Conditions column.
 
 | Measured interval | Time | Conditions |
 |---|---|---|
-| Until boot is complete | About 21 seconds. No failed services | With only the build output of `rootfs/build.sh` unpacked to `/debian13` |
-| Until SSH can connect | About 25 seconds | The first test in which the kernel booted `/debian13` directly |
+| Until boot is complete | About 21 seconds. No failed services | 2026-12-20, Linux 6.18. With only the build output of `rootfs/build.sh` unpacked to `/debian13` |
+| Until SSH can connect | About 25 seconds | 2026-12-20, Linux 6.18. The first test in which the kernel booted `/debian13` directly |
+| Until boot is complete (`systemd-analyze`) | 18.3 seconds (kernel 2.5 seconds + user space 15.9 seconds). No failed units. The 14 modules were loaded, and `/home` was on the microSD card | 2026-12-24, Linux 7.3.10. After `./install.sh install` of a `rootfs.tar` that contains only the 7.3.10 modules. An update of a board that already had this system |
 
 ## Implementation findings
 

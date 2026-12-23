@@ -23,7 +23,7 @@ The video and the detections are sent to the browser separately. The browser dra
 
 ## Performance
 
-Measured on 2026-12-20 with the YOLO11n (320 × 320 input) that the stock system includes.
+Measured on 2026-12-20, on Linux 6.18, with the YOLO11n (320 × 320 input) that the stock system includes. The measurement has not been repeated on Linux 7.3. On Linux 7.3.10, the three tests of the app on the board passed on 2026-12-24.
 
 | Processing | Processing unit | Time per frame |
 |---|---|---|
@@ -86,7 +86,7 @@ The app prints one line per frame. The line has the frame number and, for each d
 
 ## Change the model
 
-With the default model, the video covers only a 320 × 180 area of the 320 × 320 input. The app may therefore fail to detect small or distant objects. A 640 × 640 model detects them more easily. In the measurement on 2026-12-20 with YOLO11n at 640 × 640, however, the detection time was 12.9 ms and the processing time per frame, together with scaling, was 35 ms. This exceeds the 33.3 ms that 30 fps requires.
+With the default model, the video covers only a 320 × 180 area of the 320 × 320 input. The app may therefore fail to detect small or distant objects. A 640 × 640 model detects them more easily. In the measurement on 2026-12-20, on Linux 6.18, with YOLO11n at 640 × 640, however, the detection time was 12.9 ms and the processing time per frame, together with scaling, was 35 ms. This exceeds the 33.3 ms that 30 fps requires.
 
 The following example converts YOLO11n at 640 × 640 and uses it in camera_detect. Run `models/build.sh fetch` only once, the first time.
 

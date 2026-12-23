@@ -21,7 +21,8 @@ flowchart LR
 ## Prerequisites
 
 - [Build and install](../setup/getting_started.md) is complete, and a board that runs Debian is connected by USB.
-- You have run `kernel/6.18/build.sh`. Apps use the headers and libraries that this script extracts from the SDK. To extract only the SDK's headers and libraries, run `kernel/6.18/build.sh sdk`.
+- You have run `kernel/7.3/build.sh`. Apps use the headers and libraries that this script extracts from the SDK to `kernel/7.3/work/axera-sdk`. To extract only the SDK's headers and libraries, run `kernel/7.3/build.sh sdk`.
+- The SDK's directory is stored in the CMake cache variable `AX_SDK_DIR`. A build directory created when Linux 6.18 was the default keeps using `kernel/6.18/work/axera-sdk` until you run `llm630 cmake -U AX_SDK_DIR build/NAME`.
 
 ## The llm630 command
 

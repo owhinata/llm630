@@ -47,7 +47,7 @@ We wrote the following two components in `kernel/6.18/axera_osal/`. We did not u
 - **OSAL** (`osal_*.c`): implements the functions that the drivers call, using the functions of the 6.18 kernel. It is built as `ax_osal.ko`.
 - **Conversion script** ([prepare.py](https://github.com/owhinata/llm630/blob/2764fd0edf1d8f54da2e61fc700caf4f9907b6d9/kernel/6.18/axera_osal/prepare.py)): converts the SDK's objects into objects that can be linked into 6.18 modules.
 
-The OSAL for Linux 7.3 is separate and is in `kernel/7.3/axera_osal/`. It adds compatibility functions for the semaphore structure and the platform driver registration, both of which changed in 7.3. The clock functions (`osal_clk.c`) are the same file as for 6.18 ([The Linux 7.3 kernel](kernel_7.3.md#axeras-drivers)).
+The default kernel is Linux 7.3 (since 2026-12-24). The `ax_osal.ko` and `ax_*.ko` installed in Debian are the ones that `kernel/7.3/build.sh` builds from `kernel/7.3/axera_osal/`. This page describes the OSAL for 6.18. The OSAL for 7.3 is the one for 6.18 with added compatibility functions for the semaphore structure and the platform driver registration, both of which changed in 7.3. The clock functions (`osal_clk.c`) are the same file as for 6.18 ([The Linux 7.3 kernel](kernel_7.3.md#axeras-drivers)).
 
 ### What the OSAL provides
 
@@ -128,12 +128,16 @@ flowchart LR
   KB --> M["ax_osal.ko and ax_*.ko<br>Installed in Debian"]
 ```
 
+The diagram is for 6.18. The modules for 7.3 are built in the same way from the files in `kernel/7.3/axera_osal/`.
+
 ```bash
-kernel/6.18/build.sh          # build everything, including the kernel
-kernel/6.18/build.sh axera    # rebuild only the drivers
+kernel/7.3/build.sh           # the default, 7.3: build everything, including the kernel
+kernel/7.3/build.sh axera     # the default, 7.3: rebuild only the drivers
+kernel/6.18/build.sh          # 6.18: build everything, including the kernel
+kernel/6.18/build.sh axera    # 6.18: rebuild only the drivers
 ```
 
-The SDK's files may not be redistributed. Each user obtains them and places them in `kernel/6.18/dl/` ([Build and install](../setup/getting_started.md)). The built modules may not be redistributed either.
+The SDK's files may not be redistributed. Each user obtains them and places them in `kernel/7.3/dl/`. To build 6.18, place them in `kernel/6.18/dl/` as well ([Build and install](../setup/getting_started.md)). The built modules may not be redistributed either.
 
 At boot, Debian loads the following 14 modules in this order ([axera.conf](https://github.com/owhinata/llm630/blob/4b595862fa4e460ab3724305b320ac6eacd7c754/rootfs/files/etc/modules-load.d/axera.conf)).
 
@@ -179,7 +183,7 @@ During long runs, a rising temperature can throttle the frequencies, and the fra
 
 Users in the group `axera` can use the camera, the NPU and the encoders without being root. The Debian user `debian` belongs to this group.
 
-- A udev rule ([60-axera.rules](https://github.com/owhinata/llm630/blob/528092698774ce892c6c54ff96a8bbcb22518878/rootfs/files/etc/udev/rules.d/60-axera.rules)) sets the group of the device files to `axera`.
+- A udev rule ([60-axera.rules](https://github.com/owhinata/llm630/blob/25b60ea59b99c1c86ab706c6862d9c03cbccc796/rootfs/files/etc/udev/rules.d/60-axera.rules)) sets the group of the device files to `axera`.
 - Some of Axera's drivers check for root privileges when a device is opened. In place of this check, the OSAL controls access through the permissions of the device files.
 - At the same time, the OSAL restricts the physical memory that a non-root program can map through `/dev/mem` and the drivers to the ranges that the SDK uses ([ax_mem_allowed()](https://github.com/owhinata/llm630/blob/2764fd0edf1d8f54da2e61fc700caf4f9907b6d9/kernel/6.18/axera_osal/osal_dev.c#L222)). The ranges are the 2.5 GiB for the drivers, 2 pages of registers, and the pages of `/dev/ax_os_mem` and `logctl`. Kernel memory cannot be mapped.
 - The camera, the NPU and H.264 used only these ranges (verified on 2026-12-20).
