@@ -26,6 +26,8 @@ iputils-ping
 ca-certificates
 openssh-server
 adbd
+avahi-daemon  # the name llm630.local (multicast DNS)
+libnss-mdns   # other names that end in .local, from the board
 
 # Video: h264parse and WebRTC are in plugins-bad
 gstreamer1.0-tools
