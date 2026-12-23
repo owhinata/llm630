@@ -59,8 +59,9 @@ part before `--start`, which makes of the picture what the network takes, is lef
 it. The script checks that this part does what `--mean`, `--std` and `--format` say, and that the part for the
 CPU still gives what the model gave.
 
-The part for the CPU may need a tensor of a part that is gone: SSD MobileNet v1 takes the size of the picture
-from the part before `--start`. Such a tensor stays as a constant only when no path leads to it from the
+The part for the CPU gets the tensors of `--end` from the NPU on every run. It may also need a tensor that
+nothing makes any more after the split: SSD MobileNet v1 takes the size of the picture from the part before
+`--start`. Only such a tensor is checked: it stays as a constant only when no path leads to it from the
 values of the picture (the shape of a tensor with a known shape does not count as its values). Otherwise the
 script stops. Nodes are told apart by the tensors that they make, so models with nodes without names work.
 

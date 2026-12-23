@@ -90,7 +90,7 @@ llm630 cmake -G Ninja -S apps/onnxruntime_benchmark -B build/onnxruntime_benchma
 llm630 cmake --build build/onnxruntime_benchmark --target run
 ```
 
-`run` は、EP、スクリプト、モデルをボードの `/home/debian/work/onnxruntime_benchmark` に転送し、6 個のモデルを順に実行します。スクリプトは、モデルごとに 1 行を出力します。値は、セッションの作成時間、最初の推論時間、2 回目以降の推論時間の平均です（単位は ms）。3 つの値のどれかを `onnxruntime_perf_test` の出力から取得できないときは、その行に `NO RESULT` を出力し、0 以外の終了コードで終了します。
+`run` は、EP、スクリプト（`onnxruntime_benchmark.sh` と `epcontext.py`）、モデルをボードの `/home/debian/work/onnxruntime_benchmark` に転送し、6 個のモデルを順に実行します。スクリプトは、モデルごとに 1 行を出力します。値は、セッションの作成時間、最初の推論時間、2 回目以降の推論時間の平均です（単位は ms）。3 つの値のどれかを `onnxruntime_perf_test` の出力から取得できないときは、その行に `NO RESULT` を出力し、0 以外の終了コードで終了します。
 
 ### ボード上で直接実行する
 
@@ -131,13 +131,13 @@ llm630 ctest --test-dir build/onnxruntime_benchmark             # -LE board を�
 | `benchmark` | PC（QEMU） | スクリプトが、EP を指定した `onnxruntime_perf_test` を実行できることを検証する |
 | `cpu` | PC（QEMU） | 変換前の形式のテスト用のモデルが、CPU だけで実行できることを検証する |
 | `not_compiled` | PC（QEMU） | スクリプトが、変換前の形式のモデルを `--device npu` で実行せず、エラーで終了することを検証する |
-| `script` | PC | `onnxruntime_perf_test` のスタブを使い、デバイスに合わないモデルと、値が欠けた出力に対するスクリプトの動作を検証する |
+| `script` | PC | `onnxruntime_perf_test` のスタブを使い、デバイスに合わないモデル（説明文にだけ `EPContext` と EP の名前を含むモデル、別の EP 用に変換したモデルを含む）と、値が欠けた出力に対するスクリプトの動作を検証する |
 
-PC（QEMU）のテストは、Axera のライブラリーの代わりにスタブ（[test/](https://github.com/owhinata/llm630/tree/133d0dabe4826d0751fe44b811d91320deb3ba54/apps/onnxruntime_benchmark/test)）を使うので、NPU を必要としません。2026-12-23 に、`deploy`、`mobilenetv2`、`ep`、`benchmark` の 4 個が成功することを確認しました。その後、スクリプトにモデルの検査と出力の検査を追加し、`cpu`、`not_compiled`、`script` を追加しました。PC 上の 5 個のテストは、この変更の後も成功しています（2026-12-23）。ボード上の 2 個は、この変更の後は再実行していません。
+PC（QEMU）のテストは、Axera のライブラリーの代わりにスタブ（[test/](https://github.com/owhinata/llm630/tree/589e0ea190daf42d6fcac5c28898291c5e8070c7/apps/onnxruntime_benchmark/test)）を使うので、NPU を必要としません。2026-12-23 に、`deploy`、`mobilenetv2`、`ep`、`benchmark` の 4 個が成功することを確認しました。その後、スクリプトにモデルの検査と出力の検査を追加し、`cpu`、`not_compiled`、`script` を追加しました。PC 上の 5 個のテストは、この変更の後も成功しています（2026-12-23）。ボード上の 2 個は、この変更の後は再実行していません。
 
 ## オプション
 
-`onnxruntime_benchmark.sh`（[ソース](https://github.com/owhinata/llm630/blob/133d0dabe4826d0751fe44b811d91320deb3ba54/apps/onnxruntime_benchmark/src/onnxruntime_benchmark.sh)）のオプションです。
+`onnxruntime_benchmark.sh`（[ソース](https://github.com/owhinata/llm630/blob/589e0ea190daf42d6fcac5c28898291c5e8070c7/apps/onnxruntime_benchmark/src/onnxruntime_benchmark.sh)）のオプションです。
 
 | オプション | 既定値 | 意味 |
 |---|---|---|
@@ -166,7 +166,13 @@ EP は、ONNX Runtime のプラグイン EP の API を使う共有ライブラ�
 - `--plugin_ep_libs` の相対パスは、カレントディレクトリではなく、`onnxruntime_perf_test` の実行ファイルのディレクトリを基準に解決されます。EP のライブラリーは絶対パスで指定します。スクリプトは絶対パスを渡します。
 - ボードの起動直後は、セッションの作成時間が不正な値になることがあります。`onnxruntime_perf_test` は、セッションの作成時間をシステムの時刻で測定します。ネットワークに接続したボードは、起動後に時刻を同期するので、その間に作成したセッションの作成時間は不正な値になります。推論時間の平均は影響を受けませんでした。
 - EP を指定せずに `NAME-npu2.onnx` を実行すると、ONNX Runtime は、`EPContext` ノードを実行できる EP がないというエラーを返します。
-- EP は、`EPContext` ノード以外のノードを実行しません。そのため、変換前のモデルは、EP を指定しても CPU だけで実行されます。スクリプトは、測定の前にすべてのモデルを検査します。`--device npu` では、EP 用の `EPContext` ノードを持たないモデルがあると、エラーで終了します。`--device cpu` では、`EPContext` ノードを持つモデルがあると、エラーで終了します。`onnxruntime_perf_test` を直接実行するときは、この検査がないので、変換前のモデルを指定すると、CPU での推論時間が測定されます。
+- EP は、`EPContext` ノード以外のノードを実行しません。そのため、変換前のモデルは、EP を指定しても CPU だけで実行されます。スクリプトは、測定の前にすべてのモデルを検査し、デバイスに合わないモデルがあると、エラーで終了します。`onnxruntime_perf_test` を直接実行するときは、この検査がないので、変換前のモデルを指定すると、CPU での推論時間が測定されます。
+- モデルの検査は、[epcontext.py](https://github.com/owhinata/llm630/blob/589e0ea190daf42d6fcac5c28898291c5e8070c7/apps/onnxruntime_benchmark/src/epcontext.py) が、モデルのグラフのノードを読んで行います。ファイルのほかの部分（モデルの説明文など）に同じ文字列があっても、判定に影響しません。Python の標準ライブラリだけを使います。
+
+    | デバイス | 受け付けるモデル |
+    |---|---|
+    | `--device npu` | 演算子が `EPContext`、ドメインが `com.microsoft`、`source` 属性が `AxeraExecutionProvider` のノードを持つモデル。EP がノードを選択する条件と同じ |
+    | `--device cpu` | ドメインが `com.microsoft` の `EPContext` ノードを持たないモデル。`source` 属性の値は問わない |
 - 入力は、`onnxruntime_perf_test` が生成したデータです。画像ではありません。
 - EP は、推論のたびに、入力と出力を ONNX Runtime のメモリーと NPU のメモリーの間でコピーします。
 - 1 回の推論で処理する画像は 1 枚です。実行できるのは、`models/build.sh onnx` で変換したモデルだけです。
