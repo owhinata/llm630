@@ -133,7 +133,7 @@ llm630 ctest --test-dir build/onnxruntime_benchmark             # -LE board を�
 | `not_compiled` | PC（QEMU） | スクリプトが、変換前の形式のモデルを `--device npu` で実行せず、エラーで終了することを検証する |
 | `script` | PC | `onnxruntime_perf_test` のスタブを使い、デバイスに合わないモデル（説明文にだけ `EPContext` と EP の名前を含むモデル、別の EP 用に変換したモデルを含む）と、値が欠けた出力に対するスクリプトの動作を検証する |
 
-PC（QEMU）のテストは、Axera のライブラリーの代わりにスタブ（[test/](https://github.com/owhinata/llm630/tree/589e0ea190daf42d6fcac5c28898291c5e8070c7/apps/onnxruntime_benchmark/test)）を使うので、NPU を必要としません。2026-12-23 に、`deploy`、`mobilenetv2`、`ep`、`benchmark` の 4 個が成功することを確認しました。その後、スクリプトにモデルの検査と出力の検査を追加し、`cpu`、`not_compiled`、`script` を追加しました。PC 上の 5 個のテストは、この変更の後も成功しています（2026-12-23）。ボード上の 2 個は、この変更の後は再実行していません。
+PC（QEMU）のテストは、Axera のライブラリの代わりにスタブ（[test/](https://github.com/owhinata/llm630/tree/589e0ea190daf42d6fcac5c28898291c5e8070c7/apps/onnxruntime_benchmark/test)）を使うので、NPU を必要としません。2026-12-23 に、`deploy`、`mobilenetv2`、`ep`、`benchmark` の 4 個が成功することを確認しました。その後、スクリプトにモデルの検査と出力の検査を追加し、`cpu`、`not_compiled`、`script` を追加しました。PC 上の 5 個のテストは、この変更の後も成功しています（2026-12-23）。ボード上の 2 個は、この変更の後は再実行していません。
 
 ## オプション
 
@@ -148,7 +148,7 @@ PC（QEMU）のテストは、Axera のライブラリーの代わりにスタ�
 
 ## EP の実装
 
-EP は、ONNX Runtime のプラグイン EP の API を使う共有ライブラリーです。ONNX Runtime のライブラリーにはリンクしません。`onnxruntime_perf_test` の `--plugin_ep_libs` で読み込みます。
+EP は、ONNX Runtime のプラグイン EP の API を使う共有ライブラリです。ONNX Runtime のライブラリにはリンクしません。`onnxruntime_perf_test` の `--plugin_ep_libs` で読み込みます。
 
 | ファイル | 内容 |
 |---|---|
@@ -163,7 +163,7 @@ EP は、ONNX Runtime のプラグイン EP の API を使う共有ライブラ�
 
 ## 注意事項
 
-- `--plugin_ep_libs` の相対パスは、カレントディレクトリではなく、`onnxruntime_perf_test` の実行ファイルのディレクトリを基準に解決されます。EP のライブラリーは絶対パスで指定します。スクリプトは絶対パスを渡します。
+- `--plugin_ep_libs` の相対パスは、カレントディレクトリではなく、`onnxruntime_perf_test` の実行ファイルのディレクトリを基準に解決されます。EP のライブラリは絶対パスで指定します。スクリプトは絶対パスを渡します。
 - ボードの起動直後は、セッションの作成時間が不正な値になることがあります。`onnxruntime_perf_test` は、セッションの作成時間をシステムの時刻で測定します。ネットワークに接続したボードは、起動後に時刻を同期するので、その間に作成したセッションの作成時間は不正な値になります。推論時間の平均は影響を受けませんでした。
 - EP を指定せずに `NAME-npu2.onnx` を実行すると、ONNX Runtime は、`EPContext` ノードを実行できる EP がないというエラーを返します。
 - EP は、`EPContext` ノード以外のノードを実行しません。そのため、変換前のモデルは、EP を指定しても CPU だけで実行されます。スクリプトは、測定の前にすべてのモデルを検査し、デバイスに合わないモデルがあると、エラーで終了します。`onnxruntime_perf_test` を直接実行するときは、この検査がないので、変換前のモデルを指定すると、CPU での推論時間が測定されます。
