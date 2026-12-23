@@ -132,17 +132,18 @@ It has two prerequisites.
 `kernel` performs the following steps in this order.
 
 1. It checks that slot B holds a kernel other than the one to be written.
-2. It backs up only two partitions, the device tree and the kernel of slot A, to `backups/DATE/` on the computer.
-3. It adds the modules in `build/kernel-VERSION` to `/lib/modules` of Debian. The modules of other kernels stay.
-4. It writes the device tree and then the kernel to slot A. After each write, it reads the data back and verifies the hash.
-5. It reboots the board and waits until Debian has finished booting.
+2. It backs up two partitions, the device tree and the kernel of slot A, and the modules of the running kernel (`/lib/modules/RELEASE`) to `backups/DATE/` on the computer.
+3. It transfers the device tree, the kernel and the modules in `build/kernel-VERSION` to the board and verifies their hashes. It unpacks the modules into a directory apart from the installed modules and runs `depmod` there. If anything fails up to this point, the installed modules and slot A are unchanged.
+4. It puts the modules into `/lib/modules` of Debian. Modules of the same release are replaced, and the modules of other kernels stay.
+5. It writes the device tree and then the kernel to slot A. After each write, it reads the data back and verifies the hash.
+6. It reboots the board and waits until Debian has finished booting.
 
 When it finishes, it prints `runs RELEASE; the kernel before is in BACKUP`. One run of `./install.sh kernel 7.3` took 56 seconds (measured on 2026-12-23).
 
 It differs from `install` as follows.
 
 - `kernel` does not change slot B. In Debian, it changes only `/lib/modules`.
-- A backup made by `kernel` contains only `12-dtb.img` and `14-kernel.img`. `restore` accepts this backup, too.
+- A backup made by `kernel` contains `12-dtb.img`, `14-kernel.img` and `modules-RELEASE.tar` (the modules of the kernel before the write). A kernel must be used with the modules of the same build. When this backup is given to `restore`, it writes all three back.
 - `install` always writes the kernel in `build/kernel-6.18` and replaces Debian with the contents of `rootfs.tar`. After `install`, the kernel is 6.18 again, and the modules added by `kernel` are not carried over.
 
 ## Restore the stock kernel
@@ -151,11 +152,11 @@ It differs from `install` as follows.
 ./install.sh restore backups/DATE
 ```
 
-`restore` writes `12-dtb.img` and `14-kernel.img` (the device tree and the kernel of slot A) from the specified backup to slot A. A backup holds 15 partitions, but `restore` uses only these two.
+`restore` writes `12-dtb.img` and `14-kernel.img` (the device tree and the kernel of slot A) from the specified backup to slot A. A backup holds 15 partitions, but `restore` uses only these two partitions. If the backup has `modules-RELEASE.tar` (the modules of the kernel, saved when Debian is running from slot A), `restore` also writes `/lib/modules/RELEASE` of Debian back.
 
 The backup that contains the stock kernel is the first one. Run `restore` with the first backup and reboot the board, and the stock system boots.
 
-`restore` does not restore slot B or the root file system. `/debian13` and `/debian13.old` stay.
+`restore` does not restore slot B. It does not restore the root file system either, except for the modules above. `/debian13` and `/debian13.old` stay.
 
 `./install.sh backup` only creates a backup. It does not overwrite the boot-related partitions.
 
@@ -170,4 +171,5 @@ The backup that contains the stock kernel is the first one. Run `restore` with t
 | `the stock system started instead` | The kernel in slot A (6.18 or 7.3) failed to boot, and the stock system booted. The log of the failed boot is in `/sys/fs/pstore` or `/var/lib/systemd/pstore` of the stock system. |
 | `this needs our Debian, running from slot A; see: ./install.sh install` | `kernel` was run, but Debian is not running from slot A. Run `./install.sh install` first. |
 | `usage: ./install.sh kernel VERSION, after kernel/VERSION/build.sh` | The version is missing, or `build/kernel-VERSION` does not contain `kernel_signed.img` and `dtb_signed.img`. Run `kernel/VERSION/build.sh`. |
+| `the modules of RELEASE are not complete; those on the board are as before` | The transfer, the unpacking or `depmod` of the modules failed. The installed modules and slot A are unchanged. Run the command again. |
 | `no modules in build/kernel-VERSION` | `build/kernel-VERSION` does not contain the build artifacts of the modules. Run `kernel/VERSION/build.sh`. |

@@ -23,7 +23,7 @@ For the prerequisites, the steps and the error messages of `install.sh kernel`, 
 - The modules of 6.18 and 7.3 are installed in separate directories (`/lib/modules/6.18.70+` and `/lib/modules/7.3.10+`). When the kernel is replaced, the modules of the other one stay.
 - If 7.3 fails to boot, the stock system in slot B boots automatically ([Boot slots and recovery](../setup/boot_slots.md)).
 
-Source: [`install.sh`](https://github.com/owhinata/llm630/blob/85b0ebe3e37ff6e3c6a7fbed809a8533e9f99323/install.sh#L271-L300)
+Source: [`install.sh`](https://github.com/owhinata/llm630/blob/21890a3e09e7d752f15c908a0597d554f41cb2b5/install.sh#L354-L386)
 
 ## Differences from 6.18
 
@@ -38,7 +38,7 @@ Source: [`install.sh`](https://github.com/owhinata/llm630/blob/85b0ebe3e37ff6e3c
 | Size of `Image` | 13,776,904 bytes | 14,858,248 bytes |
 | OSAL for Axera's drivers | `kernel/6.18/axera_osal/` | `kernel/7.3/axera_osal/`, with the 3 additions in "[Axera's drivers](#axeras-drivers)" below |
 
-- onekvm's commit and its base (`v6.18.57`) are the same as for 6.18. `build.sh prepare` excludes the 8 conflicting files from the diff and applies it with `git apply --3way`. Patch `0003` adds the changes of 7 of the 8 files, adapted to 7.3. The remaining file (`drivers/usb/dwc3/drd.c`) stays as in 7.3.10, because onekvm's change to it is only a comment.
+- onekvm's commit and its base (`v6.18.57`) are the same as for 6.18. `build.sh prepare` excludes the 8 conflicting files from the diff and applies it with `git apply --3way`. Patch `0003` adds the changes of 7 of the 8 files, adapted to 7.3. The remaining file (`drivers/usb/dwc3/drd.c`) stays as in 7.3.10, because onekvm's change to it is only a comment. In `i2c-designware-platdrv.c`, unlike onekvm's change, the probe fails when an extra reset cannot be deasserted ([patch `0003`](https://github.com/owhinata/llm630/blob/21890a3e09e7d752f15c908a0597d554f41cb2b5/kernel/7.3/patches/0003-onekvm-changes-that-conflict-with-linux-7.3.patch)).
 - On arm64, 7.3 does not offer `PREEMPT_NONE` or `PREEMPT_VOLUNTARY`. The stock 4.19 is built with `CONFIG_PREEMPT=y`, so Axera's object files are made for a kernel with preemption.
 
 Source: [`build.sh`](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/build.sh#L26-L30), [`versions.env`](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/versions.env)
@@ -68,7 +68,7 @@ The types of the kernel functions (34) and data (5) that the object files call d
 | Size of `struct semaphore` | 24 bytes | 16 bytes | `ax_cmm`, `ax_venc`, `ax_jenc` (they call `down()` and `up()` on semaphores that they allocate themselves) | `down()`, `down_interruptible()` and `up()` that work with the 4.19 layout are implemented in the OSAL, and the symbols are replaced |
 | Arguments of `__platform_driver_register()` | 2 | 3 | `ax_avs` | A function in the OSAL creates a `struct platform_driver` of 7.3 from the structure in the 4.19 layout and registers it |
 
-Source: [`osal_sync.c`](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/axera_osal/osal_sync.c#L99-L172), [`osal_dev.c`](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/axera_osal/osal_dev.c#L525-L605), [`prepare.py`](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/axera_osal/prepare.py#L29-L43)
+Source: [`osal_sync.c`](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/axera_osal/osal_sync.c#L99-L172), [`osal_dev.c`](https://github.com/owhinata/llm630/blob/21890a3e09e7d752f15c908a0597d554f41cb2b5/kernel/7.3/axera_osal/osal_dev.c#L527-L607), [`prepare.py`](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/axera_osal/prepare.py#L29-L43)
 
 ### Waiting for interrupts before a clock stops
 
@@ -86,18 +86,22 @@ The steps to reproduce it and the result are as follows (2026-12-23, 7.3.10). `a
 As a fix, a wait for interrupts was added to the function of the OSAL that stops a clock (`AX_OSAL_DEV_clk_disable_unprepare()`).
 
 - It records the device that got the clock.
-- Before the clock stops, it waits until the interrupts of that device (those with a registered handler) are no longer pending in the interrupt controller. The wait is at most 100 ms.
-- `/sys/module/ax_osal/parameters/clk_irq_waits` shows how many times it waited.
+- Before the clock stops, it waits until the interrupts of that device (those with a registered handler) are no longer pending in the interrupt controller. This wait is at most 100 ms for all interrupts of the device together. After that, it waits for a running handler to finish (this time is not part of the 100 ms).
+- If an interrupt is still pending after 100 ms, it returns to the caller without stopping the clock. It then checks every 20 ms and stops the clock after the interrupt has been handled.
+- While the stop is deferred, the driver sees the clock as stopped (`AX_OSAL_DEV_clk_is_enabled()`). If the driver enables the clock again in that time, the deferred stop is cancelled and the clock keeps running.
+- `/sys/module/ax_osal/parameters/clk_irq_waits` shows how many times it waited, and `clk_late_stops` shows how many times it deferred the stop.
 
-With the fix, the module was loaded 7 times under the conditions above, and the interrupt occurred only once each time. In the 2 runs after the counter was added, `clk_irq_waits` went from 0 to 1 both times. A normal boot succeeded 3 times in a row.
+The following tests were run with the first implementation, which stopped the clock after 100 ms (2026-12-23). The module was loaded 7 times under the conditions above, and the interrupt occurred only once each time. In the 2 runs after the counter was added, `clk_irq_waits` went from 0 to 1 both times. A normal boot succeeded 3 times in a row.
+
+The deferred stop (the third and fourth items above) was added after the review of the PR. The build succeeded, but it is unverified on the board.
 
 This race comes from the initialization sequence of the driver. No boot of 6.18.70 has failed this way, but it was not tested under the same conditions. The OSAL of `kernel/6.18` does not have this fix.
 
-Source: [`osal_dev.c`](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/axera_osal/osal_dev.c#L689-L811)
+Source: [`osal_dev.c`](https://github.com/owhinata/llm630/blob/21890a3e09e7d752f15c908a0597d554f41cb2b5/kernel/7.3/axera_osal/osal_dev.c#L691-L883)
 
 ## Test results
 
-On 2026-12-23, 7.3.10 with the wait for interrupts was written to slot A and verified. The kernel was written twice. The second build fixes the warning of `alloc_workqueue()` that the first build printed at boot. The row "Kernel log" is the result of the second build, and the other rows and figures are results of the first build. The boot, the modules loaded at boot, Wi-Fi, the app tests (4 apps) and H.264 encoding (120 frames) were also verified with the second build.
+On 2026-12-23, 7.3.10 with the wait for interrupts was written to slot A and verified. The kernel was written twice. The second build fixes the warning of `alloc_workqueue()` that the first build printed at boot. The row "Kernel log" is the result of the second build, and the other rows and figures are results of the first build. The boot, the modules loaded at boot, Wi-Fi, the app tests (4 apps) and H.264 encoding (120 frames) were also verified with the second build. Both builds predate the changes made after the review of the PR (the deferred clock stop, the check of the I2C reset, and the order of the steps of `install.sh kernel`).
 
 | Item | Result |
 |---|---|
@@ -115,6 +119,7 @@ On 2026-12-23, 7.3.10 with the wait for interrupts was written to slot A and ver
 
 ## Unverified items
 
+- The behavior on the board of the changes made after the review of the PR: that the clock does not stop when an interrupt stays pending for more than 100 ms, the check of the extra I2C reset, and the backup and restore of the modules in `install.sh kernel` and `restore`. The handling of the modules in `install.sh` was verified on the PC with a test that simulates the failures ([`tests/install_modules.sh`](https://github.com/owhinata/llm630/blob/21890a3e09e7d752f15c908a0597d554f41cb2b5/tests/install_modules.sh)).
 - Going back from 7.3 to 6.18 with `./install.sh kernel 6.18`. Replacing 7.3.10 with 7.3.10 was verified.
 - Continuous runs longer than a few minutes.
 - Ethernet (communication over a connected cable) and Bluetooth.

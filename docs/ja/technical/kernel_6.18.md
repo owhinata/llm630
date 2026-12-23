@@ -155,7 +155,7 @@ microSD の SDR104 のチューニングには、40 ステップあります。�
 
 6.18 を選定した理由は、長期サポート版（LTS）であることと、AX630C での動作例があることです。どのバージョンでも、Axera のドライバーのソースが公開されていないことが課題になります。この課題は、SDK のオブジェクトファイルを再リンクする方法で解決しました（[Axera のドライバーを Linux 6.18 で使う（OSAL）](axera_osal.md)）。
 
-Linux 7.3 は、このリポジトリの [`kernel/7.3`](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/README.md) でもビルドできます（[Linux 7.3 カーネル](kernel_7.3.md)）。`kernel/6.18` と同じ構成を、kernel.org の安定版 `v7.3.10` に適用したものです。2026-12-23 に、ボードのスロット A で起動を確認しました。onekvm の変更 136 ファイルのうち、8 ファイルが 7.3.10 とコンフリクトしました。`kernel/7.3/build.sh` は、その 8 ファイルを除いて差分を適用します。そのうち 7 ファイルの 7.3 用の変更は、パッチ [`0003`](https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/patches/0003-onekvm-changes-that-conflict-with-linux-7.3.patch) で追加します。残りの 1 ファイル（`drivers/usb/dwc3/drd.c`）は、7.3.10 のままです。
+Linux 7.3 は、このリポジトリの `kernel/7.3` でもビルドできます（[Linux 7.3 カーネル](kernel_7.3.md)）。`kernel/6.18` と同じ構成を、kernel.org の安定版 `v7.3.10` に適用したものです。2026-12-23 に、ボードのスロット A で起動を確認しました。onekvm の変更 136 ファイルのうち、8 ファイルが 7.3.10 とコンフリクトしました。`kernel/7.3/build.sh` は、その 8 ファイルを除いて差分を適用します。そのうち 7 ファイルの 7.3 用の変更は、パッチ [`0003`](https://github.com/owhinata/llm630/blob/21890a3e09e7d752f15c908a0597d554f41cb2b5/kernel/7.3/patches/0003-onekvm-changes-that-conflict-with-linux-7.3.patch) で追加します。残りの 1 ファイル（`drivers/usb/dwc3/drd.c`）は、7.3.10 のままです。
 
 標準のカーネルは 6.18 のままです。`install.sh install`、`rootfs/build.sh`、アプリのビルドは、`kernel/6.18` のファイルを使用します。保守期間の終了予定は、6.18 が 2028 年 12 月、7.3 が 2028 年 10 月です（2026-12-23 に kernel.org で確認）。
 

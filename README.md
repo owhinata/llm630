@@ -74,13 +74,14 @@ until it is done.** It asks before it writes, and:
 
 After the installation, set up [Wi-Fi and the microSD card](rootfs/README.md).
 
-`./install.sh restore backups/DATE` writes the kernel and the device tree of a backup back to slot A. With the
-first backup, the stock system starts after a restart. Slot B and the root file system are not restored:
-`/debian13` and `/debian13.old` stay.
+`./install.sh restore backups/DATE` writes the kernel and the device tree of a backup back to slot A, and the
+modules of that kernel when the backup has them. With the first backup, the stock system starts after a restart.
+Slot B and the rest of the root file system are not restored: `/debian13` and `/debian13.old` stay.
 
 `./install.sh kernel 7.3` replaces only the kernel of the installed Debian with [Linux 7.3](kernel/7.3/README.md),
 after `kernel/7.3/build.sh`; `./install.sh kernel 6.18` goes back. It saves the kernel and the device tree of slot A
-in `backups/` and asks before it writes. The modules of both kernels stay on the board.
+and the modules of that kernel in `backups/` and asks before it writes. The modules of both kernels stay on the
+board.
 
 ## Build and run an app
 

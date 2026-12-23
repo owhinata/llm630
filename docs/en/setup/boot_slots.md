@@ -67,9 +67,9 @@ To restore the stock kernel in slot A, run `restore` with a backup on the comput
 ./install.sh restore backups/DATE
 ```
 
-`restore` writes `12-dtb.img` and `14-kernel.img` (the device tree and the kernel of slot A) from the specified backup to slot A. The backup that contains the stock kernel is the first one. Run `restore` with the first backup and reboot the board, and the stock system boots.
+`restore` writes `12-dtb.img` and `14-kernel.img` (the device tree and the kernel of slot A) from the specified backup to slot A. If the backup has `modules-RELEASE.tar` (the modules of that kernel), it also writes `/lib/modules/RELEASE` of Debian back. The backup that contains the stock kernel is the first one. Run `restore` with the first backup and reboot the board, and the stock system boots.
 
-`restore` does not restore slot B or the root file system. `/debian13` and `/debian13.old` stay.
+`restore` does not restore slot B. It does not restore the root file system either, except for the modules above. `/debian13` and `/debian13.old` stay.
 
 ## Notes and limitations
 

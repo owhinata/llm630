@@ -132,17 +132,18 @@ kernel/7.3/build.sh        # ビルド成果物は build/kernel-7.3 に生成さ
 `kernel` は、次の順序で処理します。
 
 1. スロット B に、書き込むカーネルとは別のカーネルがあることを確認します。
-2. スロット A のデバイスツリーとカーネルの 2 つのパーティションだけを、PC の `backups/日時/` にバックアップします。
-3. `build/kernel-VERSION` のモジュールを、Debian の `/lib/modules` に追加します。ほかのカーネルのモジュールは残します。
-4. スロット A に、デバイスツリー、カーネルの順に書き込みます。それぞれ、書き込んだ内容を読み戻してハッシュを検証します。
-5. ボードを再起動し、Debian の起動が完了するのを待ちます。
+2. スロット A のデバイスツリーとカーネルの 2 つのパーティションと、動作中のカーネルのモジュール（`/lib/modules/リリース`）を、PC の `backups/日時/` にバックアップします。
+3. デバイスツリー、カーネル、`build/kernel-VERSION` のモジュールをボードに転送し、ハッシュを検証します。モジュールは、インストール済みのモジュールとは別のディレクトリに展開し、`depmod` を実行します。ここまでの処理が失敗したときは、インストール済みのモジュールとスロット A は変更されません。
+4. モジュールを、Debian の `/lib/modules` に配置します。同じリリースのモジュールは入れ替え、ほかのカーネルのモジュールは残します。
+5. スロット A に、デバイスツリー、カーネルの順に書き込みます。それぞれ、書き込んだ内容を読み戻してハッシュを検証します。
+6. ボードを再起動し、Debian の起動が完了するのを待ちます。
 
 完了すると、`runs バージョン; the kernel before is in バックアップ` と表示します。`./install.sh kernel 7.3` の実行は 56 秒でした（2026-12-23 の測定）。
 
 `install` との違いは、次のとおりです。
 
 - `kernel` は、スロット B を変更しません。Debian で変更するのは、`/lib/modules` だけです。
-- `kernel` のバックアップに含まれるのは、`12-dtb.img` と `14-kernel.img` だけです。`restore` には、このバックアップも指定できます。
+- `kernel` のバックアップに含まれるのは、`12-dtb.img`、`14-kernel.img`、`modules-リリース.tar`（書き込む前のカーネルのモジュール）です。カーネルとモジュールは、同じビルドの組み合わせで使用します。`restore` にこのバックアップを指定すると、3 つとも書き戻します。
 - `install` は、常に `build/kernel-6.18` のカーネルを書き込み、Debian を `rootfs.tar` の内容と入れ替えます。`install` を実行すると、カーネルは 6.18 に戻り、`kernel` で追加したモジュールは引き継がれません。
 
 ## 出荷時のカーネルに戻す
@@ -151,11 +152,11 @@ kernel/7.3/build.sh        # ビルド成果物は build/kernel-7.3 に生成さ
 ./install.sh restore backups/日時
 ```
 
-`restore` は、指定したバックアップの `12-dtb.img` と `14-kernel.img`（スロット A のデバイスツリーとカーネル）を、スロット A に書き込みます。バックアップには 15 個のパーティションが保存されていますが、`restore` が使うのはこの 2 つだけです。
+`restore` は、指定したバックアップの `12-dtb.img` と `14-kernel.img`（スロット A のデバイスツリーとカーネル）を、スロット A に書き込みます。バックアップには 15 個のパーティションが保存されていますが、`restore` が使うパーティションはこの 2 つだけです。バックアップに `modules-リリース.tar`（Debian がスロット A で動作しているときに保存される、そのカーネルのモジュール）があるときは、Debian の `/lib/modules/リリース` も書き戻します。
 
 出荷時のカーネルが含まれているのは、最初のバックアップです。最初のバックアップを指定して `restore` を実行し、ボードを再起動すると、出荷時のシステムが起動します。
 
-`restore` は、スロット B とルートファイルシステムを復元しません。`/debian13` と `/debian13.old` は残ります。
+`restore` は、スロット B を復元しません。ルートファイルシステムも、上のモジュールを除いて復元しません。`/debian13` と `/debian13.old` は残ります。
 
 `./install.sh backup` は、バックアップだけを作成します。起動に関わるパーティションは書き換えません。
 
@@ -170,4 +171,5 @@ kernel/7.3/build.sh        # ビルド成果物は build/kernel-7.3 に生成さ
 | `the stock system started instead` | スロット A のカーネル（6.18 または 7.3）の起動に失敗し、出荷時のシステムが起動しました。失敗した起動のログは、出荷時のシステムの `/sys/fs/pstore` または `/var/lib/systemd/pstore` にあります。 |
 | `this needs our Debian, running from slot A; see: ./install.sh install` | `kernel` の実行時に、Debian がスロット A から動作していません。先に `./install.sh install` を実行します。 |
 | `usage: ./install.sh kernel VERSION, after kernel/VERSION/build.sh` | バージョンの指定がないか、`build/kernel-VERSION` に `kernel_signed.img` と `dtb_signed.img` がありません。`kernel/VERSION/build.sh` を実行します。 |
+| `the modules of リリース are not complete; those on the board are as before` | モジュールの転送、展開、`depmod` のいずれかが失敗しました。インストール済みのモジュールとスロット A は変更されていません。もう一度実行します。 |
 | `no modules in build/kernel-VERSION` | `build/kernel-VERSION` に、モジュールのビルド成果物がありません。`kernel/VERSION/build.sh` を実行します。 |

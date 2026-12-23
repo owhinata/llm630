@@ -64,7 +64,7 @@ The SPL boots the slot only **after it clears** the boot-success flag. Unless th
 
 The stock system sets the slot selection bits to A at every boot (`/soc/scripts/S99checkboot systemA`). Therefore, even when the stock system is booted from slot B, the next reboot boots slot A.
 
-Because of this behaviour, the register value does not identify the current boot slot while the stock system is running. On the stock system, `install.sh` [determines](https://github.com/owhinata/llm630/blob/85b0ebe3e37ff6e3c6a7fbed809a8533e9f99323/install.sh#L88-L97) the current boot slot from U-Boot's environment variable `bootsystem`.
+Because of this behaviour, the register value does not identify the current boot slot while the stock system is running. On the stock system, `install.sh` [determines](https://github.com/owhinata/llm630/blob/21890a3e09e7d752f15c908a0597d554f41cb2b5/install.sh#L92-L101) the current boot slot from U-Boot's environment variable `bootsystem`.
 
 According to the U-Boot source ([dianjixz/module_kit_uboot](https://github.com/dianjixz/module_kit_uboot)), U-Boot sets `bootsystem` from the value of this register. Changing the environment variable does not switch the boot slot.
 
@@ -100,7 +100,7 @@ Compressed and signed images are written to the `kernel` and `dtb` partitions. T
 In the 6.18.70 build, the 13.8 MB `Image` became 6.4 MB, and the 29 KB DTB became 9 KB.
 
 - `build.sh sign` creates the images ([6.18](https://github.com/owhinata/llm630/blob/2310fe161fab111f058e3df9bdacf9067b7ccb1d/kernel/6.18/build.sh#L48-L57), [4.19](https://github.com/owhinata/llm630/blob/a9d50d9e4601a9c758a13028c6d91fe1258296a4/kernel/4.19/build.sh#L42-L50)). The compression program `ax_gzip`, the signing script and the test key are the ones that M5Stack publishes in [dianjixz/module_kit_linux](https://github.com/dianjixz/module_kit_linux).
-- Before it writes, `install.sh` checks the magic number and [does not write](https://github.com/owhinata/llm630/blob/85b0ebe3e37ff6e3c6a7fbed809a8533e9f99323/install.sh#L61-L66) a file that is not in this format.
+- Before it writes, `install.sh` checks the magic number and [does not write](https://github.com/owhinata/llm630/blob/21890a3e09e7d752f15c908a0597d554f41cb2b5/install.sh#L65-L70) a file that is not in this format.
 - According to the U-Boot source, U-Boot always verifies the checksum in the header, and verifies the signature only when secure boot is enabled.
 
 ## Reproducing the stock kernel
@@ -136,8 +136,8 @@ The 6.18 kernel has one program, [`init`](https://github.com/owhinata/llm630/blo
 
 ## Safety measures
 
-- **The stock kernel stays in slot B**: In the first installation, where the stock system is running from slot A, `install.sh` copies the kernel and the device tree from slot A to slot B before it writes to slot A. Otherwise (for example, when it updates Debian), it [checks](https://github.com/owhinata/llm630/blob/85b0ebe3e37ff6e3c6a7fbed809a8533e9f99323/install.sh#L141-L154) the kernel partition of slot B before it writes to slot A. It checks 2 things: that the partition has an image header (magic number), and that its contents are not the same as the kernel image that it is about to write. It does not check that the kernel is the stock one (a 6.18 kernel from another build also passes). `install.sh kernel` makes the same check before it writes to slot A.
-- **Backup and verification**: Before it writes, `install.sh install` backs up the 15 boot-related partitions to the computer, and `install.sh kernel` backs up the 2 partitions `dtb` and `kernel` of slot A. After it writes, it reads the partitions back and verifies the hashes.
+- **The stock kernel stays in slot B**: In the first installation, where the stock system is running from slot A, `install.sh` copies the kernel and the device tree from slot A to slot B before it writes to slot A. Otherwise (for example, when it updates Debian), it [checks](https://github.com/owhinata/llm630/blob/21890a3e09e7d752f15c908a0597d554f41cb2b5/install.sh#L182-L188) the kernel partition of slot B before it writes to slot A. It checks 2 things: that the partition has an image header (magic number), and that its contents are not the same as the kernel image that it is about to write. It does not check that the kernel is the stock one (a 6.18 kernel from another build also passes). `install.sh kernel` makes the same check before it writes to slot A.
+- **Backup and verification**: Before it writes, `install.sh install` backs up the 15 boot-related partitions to the computer, and `install.sh kernel` backs up the 2 partitions `dtb` and `kernel` of slot A. When Debian is running from slot A, they also back up the modules of the running kernel, because a kernel must be used with the modules of the same build. After it writes, it reads the partitions back and verifies the hashes.
 - **The boot-success flag is set at the end of the boot process**: If the board is reset before the boot is complete, the board switches to the stock system at the next boot.
 - **Watchdog**: The kernel resets the board if no process has opened `/dev/watchdog` about 5 minutes after boot. On Debian, `systemd` opens `/dev/watchdog`. It is [configured](https://github.com/owhinata/llm630/blob/4b595862fa4e460ab3724305b320ac6eacd7c754/rootfs/files/etc/systemd/system.conf.d/watchdog.conf) so that the board is reset in 30 seconds when `systemd` hangs.
 - **Log retention**: The 6.18 kernel saves its console log in the same memory area as the stock kernel (`ramoops`). The system that runs after the switch can read the log of the failed boot. After the failed boot of 7.3.10 on 2026-12-23, the log had been moved to `/var/lib/systemd/pstore` on the stock system.

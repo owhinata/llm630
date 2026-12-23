@@ -16,17 +16,19 @@ system and the apps still take their files from `kernel/6.18`.
 Wi-Fi, eMMC, microSD, adb and the frequency limits by temperature work, and so do the tests on the board
 of camera_detect, webrtc_detect, npu_llm and onnxruntime_benchmark, 4K H.264 with GStreamer, and JPEG.
 `ax_vdec`, `ax_ive`, `ax_avs` and `ax_audio` load and make their devices. Ethernet was not tested with a
-cable, and no test ran longer than some minutes.
+cable, and no test ran longer than some minutes. The board ran builds from before three later changes,
+which are built but not tested on it yet: the clock that stays on for a pending interrupt, the check of
+the extra I2C reset, and the modules in the backup of `install.sh`.
 
 `install.sh kernel` keeps the modules of both kernels in `/lib/modules`, saves the kernel and the device tree
-of slot A in `backups/`, and asks before it writes.
+of slot A and the modules of that kernel in `backups/`, and asks before it writes.
 
 | File | Difference from 6.18 |
 |---|---|
 | `versions.env` | `LINUX_STABLE_TAG=v7.3.10` |
 | `build.sh` | Leaves out eight files of onekvm's changes, which do not fit 7.3 |
 | `patches/0001` | ESP-Hosted-NG with the cfg80211 and the workqueues of 7.3 |
-| `patches/0003` | Those eight files in the form for 7.3 |
+| `patches/0003` | Changes for seven of the eight files. The comment-only change in `drd.c` is omitted. The I2C probe fails when an extra reset cannot be released; onekvm's goes on |
 | `patches/0004` | onekvm's clock and Ethernet drivers with the interfaces of 7.3 |
 | `axera_osal/` | Below |
 
@@ -43,8 +45,13 @@ This kernel preempts (`PREEMPT_LAZY`; on arm64, 7.3 offers nothing less). Linux 
 the stock 4.19, for which the objects are made, does.
 
 `ax_venc` starts a command at the end of its probe and stops the clock of the encoder about 0.3 ms later,
-without waiting for the interrupt. When the processor cannot take the interrupt in that time, because it
-writes a line to the serial console, the handler finds the clock off, cannot clear the interrupt and is called
-without end. The first start of 7.3 failed like this. The OSAL here waits for the interrupts of a device before
-it stops the device's clock; `/sys/module/ax_osal/parameters/clk_irq_waits` counts how often it had to. The
-OSAL of `kernel/6.18` does not wait.
+without waiting for the interrupt. When the processor cannot take the interrupt in that time, the handler finds
+the clock off, cannot clear the interrupt and is called without end. The first start of 7.3 failed with this
+handler called without end. Loading `ax_venc` while the processor that takes the interrupt writes lines to the
+serial console reproduces it (measured); that console output delayed the interrupt in that first start is an
+inference.
+
+The OSAL here waits for the interrupts of a device before it stops the device's clock, up to 100 ms. When an
+interrupt is still pending then, the clock stays on and stops after the interrupt has been answered.
+`/sys/module/ax_osal/parameters/clk_irq_waits` counts the waits and `clk_late_stops` the clocks that stayed on.
+The OSAL of `kernel/6.18` does not wait.
