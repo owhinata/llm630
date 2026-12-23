@@ -17,7 +17,7 @@ computer with 16 cores (2026-12-23).
 | `packages` | Debian packages; recommended packages are not added |
 | `files/` | Files copied into the root file system |
 | [`gst_axera/`](gst_axera/README.md) | GStreamer elements for the camera and the H.264 encoder |
-| `onnxruntime/` | Builds [ONNX Runtime](https://onnxruntime.ai/) 1.32.0 and its benchmark, `onnxruntime_perf_test`, from the source; for [onnxruntime_benchmark](../apps/onnxruntime_benchmark/README.md) |
+| `onnxruntime/` | Builds [ONNX Runtime](https://onnxruntime.ai/) 1.32.0 and its benchmark, `onnxruntime_perf_test`, from the source; for [onnxruntime_benchmark](../apps/onnxruntime_benchmark/README.md), which also uses its headers |
 
 - **Login:** the user `debian`; root cannot log in. SSH takes only the key
   `~/.ssh/llm630`, which `build.sh` makes when it does not exist (`SSH_KEY=FILE.pub` for another):

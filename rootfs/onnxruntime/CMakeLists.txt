@@ -7,6 +7,9 @@ project(onnxruntime NONE)
 #   llm630 cmake -G Ninja -S rootfs/onnxruntime -B build/onnxruntime
 #   llm630 cmake --build build/onnxruntime       # the first time takes long
 #   llm630 cmake --install build/onnxruntime --prefix DIR    # DIR/usr/local/{lib,bin}
+#
+# The build also puts the headers of the library in build/onnxruntime/include, for
+# apps/onnxruntime_benchmark. They are not installed.
 set(ORT_VERSION 1.32.0)
 set(ORT_SHA256 8bb6dde72d89509b8c014a440bf113505d86af99e8f143da3de1a3feb8132561)
 # A compiler can take more than 1 GB.
@@ -38,6 +41,8 @@ ExternalProject_Add(ort
   COMMAND ${CMAKE_COMMAND} -E create_symlink ${LIBRARY} ${STAGE}/lib/libonnxruntime.so.1
   COMMAND aarch64-linux-gnu-strip -o ${STAGE}/bin/onnxruntime_perf_test
           <BINARY_DIR>/onnxruntime_perf_test
+  COMMAND ${CMAKE_COMMAND} -E copy_directory <SOURCE_DIR>/include/onnxruntime/core/session
+          ${CMAKE_BINARY_DIR}/include
   USES_TERMINAL_BUILD ON)
 
 install(DIRECTORY ${CMAKE_BINARY_DIR}/stage/ DESTINATION . USE_SOURCE_PERMISSIONS)
