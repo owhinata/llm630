@@ -1,0 +1,1759 @@
+
+<!doctype html>
+<html lang="ja" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="M5Stack LLM630 Compute Kit で Linux 6.18 と Debian 13 を動作させる開発環境のガイド">
+      
+      
+      
+        <link rel="canonical" href="https://owhinata.github.io/llm630/technical/kernel_7.3/">
+      
+      
+        <link rel="prev" href="../kernel_6.18/">
+      
+      
+        <link rel="next" href="../axera_osal/">
+      
+      
+        
+          <link rel="alternate" href="./" hreflang="ja">
+        
+          <link rel="alternate" href="../../en/technical/kernel_7.3/" hreflang="en">
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Linux 7.3 カーネル - LLM630 Compute Kit 開発ガイド</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#linux-73-カーネル" class="md-skip">
+          コンテンツにスキップ
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="ヘッダー">
+    <a href="../.." title="LLM630 Compute Kit 開発ガイド" class="md-header__button md-logo" aria-label="LLM630 Compute Kit 開発ガイド" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            LLM630 Compute Kit 開発ガイド
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Linux 7.3 カーネル
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="ダークモードに切り替え"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="ダークモードに切り替え" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="ライトモードに切り替え"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="ライトモードに切り替え" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="言語切り替え">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="ja" class="md-select__link">
+              日本語
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="../../en/technical/kernel_7.3/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="検索" placeholder="検索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="検索">
+        
+        <button type="reset" class="md-search__icon md-icon" title="クリア" aria-label="クリア" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            検索を初期化
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/owhinata/llm630" title="リポジトリへ" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="タブ" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  LLM630 Compute Kit 開発ガイド
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../setup/getting_started/" class="md-tabs__link">
+          
+  
+  
+  セットアップ
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../development/app_basics/" class="md-tabs__link">
+          
+  
+  
+  開発
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../board/" class="md-tabs__link">
+          
+  
+  
+  技術情報
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+  
+
+<nav class="md-nav md-nav--primary md-nav--lifted md-nav--integrated" aria-label="ナビゲーション" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="LLM630 Compute Kit 開発ガイド" class="md-nav__button md-logo" aria-label="LLM630 Compute Kit 開発ガイド" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    LLM630 Compute Kit 開発ガイド
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/owhinata/llm630" title="リポジトリへ" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LLM630 Compute Kit 開発ガイド
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    セットアップ
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    セットアップ
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/getting_started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ビルドとインストール
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/connections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ボードへの接続
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/wifi_sd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wi-Fi と microSD
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/boot_slots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    起動スロットと復旧
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    開発
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    開発
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/app_basics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    アプリのビルドと実行
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/camera_detect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    camera_detect
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/webrtc_detect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    webrtc_detect
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/npu_llm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    npu_llm
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/onnxruntime_benchmark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    onnxruntime_benchmark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/gstreamer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GStreamer エレメント
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/model_conversion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    モデルの変換
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/head_detector/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    頭部検出モデルの学習と変換
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    技術情報
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    技術情報
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../board/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ボードの構成
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../boot_flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    起動の流れ
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../kernel_6.18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Linux 6.18 カーネル
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Linux 7.3 カーネル
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Linux 7.3 カーネル
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="目次">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目次
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#ビルドとインストール" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ビルドとインストール
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#618-との違い" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.18 との違い
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="6.18 との違い">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#カーネルの-api-の変更への対応" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        カーネルの API の変更への対応
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#axera-のドライバー" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Axera のドライバー
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Axera のドライバー">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#ビルドでは検出できない違い" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ビルドでは検出できない違い
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#クロックを停止する前の割り込み待ち" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        クロックを停止する前の割り込み待ち
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#テスト結果" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        テスト結果
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#未確認事項" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        未確認事項
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../axera_osal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Axera のドライバーを Linux 6.18 で使う（OSAL）
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../thermal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    温度による周波数制限（サーマルスロットリング）
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rootfs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Debian のルートファイルシステム
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gstreamer_elements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GStreamer エレメントの実装
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quantization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    量子化と精度
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../yolo26_double_boxes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    YOLO26 の重複検出
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../super_resolution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    超解像の検討
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="linux-73-カーネル">Linux 7.3 カーネル<a class="headerlink" href="#linux-73-カーネル" title="Permanent link">&para;</a></h1>
+<p>このボードで Linux 7.3（kernel.org の安定版 7.3.10）を使用する構成を説明します。<a href="../kernel_6.18/">Linux 6.18 カーネル</a>と同じ構成を 7.3 に載せたもので、このページでは 6.18 との違いを説明します。2026-12-23 に、ボードでの起動と主な機能を確認しました。</p>
+<p><code>install.sh install</code>、<a href="../rootfs/">ルートファイルシステム</a>、アプリのビルドは、6.18（<code>kernel/6.18</code>）を使用します。7.3 は、6.18 のシステムをインストールしたボードで、カーネルだけを入れ替えて使用します。</p>
+<h2 id="ビルドとインストール">ビルドとインストール<a class="headerlink" href="#ビルドとインストール" title="Permanent link">&para;</a></h2>
+<p>Axera の SDK のアーカイブを <code>kernel/7.3/dl/</code> に置き、次を実行します。</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>kernel/7.3/build.sh<span class="w">       </span><span class="c1"># ビルド成果物は build/kernel-7.3</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>./install.sh<span class="w"> </span>kernel<span class="w"> </span><span class="m">7</span>.3<span class="w">   </span><span class="c1"># インストール済みの Debian のカーネルだけを入れ替える</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>./install.sh<span class="w"> </span>kernel<span class="w"> </span><span class="m">6</span>.18<span class="w">  </span><span class="c1"># 6.18 に戻す</span>
+</code></pre></div>
+<div class="admonition danger">
+<p class="admonition-title">eMMC のカーネルを書き換えます</p>
+<p>LLM630 Compute Kit 以外では使わないでください。完了するまで電源を切らないでください。</p>
+</div>
+<p><code>install.sh kernel</code> の前提、処理の順序、エラーメッセージは、<a href="../../setup/getting_started/#カーネルだけを入れ替える">カーネルだけを入れ替える</a>を参照してください。</p>
+<ul>
+<li><code>build.sh</code> のステージは、6.18 と同じです（<a href="../kernel_6.18/#buildsh-のステージ">build.sh のステージ</a>）。</li>
+<li>6.18 と 7.3 のモジュールは、別のディレクトリ（<code>/lib/modules/6.18.70+</code>、<code>/lib/modules/7.3.10+</code>）にインストールされます。カーネルを入れ替えても、もう一方のモジュールは残ります。</li>
+<li>7.3 の起動に失敗したときは、スロット B の出荷時のシステムが自動で起動します（<a href="../../setup/boot_slots/">起動スロットと復旧</a>）。</li>
+</ul>
+<p>出典: <a href="https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/install.sh#L366-L398"><code>install.sh</code></a></p>
+<h2 id="618-との違い">6.18 との違い<a class="headerlink" href="#618-との違い" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>6.18</th>
+<th>7.3</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ベース</td>
+<td><code>v6.18.70</code></td>
+<td><code>v7.3.10</code></td>
+</tr>
+<tr>
+<td>onekvm の変更（136 ファイル）</td>
+<td>コンフリクトなしで適用</td>
+<td>128 ファイルを適用。コンフリクトする 8 ファイルは除外し、そのうち 7 ファイルの 7.3 用の変更をパッチ <code>0003</code> で追加</td>
+</tr>
+<tr>
+<td>パッチ</td>
+<td><code>0001</code>、<code>0002</code></td>
+<td><code>0001</code>（7.3 の cfg80211 と workqueue に対応）、<code>0002</code>、<code>0003</code>、<code>0004</code></td>
+</tr>
+<tr>
+<td>プリエンプション</td>
+<td>なし（<code>PREEMPT_NONE</code>）</td>
+<td>あり（<code>PREEMPT_LAZY</code>）</td>
+</tr>
+<tr>
+<td>デバイスツリー</td>
+<td><code>m5stack-llm630-compute-kit.dts</code></td>
+<td>6.18 と同じ。DTB はバイト単位で一致</td>
+</tr>
+<tr>
+<td>カーネルのバージョン文字列</td>
+<td><code>6.18.70+</code></td>
+<td><code>7.3.10+</code></td>
+</tr>
+<tr>
+<td><code>Image</code> のサイズ</td>
+<td>13,776,904 バイト</td>
+<td>14,858,248 バイト</td>
+</tr>
+<tr>
+<td>Axera のドライバー用の OSAL</td>
+<td><code>kernel/6.18/axera_osal/</code></td>
+<td><code>kernel/7.3/axera_osal/</code>。下の「<a href="#axera-のドライバー">Axera のドライバー</a>」の 3 点を追加</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>onekvm のコミットとベース（<code>v6.18.57</code>）は、6.18 と同じものを使用します。<code>build.sh prepare</code> は、コンフリクトする 8 ファイルを差分から除外して、<code>git apply --3way</code> で適用します。8 ファイルのうち 7 ファイルの変更は、7.3 用の内容にしてパッチ <code>0003</code> で追加します。残りの 1 ファイル（<code>drivers/usb/dwc3/drd.c</code>）は、onekvm の変更がコメントだけなので、7.3.10 のままです。<code>i2c-designware-platdrv.c</code> では、onekvm の変更と異なり、追加のリセットを解除できないときに、probe をエラーで終了します（<a href="https://github.com/owhinata/llm630/blob/21890a3e09e7d752f15c908a0597d554f41cb2b5/kernel/7.3/patches/0003-onekvm-changes-that-conflict-with-linux-7.3.patch">パッチ <code>0003</code></a>）。</li>
+<li>arm64 の 7.3 では、<code>PREEMPT_NONE</code> と <code>PREEMPT_VOLUNTARY</code> を選択できません。出荷時の 4.19 は <code>CONFIG_PREEMPT=y</code> でビルドされているので、Axera のオブジェクトファイルはプリエンプションのあるカーネル用です。</li>
+</ul>
+<p>出典: <a href="https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/build.sh#L26-L30"><code>build.sh</code></a>、<a href="https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/versions.env"><code>versions.env</code></a></p>
+<h3 id="カーネルの-api-の変更への対応">カーネルの API の変更への対応<a class="headerlink" href="#カーネルの-api-の変更への対応" title="Permanent link">&para;</a></h3>
+<p>6.18.70 の構成を 7.3.10 でビルドすると、次の箇所でエラーまたは警告になりました（2026-12-23）。</p>
+<table>
+<thead>
+<tr>
+<th>対象</th>
+<th>7.3 での変更</th>
+<th>対応</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>onekvm のクロックドライバー</td>
+<td><code>clk_ops</code> の <code>round_rate</code> と <code>divider_round_rate()</code> がない</td>
+<td><code>determine_rate</code> に書き換えた（<code>0004</code>）</td>
+</tr>
+<tr>
+<td>onekvm の有線 LAN ドライバー（stmmac）</td>
+<td><code>fix_mac_speed</code> と <code>init</code> の引数が変わった</td>
+<td>引数を合わせた（<code>0004</code>）</td>
+</tr>
+<tr>
+<td>ESP-Hosted-NG</td>
+<td>cfg80211 の鍵とステーションの関数が、ネットワークデバイスの代わりにワイヤレスデバイスを受け取る。<code>mgmt_tx</code> のクッキーが値渡しになり、<code>probe_client</code> は <code>probe_peer</code> になった</td>
+<td>引数を合わせた（<code>0001</code>）</td>
+</tr>
+<tr>
+<td>ESP-Hosted-NG</td>
+<td><code>alloc_workqueue()</code> は、<code>WQ_PERCPU</code> も <code>WQ_UNBOUND</code> も指定しないと、起動時に警告を出す</td>
+<td><code>WQ_PERCPU</code> を指定した（<code>0001</code>）</td>
+</tr>
+<tr>
+<td>OSAL</td>
+<td><code>strncpy()</code> がない</td>
+<td>同じ動作の処理を OSAL に実装した</td>
+</tr>
+</tbody>
+</table>
+<h2 id="axera-のドライバー">Axera のドライバー<a class="headerlink" href="#axera-のドライバー" title="Permanent link">&para;</a></h2>
+<p>Axera のドライバーは、4.19 用のオブジェクトファイルを<a href="../axera_osal/">再リンクして</a>使用します。7.3 用の OSAL は <code>kernel/7.3/axera_osal/</code> にあり、6.18 用の OSAL に次の 3 点を追加したものです。クロックの関数は、<code>osal_dev.c</code> から <code>osal_clk.c</code> に分けています。変換スクリプト（<code>prepare.py</code>）が OSAL の <code>ax_compat_*</code> に置き換えるシンボルは、6.18 の 36 個から 41 個になりました。</p>
+<h3 id="ビルドでは検出できない違い">ビルドでは検出できない違い<a class="headerlink" href="#ビルドでは検出できない違い" title="Permanent link">&para;</a></h3>
+<p>オブジェクトファイルが直接呼び出すカーネルの関数（34 個）とデータ（5 個）の型、構造体のレイアウト（49 の値）を、6.18.70 と 7.3.10 で比較しました（2026-12-23）。次の 2 点が異なります。どちらもリンクは成功するので、ビルドでは検出できません。</p>
+<table>
+<thead>
+<tr>
+<th>違い</th>
+<th>6.18.70</th>
+<th>7.3.10</th>
+<th>影響するドライバー</th>
+<th>対応</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>struct semaphore</code> のサイズ</td>
+<td>24 バイト</td>
+<td>16 バイト</td>
+<td><code>ax_cmm</code>、<code>ax_venc</code>、<code>ax_jenc</code>（自分で確保したセマフォに <code>down()</code>、<code>up()</code> を呼ぶ）</td>
+<td>4.19 のレイアウトで動作する <code>down()</code>、<code>down_interruptible()</code>、<code>up()</code> を OSAL に実装し、シンボルを置き換えた</td>
+</tr>
+<tr>
+<td><code>__platform_driver_register()</code> の引数</td>
+<td>2 個</td>
+<td>3 個</td>
+<td><code>ax_avs</code></td>
+<td>4.19 のレイアウトの構造体から、7.3 の <code>struct platform_driver</code> を作成して登録する関数を OSAL に実装した</td>
+</tr>
+</tbody>
+</table>
+<p>出典: <a href="https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/axera_osal/osal_sync.c#L99-L172"><code>osal_sync.c</code></a>、<a href="https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/kernel/7.3/axera_osal/osal_dev.c#L522-L602"><code>osal_dev.c</code></a>、<a href="https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/axera_osal/prepare.py#L29-L43"><code>prepare.py</code></a></p>
+<h3 id="クロックを停止する前の割り込み待ち">クロックを停止する前の割り込み待ち<a class="headerlink" href="#クロックを停止する前の割り込み待ち" title="Permanent link">&para;</a></h3>
+<p>7.3.10 の最初の起動は失敗し、スロット B の出荷時のシステムに切り替わりました（2026-12-23）。失敗した起動のコンソールログは、<code>ax_venc</code> の割り込みハンドラーのエラーメッセージで埋まっていました。</p>
+<p>原因は、<code>ax_venc</code> の初期化の手順でした。</p>
+<ul>
+<li><code>ax_venc</code> は、probe の最後にエンコーダーでコマンドを 1 個実行し、その割り込みを待たずに、エンコーダーのクロックを停止します。測定では、コマンドの開始からクロックの停止まで 316 µs、割り込みハンドラーの実行は開始の 25 µs 後でした（2026-12-23、7.3.10。起動後に <code>ax_venc</code> を手動で読み込んだときの、カーネルログの時刻）。</li>
+<li>クロックを停止したエンコーダーのレジスターは、どのアドレスを読み出しても <code>0xdeadbeef</code> を返します。</li>
+<li>割り込みを受ける CPU が、クロックの停止までに割り込みを処理できないと、割り込みハンドラーはクロックが停止した状態で実行されます。ハンドラーは割り込み要因をクリアできないので、割り込みが繰り返し発生し、CPU がハングします。</li>
+<li>カーネルがシリアルコンソール（115200 bps）に 1 行を出力する間は、その CPU の割り込みが禁止されます。1 行の出力には、約 8 ms かかります（ボーレートからの計算値）。失敗した起動で、割り込みの処理が遅れた原因がコンソールへの出力であることは、推測です。</li>
+</ul>
+<p>再現の手順と結果は、次のとおりです（2026-12-23、7.3.10）。割り込みを受ける CPU0 でカーネルメッセージを連続して出力しながら、CPU1 で <code>ax_venc</code> を読み込みました。<code>ax_venc</code> の割り込みの回数は、読み込みの約 1 秒後に 109,976 回、その 1 秒後に 264,433 回でした。エンコーダーのクロックをレジスターへの書き込みで有効にすると、割り込みは止まりました。</p>
+<p>対策として、OSAL のクロック停止の関数（<code>AX_OSAL_DEV_clk_disable_unprepare()</code>）に、割り込み待ちを追加しました。</p>
+<ul>
+<li>クロックを取得したデバイスを記録します。記録できないとき（メモリーの確保の失敗）は、クロックを解放し、クロックの取得（<code>AX_OSAL_DEV_devm_clk_get()</code>）がエラーを返します。クロックを取得する 8 個のドライバーのうち、<code>ax_npu</code> と <code>ax_vo</code> は、戻り値を NULL とだけ比較し、エラーの値を持ったまま処理を続けます（オブジェクトファイルの逆アセンブルで確認）。そのため、OSAL のクロックの関数は、エラーの値を渡されたときは、カーネルのクロックの関数を呼ばずに戻ります。</li>
+<li>クロックを停止する前に、そのデバイスの割り込み（ハンドラーが登録されているもの）が、割り込みコントローラーで保留中でなくなるまで待ちます。この待ち時間は、デバイスのすべての割り込みを合わせて最長 100 ms です。保留中でなくなった後に、実行中のハンドラーの終了を待ちます（この時間は 100 ms に含まれません）。</li>
+<li>100 ms を過ぎても割り込みが保留中のときは、クロックを停止せずに、呼び出し元に戻ります。その後は 20 ms ごとに確認し、割り込みが処理された後でクロックを停止します。この確認で停止するのは、確認の前に保留した停止だけです。確認の後にドライバーが要求した停止は、次の確認まで保留します。</li>
+<li>クロックの停止を保留している間、ドライバーからは、クロックが停止した状態に見えます（<code>AX_OSAL_DEV_clk_is_enabled()</code>）。その間にドライバーがクロックを再び有効にしたときは、保留していた停止を取り消し、クロックは動作したままになります。</li>
+<li>スリープできないコンテキスト（スピンロックの保持中、割り込みの禁止中）から呼ばれたときは、割り込みの確認とクロックの停止を、その場では行いません。どちらもミューテックスを取得するためです。停止を保留し、待ち時間を指定せずにワークをキューに登録します。ワークは、実行時に割り込みの状態を確認し、保留中でなければクロックを停止します。</li>
+<li>待った回数は <code>/sys/module/ax_osal/parameters/clk_irq_waits</code>、期限を過ぎて停止を保留した回数は <code>clk_late_stops</code>、スリープできないコンテキストから呼ばれて停止を保留した回数は <code>clk_atomic_stops</code> で読めます。</li>
+</ul>
+<p>次の試験は、100 ms を過ぎるとクロックを停止する最初の実装で行いました（2026-12-23）。上の再現の条件で 7 回読み込み、割り込みは毎回 1 回だけでした。カウンターを追加した後の 2 回は、どちらも <code>clk_irq_waits</code> が 0 から 1 に増えました。通常の起動は、3 回続けて成功しました。</p>
+<p>停止の保留（上の 3 つ目と 4 つ目の動作）は、PR のレビューを受けて追加し、実機で確認しました（2026-12-23、7.3.10）。割り込みの処理を 100 ms より長く遅らせるために、カーネルメッセージをシリアルコンソールに出力するスレッドを CPU0 に固定して優先度を上げ（<code>SCHED_FIFO</code>）、ボーレートを 9600 bps に下げました。1 行の出力に約 0.3 秒かかるメッセージを 20 行出力しながら、CPU1 で <code>ax_venc</code> を読み込みました。結果は次のとおりです（1 回の測定。時間はカーネルログの時刻、クロックの状態は 2 ms 間隔で読み出したレジスターの値）。</p>
+<table>
+<thead>
+<tr>
+<th>時点</th>
+<th>コマンドの開始からの時間</th>
+<th>エンコーダーのクロック</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>割り込み待ちの期限（<code>clk_late_stops</code> が 0 から 1 に増えた）</td>
+<td>102 ms</td>
+<td>動作</td>
+</tr>
+<tr>
+<td>割り込みハンドラーの実行</td>
+<td>305 ms</td>
+<td>動作</td>
+</tr>
+<tr>
+<td>クロックの停止</td>
+<td>330 ms</td>
+<td>停止</td>
+</tr>
+</tbody>
+</table>
+<p><code>ax_venc</code> の割り込みは 1 回だけでした。出力スレッドの優先度を上げない条件（1 行は約 1 秒）の 1 回では、割り込みは遅れませんでした（コマンドの開始の 34 µs 後に処理）。期限を <code>jiffies</code> で計っていた実装の 1 回では、表と同じ条件（出力スレッドの優先度を上げた条件）で、期限が 97 ms でした。100 ms より短かった原因は、<code>jiffies</code> を更新する CPU が割り込みを禁止している間に <code>jiffies</code> が遅れるため、と推測しています（未確認）。期限を <code>ktime</code> で計るように変更した後の測定が、表の 102 ms です。</p>
+<p>確認の直後にドライバーがクロックを有効にして停止する場合など、実機で発生させにくい順序は、PC 上のテスト（<a href="https://github.com/owhinata/llm630/blob/3c85f261269e5e2b87243e64d9a4f5b4c307c01d/tests/osal_clk.sh"><code>tests/osal_clk.sh</code></a>）で確認します。このテストは、<code>osal_clk.c</code> を PC 用にビルドし、割り込みが保留中にクロックが停止しないことと、スリープできないコンテキストでミューテックスを取得する関数を呼ばないこと、記録できなかったクロックをドライバーに渡さないことを、14 個のケースで確認します。記録できないときの処理（上の 1 つ目の動作）と、スリープできないコンテキストからの呼び出しの処理（上の 5 つ目の動作）は、実機の測定の後に追加しました。確認は PC 上のテストだけで、このビルドは実機に書き込んでいません。</p>
+<p>この競合は、ドライバーの初期化の手順によるものです。6.18.70 では起動の失敗は発生していませんが、同じ条件での試験はしていません。<code>kernel/6.18</code> の OSAL には、この対策を入れていません。</p>
+<p>出典: <a href="https://github.com/owhinata/llm630/blob/3c85f261269e5e2b87243e64d9a4f5b4c307c01d/kernel/7.3/axera_osal/osal_clk.c#L22-L325"><code>osal_clk.c</code></a></p>
+<h2 id="テスト結果">テスト結果<a class="headerlink" href="#テスト結果" title="Permanent link">&para;</a></h2>
+<p>2026-12-23 に、割り込み待ちを追加した 7.3.10 をスロット A に書き込んで確認しました。カーネルは 2 回書き込みました。2 回目は、1 回目のビルドが起動時に出力した <code>alloc_workqueue()</code> の警告を修正したビルドです。表の「カーネルログ」は 2 回目のビルドの結果で、ほかの項目と数値は 1 回目のビルドの結果です。2 回目のビルドでも、起動、起動時のモジュール、Wi-Fi、アプリのテスト（4 個）、H.264 エンコード（120 フレーム）を確認しました。どちらも、PR のレビューを受けた変更（クロックの停止の保留、I2C のリセットの確認、<code>install.sh kernel</code> の処理の順序）より前のビルドです。変更後のビルドの結果は、表の後に示します。</p>
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>結果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>起動</td>
+<td>スロット A から Debian が起動した。再起動から adb の応答まで 24 秒</td>
+</tr>
+<tr>
+<td>カーネルログ</td>
+<td><code>fail</code>、<code>error</code>、<code>Cannot</code> を含む行は 5 行で、6.18.70 と同じ。<code>alloc_workqueue()</code> の警告は出力されなかった</td>
+</tr>
+<tr>
+<td>モジュール</td>
+<td>起動時の 14 個（<code>ax_osal</code> と Axera の 13 個）を読み込んだ。<code>ax_avs</code>、<code>ax_vdec</code>、<code>ax_ive</code>、<code>ax_audio</code> は、<code>modprobe</code> でエラーなく読み込めて、デバイスファイルが作成された</td>
+</tr>
+<tr>
+<td>Wi-Fi、eMMC、microSD、adb</td>
+<td>動作した</td>
+</tr>
+<tr>
+<td>温度による周波数制限</td>
+<td>温度のエミュレーションで、107 ℃ のとき CPU 800 MHz、NPU 594 MHz、114 ℃ のとき CPU 208 MHz、NPU 416 MHz に下がり、102 ℃ で元の周波数に戻った（6.18 と同じ）</td>
+</tr>
+<tr>
+<td>camera_detect</td>
+<td>テストは 3 個すべて成功。60 フレーム、24.3 fps、フレームドロップなし</td>
+</tr>
+<tr>
+<td>webrtc_detect</td>
+<td>テストは 3 個すべて成功。60 フレーム、24.3 fps、フレームドロップなし</td>
+</tr>
+<tr>
+<td>npu_llm、onnxruntime_benchmark</td>
+<td>テストは 3 個と 7 個、すべて成功</td>
+</tr>
+<tr>
+<td>H.264 エンコード</td>
+<td><code>axcamerasrc ! axh264enc</code> で、3840 × 2160 の 120 フレームをエンコードした。PC でエラーなくデコードできた</td>
+</tr>
+<tr>
+<td>JPEG エンコード</td>
+<td><code>camera_detect --save</code> で、1280 × 720 の JPEG を保存した。PC でデコードできた</td>
+</tr>
+<tr>
+<td>連続動作</td>
+<td>2 つの CPU に負荷をかけながら、H.264 で 3600 フレームをエンコードした（124 秒、29.0 fps）</td>
+</tr>
+</tbody>
+</table>
+<p>PR のレビューを受けた変更を入れたビルドは、同じ日に、<code>./install.sh kernel 7.3</code>、<code>./install.sh restore</code>、<code>./install.sh kernel 7.3</code> の順に実行して確認しました。クロックを記録できないときの処理と、スリープできないコンテキストからの呼び出しの処理は、この確認の後に追加したので、このビルドには含まれていません。</p>
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>結果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>install.sh kernel 7.3</code></td>
+<td>2 回成功した（45 秒、43 秒）。バックアップに、書き込む前のカーネルのモジュール（<code>modules-7.3.10+.tar</code>、7,700,480 バイト）が保存された</td>
+</tr>
+<tr>
+<td><code>install.sh restore</code></td>
+<td>1 回目のバックアップを指定して成功した（17 秒）。再起動の後、書き込む前のカーネルとモジュールで起動した</td>
+</tr>
+<tr>
+<td>起動、モジュール、I2C</td>
+<td>Debian が起動し、起動時の 14 個のモジュールを読み込んだ。I2C のアダプターは 2 個とも作成された。カーネルログの <code>fail</code>、<code>error</code>、<code>Cannot</code> を含む行は、変更前と同じ 5 行</td>
+</tr>
+<tr>
+<td>アプリのテスト</td>
+<td>camera_detect、webrtc_detect、npu_llm は 3 個、onnxruntime_benchmark は 7 個、すべて成功</td>
+</tr>
+<tr>
+<td>H.264 エンコード</td>
+<td><code>axcamerasrc ! axh264enc</code> で 120 フレームをエンコードした。<code>ax_venc</code> の割り込みは 120 回増え、<code>clk_irq_waits</code> と <code>clk_late_stops</code> は 0 のまま</td>
+</tr>
+</tbody>
+</table>
+<h2 id="未確認事項">未確認事項<a class="headerlink" href="#未確認事項" title="Permanent link">&para;</a></h2>
+<ul>
+<li>PR のレビューを受けた変更のうち、エラーが発生したときの動作。I2C の追加のリセットの解除の失敗と、<code>/lib/modules</code> を対象にしたモジュールの入れ替えの失敗は、実機で発生させていません。モジュールの入れ替えの失敗は、PC 上で失敗を模擬するテスト（<a href="https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/tests/install_modules.sh"><code>tests/install_modules.sh</code></a>）と、実機の <code>/tmp</code> のディレクトリを対象にした実行で確認しました。</li>
+<li>スリープできないコンテキストからクロックの停止が要求されたときの動作と、クロックを記録できなかったときの動作。Axera のドライバーがスリープできないコンテキストから停止を要求するかどうかは、確認していません。この 2 つの処理を追加したビルドは、PC 上のテストで確認し、実機には書き込んでいません。実機で確認したのは、その前のビルドです。</li>
+<li><code>./install.sh kernel 6.18</code> で 7.3 から 6.18 に戻す操作。7.3.10 から 7.3.10 への書き換えと、<code>restore</code> での書き戻しは確認しました。</li>
+<li>数分を超える連続動作。</li>
+<li>有線 LAN（ケーブルを接続した通信）、Bluetooth。</li>
+<li><code>ax_vdec</code>、<code>ax_ive</code>、<code>ax_avs</code>、<code>ax_audio</code> を使用する処理。読み込みと、デバイスファイルの作成まで確認しました。</li>
+<li>6.18.70 では発生していない起動の失敗が、対策前の 7.3.10 で発生した理由。</li>
+<li>6.18.70 で、同じ再現の条件で競合が発生するかどうか。</li>
+<li>起動に失敗したときの自動の切り替えは、最初の起動の 1 回で確認しました。パニックやハングからの切り替え時間は、7.3 では測定していません（<a href="../boot_flow/">起動の流れ</a>）。</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  ページトップへ戻る
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.top", "navigation.sections", "toc.integrate", "search.suggest", "search.highlight", "content.code.copy"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u30b3\u30d4\u30fc\u3057\u307e\u3057\u305f", "clipboard.copy": "\u30af\u30ea\u30c3\u30d7\u30dc\u30fc\u30c9\u3078\u30b3\u30d4\u30fc", "search.result.more.one": "\u3053\u306e\u30da\u30fc\u30b8\u5185\u306b\u3082\u30461\u4ef6\u898b\u3064\u304b\u308a\u307e\u3057\u305f", "search.result.more.other": "\u3053\u306e\u30da\u30fc\u30b8\u5185\u306b\u3042\u3068#\u4ef6\u898b\u3064\u304b\u308a\u307e\u3057\u305f", "search.result.none": "\u4f55\u3082\u898b\u3064\u304b\u308a\u307e\u305b\u3093\u3067\u3057\u305f", "search.result.one": "1\u4ef6\u898b\u3064\u304b\u308a\u307e\u3057\u305f", "search.result.other": "#\u4ef6\u898b\u3064\u304b\u308a\u307e\u3057\u305f", "search.result.placeholder": "\u691c\u7d22\u30ad\u30fc\u30ef\u30fc\u30c9\u3092\u5165\u529b\u3057\u3066\u304f\u3060\u3055\u3044", "search.result.term.missing": "\u691c\u7d22\u306b\u542b\u307e\u308c\u306a\u3044", "select.version": "\u30d0\u30fc\u30b8\u30e7\u30f3\u5207\u308a\u66ff\u3048"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

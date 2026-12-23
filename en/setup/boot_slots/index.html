@@ -1108,6 +1108,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../technical/kernel_7.3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The Linux 7.3 kernel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../technical/axera_osal/" class="md-nav__link">
         
   
@@ -1325,7 +1353,7 @@
 
 
 <h1 id="boot-slots-and-recovery">Boot slots and recovery<a class="headerlink" href="#boot-slots-and-recovery" title="Permanent link">&para;</a></h1>
-<p>The board has two boot slots, A and B, each with a kernel and a device tree. After the <a href="../getting_started/">installation</a>, slot A holds Linux 6.18 and slot B holds the stock kernel. If the board is reset before 6.18 finishes booting, the stock system boots automatically at the next boot.</p>
+<p>The board has two boot slots, A and B, each with a kernel and a device tree. After the <a href="../getting_started/">installation</a>, slot A holds Linux 6.18 and slot B holds the stock kernel. If the board is reset before the kernel of slot A finishes booting, the stock system boots automatically at the next boot.</p>
 <h2 id="boot-slot-selection">Boot slot selection<a class="headerlink" href="#boot-slot-selection" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1384,17 +1412,18 @@
 </code></pre></div>
 <p>To go back from the stock system to Debian, just reboot.</p>
 <h2 id="log-of-a-failed-boot">Log of a failed boot<a class="headerlink" href="#log-of-a-failed-boot" title="Permanent link">&para;</a></h2>
-<p>The 6.18 kernel saves its console log in the same memory area as the stock kernel (<code>ramoops</code>). When the stock system has booted instead, you can read the log of the failed boot from there.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>ls<span class="w"> </span>/sys/fs/pstore<span class="w">                 </span><span class="c1"># run on the stock system</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>ls<span class="w"> </span>/var/lib/systemd/pstore<span class="w">        </span><span class="c1"># run on Debian; the log of the previous boot</span>
+<p>The kernel of slot A saves its console log in the same memory area as the stock kernel (<code>ramoops</code>). When the stock system has booted instead, you can read the log of the failed boot from there.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>ls<span class="w"> </span>/sys/fs/pstore<span class="w"> </span>/var/lib/systemd/pstore<span class="w">   </span><span class="c1"># run on the stock system; check both</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>ls<span class="w"> </span>/var/lib/systemd/pstore<span class="w">                  </span><span class="c1"># run on Debian; the log of the previous boot</span>
 </code></pre></div>
+<p>On the stock system, <code>systemd-pstore</code> moves the log from <code>/sys/fs/pstore</code> to <code>/var/lib/systemd/pstore</code> at boot. When 7.3.10 in slot A failed to boot and the stock system booted, <code>/sys/fs/pstore</code> was empty, and the console log of the failed boot was in <code>/var/lib/systemd/pstore/console-ramoops-0</code> (2026-12-23).</p>
 <p>With the <a href="../connections/#serial">serial console</a> connected, you can watch the boot log in real time.</p>
 <h2 id="restore-the-stock-kernel">Restore the stock kernel<a class="headerlink" href="#restore-the-stock-kernel" title="Permanent link">&para;</a></h2>
 <p>To restore the stock kernel in slot A, run <code>restore</code> with a backup on the computer.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>./install.sh<span class="w"> </span>restore<span class="w"> </span>backups/DATE
 </code></pre></div>
-<p><code>restore</code> writes <code>12-dtb.img</code> and <code>14-kernel.img</code> (the device tree and the kernel of slot A) from the specified backup to slot A. The backup that contains the stock kernel is the first one. Run <code>restore</code> with the first backup and reboot the board, and the stock system boots.</p>
-<p><code>restore</code> does not restore slot B or the root file system. <code>/debian13</code> and <code>/debian13.old</code> stay.</p>
+<p><code>restore</code> writes <code>12-dtb.img</code> and <code>14-kernel.img</code> (the device tree and the kernel of slot A) from the specified backup to slot A. If the backup has <code>modules-RELEASE.tar</code> (the modules of that kernel), it also writes <code>/lib/modules/RELEASE</code> of Debian back. If a file recorded in <code>SHA256SUMS</code> is missing or its hash does not match, <code>restore</code> exits without writing anything. The backup that contains the stock kernel is the first one. Run <code>restore</code> with the first backup and reboot the board, and the stock system boots.</p>
+<p><code>restore</code> does not restore slot B. It does not restore the root file system either, except for the modules above. <code>/debian13</code> and <code>/debian13.old</code> stay.</p>
 <h2 id="notes-and-limitations">Notes and limitations<a class="headerlink" href="#notes-and-limitations" title="Permanent link">&para;</a></h2>
 <div class="admonition warning">
 <p class="admonition-title">The two systems are in the same partition</p>
@@ -1402,7 +1431,7 @@
 </div>
 <ul>
 <li>The 6.18 kernel resets the board if no process has opened <code>/dev/watchdog</code> about 5 minutes after boot. On Debian, systemd opens <code>/dev/watchdog</code>, so this reset does not occur.</li>
-<li>When <code>install.sh</code> does not copy the stock kernel to slot B (for example, when it updates Debian), it checks the kernel partition of slot B before it writes to slot A. It checks two things: that the partition has an image header (magic number), and that its contents are not the same as the 6.18 image that it is about to write. If either check fails, it does not write. It does not check that the kernel is the stock one (a 6.18 kernel from another build also passes).</li>
+<li>When <code>install.sh</code> does not copy the stock kernel to slot B (for example, when it updates Debian), it checks the kernel partition of slot B before it writes to slot A. It checks two things: that the partition has an image header (magic number), and that its contents are not the same as the kernel image that it is about to write. If either check fails, it does not write. It does not check that the kernel is the stock one (a 6.18 kernel from another build also passes). <code>install.sh kernel</code> performs the same check.</li>
 <li>The slot selection bits and the boot-success flag are in a register of the SoC and are lost when the power is switched off. That is why the board always boots from A right after power on.</li>
 </ul>
 

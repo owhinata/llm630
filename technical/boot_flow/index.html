@@ -1158,6 +1158,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../kernel_7.3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Linux 7.3 カーネル
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../axera_osal/" class="md-nav__link">
         
   
@@ -1458,7 +1486,7 @@
 <p><a href="https://github.com/owhinata/llm630/blob/9974aeb2fad14b09d38c1cff1c8d6eb253037b38/rootfs/files/etc/systemd/system/boot-good.service"><code>boot-good.service</code></a> は、ドライバーの読み込み、SSH、adb、NetworkManager の後に実行されます。起動処理がここまで進まなかった場合、その起動は失敗として扱われます。</p>
 <h3 id="出荷時のシステムの動作">出荷時のシステムの動作<a class="headerlink" href="#出荷時のシステムの動作" title="Permanent link">&para;</a></h3>
 <p>出荷時のシステムは、起動のたびに、起動スロットの選択情報を A に設定します（<code>/soc/scripts/S99checkboot systemA</code>）。そのため、スロット B から出荷時のシステムを起動しても、次の再起動ではスロット A が起動します。</p>
-<p>この動作のため、出荷時のシステムの実行中は、レジスターの値から現在の起動スロットを判定できません。出荷時のシステムでは、<code>install.sh</code> は U-Boot の環境変数 <code>bootsystem</code> で現在の起動スロットを<a href="https://github.com/owhinata/llm630/blob/b2646df4a8af2cc94930046953b35200576a0ddd/install.sh#L83-L92">判定します</a>。</p>
+<p>この動作のため、出荷時のシステムの実行中は、レジスターの値から現在の起動スロットを判定できません。出荷時のシステムでは、<code>install.sh</code> は U-Boot の環境変数 <code>bootsystem</code> で現在の起動スロットを<a href="https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/install.sh#L92-L101">判定します</a>。</p>
 <p>U-Boot のソース（<a href="https://github.com/dianjixz/module_kit_uboot">dianjixz/module_kit_uboot</a>）では、U-Boot はこのレジスターの値から <code>bootsystem</code> を設定します。環境変数を書き換えても、起動スロットは切り替わりません。</p>
 <h2 id="起動に失敗したときの動作">起動に失敗したときの動作<a class="headerlink" href="#起動に失敗したときの動作" title="Permanent link">&para;</a></h2>
 <p>スロット A に 6.18、スロット B に出荷時のカーネルを書き込んだ構成で、2026-12-20 に測定しました（カーネルは 6.18.57）。</p>
@@ -1501,6 +1529,7 @@
 <p>カーネルパニックとハングは、<code>boot-good.service</code> を無効にして起動成功フラグを設定しない状態で、試験用のカーネルモジュールを読み込んで発生させました。</p>
 <p>2026-12-19 には、6.18 をスロット B から起動して試しました。このときは、どのプロセスも <code>/dev/watchdog</code> を開かなかったため、起動の約 5 分後にウォッチドッグがボードをリセットし、スロット A に切り替わりました。</p>
 <p><code>init</code> がエラーで終了した場合（パーティションをマウントできないなど）は、カーネルパニックが発生し、上の表の 1 行目と同じ経路になります。これはコードから読み取った動作で、測定はしていません。</p>
+<p>2026-12-23 には、<code>./install.sh kernel 7.3</code> でスロット A に書き込んだ Linux 7.3.10 の最初の起動が、起動成功フラグが設定される前に失敗しました。モジュールの読み込み中に、<code>ax_venc</code> の割り込みハンドラーが繰り返し呼ばれる状態になり、ボードがリセットされました。次の起動で、SPL はスロット B に切り替え、出荷時のシステムが起動しました。コマンドの開始から出荷時のシステムに接続できるまでは、1 分 9 秒でした（バックアップと書き込みの時間を含みます）。失敗した起動のコンソールログは、出荷時のシステムの <code>/var/lib/systemd/pstore/console-ramoops-0</code> にあり、<code>/sys/fs/pstore</code> は空でした。<code>ax_venc</code> と <code>ax_jenc</code> を読み込まない設定にして、出荷時のシステムから再起動すると、スロット A の 7.3.10 が起動しました。リセットの要因（ウォッチドッグかどうか）は未確認です。</p>
 <h2 id="イメージの形式">イメージの形式<a class="headerlink" href="#イメージの形式" title="Permanent link">&para;</a></h2>
 <p><code>kernel</code> と <code>dtb</code> のパーティションには、圧縮して署名したイメージを書き込みます。<code>Image</code> や <code>.dtb</code> をそのまま書き込んでも、起動しません。</p>
 <table>
@@ -1524,7 +1553,7 @@
 <p>6.18.70 のビルドでは、13.8 MB の <code>Image</code> が 6.4 MB に、29 KB の DTB が 9 KB になりました。</p>
 <ul>
 <li>イメージは <code>build.sh sign</code> が作成します（<a href="https://github.com/owhinata/llm630/blob/2310fe161fab111f058e3df9bdacf9067b7ccb1d/kernel/6.18/build.sh#L48-L57">6.18</a>、<a href="https://github.com/owhinata/llm630/blob/a9d50d9e4601a9c758a13028c6d91fe1258296a4/kernel/4.19/build.sh#L42-L50">4.19</a>）。圧縮プログラム <code>ax_gzip</code>、署名スクリプト、テスト用の鍵は、M5Stack が <a href="https://github.com/dianjixz/module_kit_linux">dianjixz/module_kit_linux</a> で公開しているものを使用します。</li>
-<li><code>install.sh</code> は、書き込む前にマジックナンバーを確認し、この形式でないファイルは<a href="https://github.com/owhinata/llm630/blob/b2646df4a8af2cc94930046953b35200576a0ddd/install.sh#L56-L61">書き込みません</a>。</li>
+<li><code>install.sh</code> は、書き込む前にマジックナンバーを確認し、この形式でないファイルは<a href="https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/install.sh#L65-L70">書き込みません</a>。</li>
 <li>U-Boot のソースによると、U-Boot はヘッダーにある本体のチェックサムを常に検証し、署名はセキュアブートが有効なときだけ検証します。</li>
 </ul>
 <h2 id="出荷時のカーネルの再現">出荷時のカーネルの再現<a class="headerlink" href="#出荷時のカーネルの再現" title="Permanent link">&para;</a></h2>
@@ -1580,16 +1609,16 @@
 <p><code>init</code> は、どちらを選択したかをカーネルのログに出力します。出荷時のカーネル（スロット B）は、これまでどおり、パーティションのルートディレクトリをルートファイルシステムにします。そのため、<code>/debian13</code> があっても、出荷時のシステムが起動します。</p>
 <h2 id="安全策">安全策<a class="headerlink" href="#安全策" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>スロット B に出荷時のカーネルを残す</strong>: 出荷時のシステムがスロット A から起動している最初のインストールでは、<code>install.sh</code> は、スロット A に書き込む前に、スロット A のカーネルとデバイスツリーをスロット B にコピーします。それ以外のとき（Debian の更新など）は、スロット A に書き込む前に、スロット B のカーネルのパーティションを<a href="https://github.com/owhinata/llm630/blob/b2646df4a8af2cc94930046953b35200576a0ddd/install.sh#L135-L148">確認します</a>。確認するのは、イメージのヘッダー（マジックナンバー）があることと、内容が今回書き込む 6.18 のイメージと同じでないことの 2 つです。出荷時のカーネルであることまでは確認しません（別のビルドの 6.18 が入っていても、この確認を通ります）。</li>
-<li><strong>バックアップと検証</strong>: 書き込む前に、起動に関わる 15 個のパーティションを PC にバックアップします。書き込んだ後は、パーティションを読み戻してハッシュを検証します。</li>
+<li><strong>スロット B に出荷時のカーネルを残す</strong>: 出荷時のシステムがスロット A から起動している最初のインストールでは、<code>install.sh</code> は、スロット A に書き込む前に、スロット A のカーネルとデバイスツリーをスロット B にコピーします。それ以外のとき（Debian の更新など）は、スロット A に書き込む前に、スロット B のカーネルのパーティションを<a href="https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/install.sh#L194-L200">確認します</a>。確認するのは、イメージのヘッダー（マジックナンバー）があることと、内容が今回書き込むカーネルのイメージと同じでないことの 2 つです。出荷時のカーネルであることまでは確認しません（別のビルドの 6.18 が入っていても、この確認を通ります）。<code>install.sh kernel</code> も、スロット A に書き込む前に同じ確認をします。</li>
+<li><strong>バックアップと検証</strong>: 書き込む前に、<code>install.sh install</code> は起動に関わる 15 個のパーティションを、<code>install.sh kernel</code> はスロット A の <code>dtb</code> と <code>kernel</code> の 2 個のパーティションを、PC にバックアップします。Debian がスロット A で動作しているときは、動作中のカーネルのモジュールもバックアップします。カーネルは、同じビルドのモジュールと組み合わせて使用するためです。書き込んだ後は、パーティションを読み戻してハッシュを検証します。</li>
 <li><strong>起動成功フラグは起動処理の最後に設定する</strong>: 起動が完了する前にボードがリセットされると、次の起動で出荷時のシステムに切り替わります。</li>
 <li><strong>ウォッチドッグ</strong>: カーネルは、起動から約 5 分たってもどのプロセスも <code>/dev/watchdog</code> を開かない場合、ボードをリセットします。Debian では、<code>systemd</code> が <code>/dev/watchdog</code> を開きます。<code>systemd</code> がハングしたときは 30 秒でリセットされるように<a href="https://github.com/owhinata/llm630/blob/4b595862fa4e460ab3724305b320ac6eacd7c754/rootfs/files/etc/systemd/system.conf.d/watchdog.conf">設定しています</a>。</li>
-<li><strong>ログの保存</strong>: 6.18 のカーネルは、コンソールのログを、出荷時のカーネルと同じメモリー領域（<code>ramoops</code>）に保存します。切り替わった後のシステムから、失敗した起動のログを読めます。</li>
+<li><strong>ログの保存</strong>: 6.18 のカーネルは、コンソールのログを、出荷時のカーネルと同じメモリー領域（<code>ramoops</code>）に保存します。切り替わった後のシステムから、失敗した起動のログを読めます。2026-12-23 の 7.3.10 の起動の失敗では、ログは出荷時のシステムの <code>/var/lib/systemd/pstore</code> に移動されていました。</li>
 </ul>
 <p>起動スロットで復旧できるのは、カーネルとデバイスツリーの問題だけです。<code>spl</code>、<code>ddrinit</code>、<code>env</code>、<code>rootfs</code> には、予備のパーティションがありません。出荷時のシステムと Debian は同じ <code>rootfs</code> のパーティションにあるため、このパーティションが壊れると、どちらも起動しません。</p>
 <h2 id="未確認事項">未確認事項<a class="headerlink" href="#未確認事項" title="Permanent link">&para;</a></h2>
 <ul>
-<li>自動の切り替え（カーネルパニック、ハング）を測定したのは、2026-12-20 の 6.18.57 です。その後にカーネルとデバイスツリーを更新してからは、再測定していません。</li>
+<li>カーネルパニックとハングを意図的に発生させて自動の切り替えを測定したのは、2026-12-20 の 6.18.57 だけです。2026-12-23 には、7.3.10 の起動の失敗で自動の切り替えが動作しましたが、同じ条件での再測定はしていません。</li>
 <li>チェックサムが一致しないイメージを書き込んだ場合の動作。</li>
 <li>電源を入れた直後（レジスターの情報が設定されていない状態）の最初の起動が失敗した場合の動作。上の表の測定とは分けて記録していません。</li>
 <li>Debian が起動成功フラグを設定した後に、カーネルパニックまたはハングでリセットが発生した場合。SPL の選択条件では、再び A から起動しますが、測定していません。</li>

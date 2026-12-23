@@ -16,7 +16,7 @@
         <link rel="prev" href="../boot_flow/">
       
       
-        <link rel="next" href="../axera_osal/">
+        <link rel="next" href="../kernel_7.3/">
       
       
         
@@ -1203,6 +1203,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../kernel_7.3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Linux 7.3 カーネル
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../axera_osal/" class="md-nav__link">
         
   
@@ -1481,7 +1509,7 @@
 <li><code>build.sh</code> は、<code>v6.18.57</code> と onekvm のコミットの差分を作成し、<code>git apply --3way</code> で安定版に適用します。履歴は取得しないため、取得するコミットは 3 つだけです。</li>
 <li>差分は、6.18.70 にコンフリクトなしで適用できました。適用後のソースは、onekvm の 6.18.57 に kernel.org の差分（6.18.58 から 6.18.70 まで）を適用したものと、このリポジトリのパッチが変更する 2 つのファイルを除いて一致しました（2026-12-21）。</li>
 </ul>
-<p>新しい安定版に更新するときは、<code>versions.env</code> の <code>LINUX_STABLE_TAG</code> と <code>LINUX_STABLE_COMMIT</code> を変更します。安定版の変更が onekvm の変更と重なると、<code>build.sh prepare</code> はコンフリクトを報告して停止します。<code>prepare</code> は <code>patches/</code> のパッチを適用する前に停止するので、その場合は、コンフリクトを手作業で解決し、<code>build.sh</code> の処理も合わせて変更する必要があります。6.18.70 まではコンフリクトが発生していないので、この手順は未確認です。</p>
+<p>新しい安定版に更新するときは、<code>versions.env</code> の <code>LINUX_STABLE_TAG</code> と <code>LINUX_STABLE_COMMIT</code> を変更します。安定版の変更が onekvm の変更と重なると、<code>build.sh prepare</code> はコンフリクトを報告して停止します。<code>prepare</code> は <code>patches/</code> のパッチを適用する前に停止するので、その場合は、コンフリクトを手作業で解決し、<code>build.sh</code> の処理も合わせて変更する必要があります。6.18.70 まではコンフリクトが発生していないので、6.18 の安定版の更新では、この手順は未確認です。7.3.10 では 8 ファイルがコンフリクトしました。<a href="https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/build.sh#L26-L30"><code>kernel/7.3/build.sh</code></a> は、その 8 ファイルを除いて差分を適用し、7.3 用の変更をパッチで追加しています。</p>
 <h2 id="buildsh-のステージ">build.sh のステージ<a class="headerlink" href="#buildsh-のステージ" title="Permanent link">&para;</a></h2>
 <p><code>kernel/6.18/build.sh</code> を引数なしで実行すると、次のステージを順に実行します。ステージの名前を引数に指定すると、そのステージだけを実行します。ビルドは、Docker コンテナ（Ubuntu 22.04）の中で実行します。</p>
 <table>
@@ -1741,11 +1769,13 @@
 <tr>
 <td>7.3</td>
 <td><a href="https://github.com/cocoa-xu/linux-ax620e">cocoa-xu/linux-ax620e</a></td>
-<td>AX620QE だけに対応</td>
+<td>AX620QE だけに対応。このリポジトリの <code>kernel/7.3</code> は、このツリーを使用しない</td>
 </tr>
 </tbody>
 </table>
 <p>6.18 を選定した理由は、長期サポート版（LTS）であることと、AX630C での動作例があることです。どのバージョンでも、Axera のドライバーのソースが公開されていないことが課題になります。この課題は、SDK のオブジェクトファイルを再リンクする方法で解決しました（<a href="../axera_osal/">Axera のドライバーを Linux 6.18 で使う（OSAL）</a>）。</p>
+<p>Linux 7.3 は、このリポジトリの <code>kernel/7.3</code> でもビルドできます（<a href="../kernel_7.3/">Linux 7.3 カーネル</a>）。<code>kernel/6.18</code> と同じ構成を、kernel.org の安定版 <code>v7.3.10</code> に適用したものです。2026-12-23 に、ボードのスロット A で起動を確認しました。onekvm の変更 136 ファイルのうち、8 ファイルが 7.3.10 とコンフリクトしました。<code>kernel/7.3/build.sh</code> は、その 8 ファイルを除いて差分を適用します。そのうち 7 ファイルの 7.3 用の変更は、パッチ <a href="https://github.com/owhinata/llm630/blob/21890a3e09e7d752f15c908a0597d554f41cb2b5/kernel/7.3/patches/0003-onekvm-changes-that-conflict-with-linux-7.3.patch"><code>0003</code></a> で追加します。残りの 1 ファイル（<code>drivers/usb/dwc3/drd.c</code>）は、7.3.10 のままです。</p>
+<p>標準のカーネルは 6.18 のままです。<code>install.sh install</code>、<code>rootfs/build.sh</code>、アプリのビルドは、<code>kernel/6.18</code> のファイルを使用します。保守期間の終了予定は、6.18 が 2028 年 12 月、7.3 が 2028 年 10 月です（2026-12-23 に kernel.org で確認）。</p>
 <h2 id="未確認事項">未確認事項<a class="headerlink" href="#未確認事項" title="Permanent link">&para;</a></h2>
 <ul>
 <li>有線 LAN は、PHY が認識されることまで確認しました。ケーブルを接続した通信は試していません。</li>

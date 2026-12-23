@@ -1158,6 +1158,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../kernel_7.3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The Linux 7.3 kernel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../axera_osal/" class="md-nav__link">
         
   
@@ -1458,7 +1486,7 @@
 <p><a href="https://github.com/owhinata/llm630/blob/9974aeb2fad14b09d38c1cff1c8d6eb253037b38/rootfs/files/etc/systemd/system/boot-good.service"><code>boot-good.service</code></a> runs after the drivers are loaded and after SSH, adb and NetworkManager. A boot that does not get this far is treated as failed.</p>
 <h3 id="behaviour-of-the-stock-system">Behaviour of the stock system<a class="headerlink" href="#behaviour-of-the-stock-system" title="Permanent link">&para;</a></h3>
 <p>The stock system sets the slot selection bits to A at every boot (<code>/soc/scripts/S99checkboot systemA</code>). Therefore, even when the stock system is booted from slot B, the next reboot boots slot A.</p>
-<p>Because of this behaviour, the register value does not identify the current boot slot while the stock system is running. On the stock system, <code>install.sh</code> <a href="https://github.com/owhinata/llm630/blob/b2646df4a8af2cc94930046953b35200576a0ddd/install.sh#L83-L92">determines</a> the current boot slot from U-Boot's environment variable <code>bootsystem</code>.</p>
+<p>Because of this behaviour, the register value does not identify the current boot slot while the stock system is running. On the stock system, <code>install.sh</code> <a href="https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/install.sh#L92-L101">determines</a> the current boot slot from U-Boot's environment variable <code>bootsystem</code>.</p>
 <p>According to the U-Boot source (<a href="https://github.com/dianjixz/module_kit_uboot">dianjixz/module_kit_uboot</a>), U-Boot sets <code>bootsystem</code> from the value of this register. Changing the environment variable does not switch the boot slot.</p>
 <h2 id="behaviour-when-a-boot-fails">Behaviour when a boot fails<a class="headerlink" href="#behaviour-when-a-boot-fails" title="Permanent link">&para;</a></h2>
 <p>Measured on 2026-12-20 with 6.18 written to slot A and the stock kernel written to slot B (the kernel was 6.18.57).</p>
@@ -1501,6 +1529,7 @@
 <p>The kernel panic and the hang were caused by loading a test kernel module, with <code>boot-good.service</code> disabled so that the boot-success flag was not set.</p>
 <p>On 2026-12-19, 6.18 was tried by booting it from slot B. At that time no process opened <code>/dev/watchdog</code>, so the watchdog reset the board about 5 minutes after boot, and the board switched to slot A.</p>
 <p>If <code>init</code> exits with an error (for example, when it cannot mount the partition), the kernel panics, and the path is the same as in row 1 of the table above. This behaviour was read from the code; it was not measured.</p>
+<p>On 2026-12-23, the first boot of Linux 7.3.10, which <code>./install.sh kernel 7.3</code> had written to slot A, failed before the boot-success flag was set. While the modules were being loaded, the interrupt handler of <code>ax_venc</code> was called repeatedly, and the board was reset. At the next boot, the SPL switched to slot B, and the stock system booted. The stock system became reachable 1 minute 9 seconds after the command was started (this includes the time for the backup and the writing). The console log of the failed boot was in <code>/var/lib/systemd/pstore/console-ramoops-0</code> on the stock system, and <code>/sys/fs/pstore</code> was empty. After <code>ax_venc</code> and <code>ax_jenc</code> were configured not to be loaded, a reboot from the stock system booted 7.3.10 from slot A. The cause of the reset (whether it was the watchdog) is unverified.</p>
 <h2 id="image-format">Image format<a class="headerlink" href="#image-format" title="Permanent link">&para;</a></h2>
 <p>Compressed and signed images are written to the <code>kernel</code> and <code>dtb</code> partitions. The board does not boot if <code>Image</code> or a <code>.dtb</code> is written as is.</p>
 <table>
@@ -1524,7 +1553,7 @@
 <p>In the 6.18.70 build, the 13.8 MB <code>Image</code> became 6.4 MB, and the 29 KB DTB became 9 KB.</p>
 <ul>
 <li><code>build.sh sign</code> creates the images (<a href="https://github.com/owhinata/llm630/blob/2310fe161fab111f058e3df9bdacf9067b7ccb1d/kernel/6.18/build.sh#L48-L57">6.18</a>, <a href="https://github.com/owhinata/llm630/blob/a9d50d9e4601a9c758a13028c6d91fe1258296a4/kernel/4.19/build.sh#L42-L50">4.19</a>). The compression program <code>ax_gzip</code>, the signing script and the test key are the ones that M5Stack publishes in <a href="https://github.com/dianjixz/module_kit_linux">dianjixz/module_kit_linux</a>.</li>
-<li>Before it writes, <code>install.sh</code> checks the magic number and <a href="https://github.com/owhinata/llm630/blob/b2646df4a8af2cc94930046953b35200576a0ddd/install.sh#L56-L61">does not write</a> a file that is not in this format.</li>
+<li>Before it writes, <code>install.sh</code> checks the magic number and <a href="https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/install.sh#L65-L70">does not write</a> a file that is not in this format.</li>
 <li>According to the U-Boot source, U-Boot always verifies the checksum in the header, and verifies the signature only when secure boot is enabled.</li>
 </ul>
 <h2 id="reproducing-the-stock-kernel">Reproducing the stock kernel<a class="headerlink" href="#reproducing-the-stock-kernel" title="Permanent link">&para;</a></h2>
@@ -1580,16 +1609,16 @@
 <p><code>init</code> writes which one it selected to the kernel log. The stock kernel (slot B) uses the root directory of the partition as the root file system, as before. The stock system therefore boots even when <code>/debian13</code> exists.</p>
 <h2 id="safety-measures">Safety measures<a class="headerlink" href="#safety-measures" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>The stock kernel stays in slot B</strong>: In the first installation, where the stock system is running from slot A, <code>install.sh</code> copies the kernel and the device tree from slot A to slot B before it writes to slot A. Otherwise (for example, when it updates Debian), it <a href="https://github.com/owhinata/llm630/blob/b2646df4a8af2cc94930046953b35200576a0ddd/install.sh#L135-L148">checks</a> the kernel partition of slot B before it writes to slot A. It checks 2 things: that the partition has an image header (magic number), and that its contents are not the same as the 6.18 image that it is about to write. It does not check that the kernel is the stock one (a 6.18 kernel from another build also passes).</li>
-<li><strong>Backup and verification</strong>: Before it writes, it backs up the 15 boot-related partitions to the computer. After it writes, it reads the partitions back and verifies the hashes.</li>
+<li><strong>The stock kernel stays in slot B</strong>: In the first installation, where the stock system is running from slot A, <code>install.sh</code> copies the kernel and the device tree from slot A to slot B before it writes to slot A. Otherwise (for example, when it updates Debian), it <a href="https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/install.sh#L194-L200">checks</a> the kernel partition of slot B before it writes to slot A. It checks 2 things: that the partition has an image header (magic number), and that its contents are not the same as the kernel image that it is about to write. It does not check that the kernel is the stock one (a 6.18 kernel from another build also passes). <code>install.sh kernel</code> makes the same check before it writes to slot A.</li>
+<li><strong>Backup and verification</strong>: Before it writes, <code>install.sh install</code> backs up the 15 boot-related partitions to the computer, and <code>install.sh kernel</code> backs up the 2 partitions <code>dtb</code> and <code>kernel</code> of slot A. When Debian is running from slot A, they also back up the modules of the running kernel, because a kernel must be used with the modules of the same build. After it writes, it reads the partitions back and verifies the hashes.</li>
 <li><strong>The boot-success flag is set at the end of the boot process</strong>: If the board is reset before the boot is complete, the board switches to the stock system at the next boot.</li>
 <li><strong>Watchdog</strong>: The kernel resets the board if no process has opened <code>/dev/watchdog</code> about 5 minutes after boot. On Debian, <code>systemd</code> opens <code>/dev/watchdog</code>. It is <a href="https://github.com/owhinata/llm630/blob/4b595862fa4e460ab3724305b320ac6eacd7c754/rootfs/files/etc/systemd/system.conf.d/watchdog.conf">configured</a> so that the board is reset in 30 seconds when <code>systemd</code> hangs.</li>
-<li><strong>Log retention</strong>: The 6.18 kernel saves its console log in the same memory area as the stock kernel (<code>ramoops</code>). The system that runs after the switch can read the log of the failed boot.</li>
+<li><strong>Log retention</strong>: The 6.18 kernel saves its console log in the same memory area as the stock kernel (<code>ramoops</code>). The system that runs after the switch can read the log of the failed boot. After the failed boot of 7.3.10 on 2026-12-23, the log had been moved to <code>/var/lib/systemd/pstore</code> on the stock system.</li>
 </ul>
 <p>The boot slots can recover only from problems with the kernel and the device tree. <code>spl</code>, <code>ddrinit</code>, <code>env</code> and <code>rootfs</code> have no spare partition. The stock system and Debian are in the same <code>rootfs</code> partition, so if this partition is damaged, neither boots.</p>
 <h2 id="unverified-items">Unverified items<a class="headerlink" href="#unverified-items" title="Permanent link">&para;</a></h2>
 <ul>
-<li>The automatic switch (after a kernel panic or a hang) was measured on 2026-12-20 with 6.18.57. It has not been measured again since the kernel and the device tree were updated.</li>
+<li>The automatic switch was measured with a deliberately caused kernel panic and hang only on 2026-12-20 with 6.18.57. On 2026-12-23, the automatic switch worked after the failed boot of 7.3.10, but the measurement was not repeated under the same conditions.</li>
 <li>The behaviour when an image with a mismatched checksum is written.</li>
 <li>The behaviour when the first boot right after power-on (with no information set in the register) fails. It was not recorded separately from the measurements in the table above.</li>
 <li>The case where a kernel panic or a hang resets the board after Debian has set the boot-success flag. The selection logic of the SPL boots from A again, but this was not measured.</li>

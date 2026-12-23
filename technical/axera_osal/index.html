@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://owhinata.github.io/llm630/technical/axera_osal/">
       
       
-        <link rel="prev" href="../kernel_6.18/">
+        <link rel="prev" href="../kernel_7.3/">
       
       
         <link rel="next" href="../thermal/">
@@ -1003,6 +1003,34 @@
                 
   
   
+  
+  
+    <li class="md-nav__item">
+      <a href="../kernel_7.3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Linux 7.3 カーネル
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
     
   
   
@@ -1472,6 +1500,7 @@
 <li><strong>OSAL</strong>（<code>osal_*.c</code>）: ドライバーが呼び出す関数を、6.18 のカーネルの関数で実装したものです。ビルドすると <code>ax_osal.ko</code> になります。</li>
 <li><strong>変換スクリプト</strong>（<a href="https://github.com/owhinata/llm630/blob/528092698774ce892c6c54ff96a8bbcb22518878/kernel/6.18/axera_osal/prepare.py">prepare.py</a>）: SDK のオブジェクトを、6.18 のモジュールにリンクできるオブジェクトに変換します。</li>
 </ul>
+<p>Linux 7.3 用の OSAL は、別に <code>kernel/7.3/axera_osal/</code> にあります。7.3 で変わったセマフォの構造体と、プラットフォームドライバーの登録に対応する互換関数、クロックを停止する前の割り込み待ちを追加しています。クロックの関数は、<code>osal_dev.c</code> から <code>osal_clk.c</code> に分けています（<a href="../kernel_7.3/#axera-のドライバー">Linux 7.3 カーネル</a>）。</p>
 <h3 id="osal-が提供する機能">OSAL が提供する機能<a class="headerlink" href="#osal-が提供する機能" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -1710,6 +1739,7 @@
 <h2 id="未確認事項">未確認事項<a class="headerlink" href="#未確認事項" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>NPU の処理がタイムアウトするモデルがあります。</strong> DepthToSpace という演算を NPU で実行するモデルの一部（試した 28 個のうち 10 個）で、NPU の処理が完了せず、約 31 秒でタイムアウトします（2026-12-22）。タイムアウトの後に実行したモデルは、正常に動作します。再配置（DepthToSpace）を CPU で処理すると、回避できます。原因は分かっていません。出荷時のカーネルでも発生するかは、未確認です（<a href="../super_resolution/">超解像の検討</a>）。</li>
+<li><strong><code>ax_venc</code> がクロックを停止するタイミングの問題が、6.18 で発生するかは未確認です。</strong> <code>ax_venc</code> は、probe の最後にコマンドを実行し、その割り込みを待たずに、約 0.3 ms 後にエンコーダーのクロックを停止します。割り込みを受ける CPU が、その間に割り込みを処理できないと、クロックが停止したレジスターでは割り込みをクリアできず、ハンドラーが呼ばれ続けます。2026-12-23 に、Linux 7.3.10 の最初の起動がこれで失敗しました。CPU がシリアルコンソールへ出力している間に <code>ax_venc</code> を読み込む条件で再現し、割り込みは毎秒約 15 万回発生し続けました。<code>kernel/7.3</code> の OSAL は、クロックを停止する前に、そのデバイスの割り込みを待ち、割り込みが保留中の間はクロックを停止しません（<a href="https://github.com/owhinata/llm630/blob/3c85f261269e5e2b87243e64d9a4f5b4c307c01d/kernel/7.3/axera_osal/osal_clk.c#L286-L325">AX_OSAL_DEV_clk_disable_unprepare()</a>）。<code>kernel/6.18</code> の OSAL には、この対策がありません。6.18.70 では起動の失敗は発生していませんが、同じ条件での試験はしていません。測定値と対策の内容は、<a href="../kernel_7.3/#クロックを停止する前の割り込み待ち">Linux 7.3 カーネル</a>を参照してください。</li>
 <li>動画のデコーダー、画像の解析（<code>ax_ive</code>）、複数のカメラの合成（<code>ax_avs</code>）、音声は、機能が未確認です。</li>
 <li>HDR と、AI を使う ISP（AI-ISP）は、未確認です。</li>
 <li>プログラムの終了時に、ドライバーが警告を出力することがあります。動作には影響していません。出荷時のカーネルでも出力されるかは、未確認です。</li>

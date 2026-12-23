@@ -605,6 +605,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#カーネルだけを入れ替える" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        カーネルだけを入れ替える
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#出荷時のカーネルに戻す" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1152,6 +1163,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../technical/kernel_7.3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Linux 7.3 カーネル
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../technical/axera_osal/" class="md-nav__link">
         
   
@@ -1432,7 +1471,7 @@
 </div>
 <p><code>install</code> は、次の順序で処理します。</p>
 <ol>
-<li>起動に関わる 15 個のパーティションを、PC の <code>backups/日時/</code> にバックアップします。</li>
+<li>起動に関わる 15 個のパーティションを、PC の <code>backups/日時/</code> にバックアップします。Debian がスロット A で動作しているとき（更新）は、動作中のカーネルのモジュールもバックアップします。</li>
 <li>Debian 13 を、出荷時のルートファイルシステムのディレクトリ <code>/debian13</code> に展開します。すでに <code>/debian13</code> があるときは、<code>/debian13.old</code> に名前を変更して残します。</li>
 <li>出荷時のシステムがスロット A から起動している場合（最初のインストール）だけ、出荷時のカーネルとデバイスツリーをスロット A からスロット B へコピーします。</li>
 <li>スロット A に、デバイスツリー、6.18 のカーネルの順に書き込みます。それぞれ、書き込んだ内容を読み戻してハッシュを検証します。</li>
@@ -1487,12 +1526,44 @@
 <li><code>/home</code>、Wi-Fi の設定、SSH のホスト鍵は、新しい Debian に引き継がれます。microSD の <code>/home</code> は変更しません。</li>
 <li>Debian に加えたそのほかの変更（<code>apt install</code> でインストールしたパッケージなど）は、引き継がれません。</li>
 </ul>
-<h2 id="出荷時のカーネルに戻す">出荷時のカーネルに戻す<a class="headerlink" href="#出荷時のカーネルに戻す" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>./install.sh<span class="w"> </span>restore<span class="w"> </span>backups/日時
+<h2 id="カーネルだけを入れ替える">カーネルだけを入れ替える<a class="headerlink" href="#カーネルだけを入れ替える" title="Permanent link">&para;</a></h2>
+<p><code>./install.sh kernel VERSION</code> は、インストール済みの Debian を残したまま、スロット A のカーネルだけを入れ替えます。<code>VERSION</code> は <code>6.18</code> または <code>7.3</code> です。7.3 の構成と 6.18 との違いは、<a href="../../technical/kernel_7.3/">Linux 7.3 カーネル</a>を参照してください。</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>kernel/7.3/build.sh<span class="w">        </span><span class="c1"># ビルド成果物は build/kernel-7.3 に生成される</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>./install.sh<span class="w"> </span>kernel<span class="w"> </span><span class="m">7</span>.3<span class="w">    </span><span class="c1"># Linux 7.3 に入れ替える</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>./install.sh<span class="w"> </span>kernel<span class="w"> </span><span class="m">6</span>.18<span class="w">   </span><span class="c1"># Linux 6.18 に戻す</span>
 </code></pre></div>
-<p><code>restore</code> は、指定したバックアップの <code>12-dtb.img</code> と <code>14-kernel.img</code>（スロット A のデバイスツリーとカーネル）を、スロット A に書き込みます。バックアップには 15 個のパーティションが保存されていますが、<code>restore</code> が使うのはこの 2 つだけです。</p>
+<div class="admonition danger">
+<p class="admonition-title">eMMC のカーネルを書き換えます</p>
+<p>LLM630 Compute Kit 以外では使わないでください。完了するまで電源を切らないでください。
+<code>kernel</code> は、書き込みの前に処理内容を表示し、確認を求めます。<code>yes</code> と入力すると続行します。</p>
+</div>
+<p>前提は、次の 2 つです。</p>
+<ul>
+<li>Debian がスロット A から動作していること。出荷時のシステムが動作しているときは、先に <code>./install.sh install</code> を実行します。</li>
+<li><code>kernel/VERSION/build.sh</code> のビルド成果物（<code>build/kernel-VERSION</code> の <code>kernel_signed.img</code>、<code>dtb_signed.img</code>、モジュール）があること。<code>kernel/7.3/build.sh</code> は、Axera の SDK のアーカイブを <code>kernel/7.3/dl/</code> から読み込みます。</li>
+</ul>
+<p><code>kernel</code> は、次の順序で処理します。</p>
+<ol>
+<li>スロット B に、書き込むカーネルとは別のカーネルがあることを確認します。</li>
+<li>スロット A のデバイスツリーとカーネルの 2 つのパーティションと、動作中のカーネルのモジュール（<code>/lib/modules/リリース</code>）を、PC の <code>backups/日時/</code> にバックアップします。</li>
+<li>デバイスツリー、カーネル、<code>build/kernel-VERSION</code> のモジュールをボードに転送し、ハッシュを検証します。モジュールは、インストール済みのモジュールとは別のディレクトリに展開し、<code>depmod</code> を実行します。ここまでの処理が失敗したときは、インストール済みのモジュールとスロット A は変更されません。</li>
+<li>モジュールを、Debian の <code>/lib/modules</code> に配置します。同じリリースのモジュールは入れ替え、ほかのカーネルのモジュールは残します。</li>
+<li>スロット A に、デバイスツリー、カーネルの順に書き込みます。それぞれ、書き込んだ内容を読み戻してハッシュを検証します。</li>
+<li>ボードを再起動し、Debian の起動が完了するのを待ちます。</li>
+</ol>
+<p>完了すると、<code>runs バージョン; the kernel before is in バックアップ</code> と表示します。<code>./install.sh kernel 7.3</code> の実行は、45 秒と 43 秒でした（2026-12-23 の測定、2 回。7.3.10 から 7.3.10 への入れ替え）。</p>
+<p><code>install</code> との違いは、次のとおりです。</p>
+<ul>
+<li><code>kernel</code> は、スロット B を変更しません。Debian で変更するのは、<code>/lib/modules</code> だけです。</li>
+<li><code>kernel</code> のバックアップに含まれるのは、<code>12-dtb.img</code>、<code>14-kernel.img</code>、<code>modules-リリース.tar</code>（書き込む前のカーネルのモジュール）です。カーネルとモジュールは、同じビルドの組み合わせで使用します。<code>restore</code> にこのバックアップを指定すると、3 つとも書き戻します。</li>
+<li><code>install</code> は、常に <code>build/kernel-6.18</code> のカーネルを書き込み、Debian を <code>rootfs.tar</code> の内容と入れ替えます。<code>install</code> を実行すると、カーネルは 6.18 に戻り、<code>kernel</code> で追加したモジュールは引き継がれません。</li>
+</ul>
+<h2 id="出荷時のカーネルに戻す">出荷時のカーネルに戻す<a class="headerlink" href="#出荷時のカーネルに戻す" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>./install.sh<span class="w"> </span>restore<span class="w"> </span>backups/日時
+</code></pre></div>
+<p><code>restore</code> は、指定したバックアップの <code>12-dtb.img</code> と <code>14-kernel.img</code>（スロット A のデバイスツリーとカーネル）を、スロット A に書き込みます。<code>install</code> と <code>backup</code> のバックアップには 15 個のパーティションが、<code>kernel</code> のバックアップにはこの 2 個のパーティションが保存されています。どちらの場合も、<code>restore</code> が使うパーティションはこの 2 つだけです。バックアップに <code>modules-リリース.tar</code>（Debian がスロット A で動作しているときに保存される、そのカーネルのモジュール）があるときは、Debian の <code>/lib/modules/リリース</code> も書き戻します。書き戻すファイルは、バックアップの <code>SHA256SUMS</code> の記録で決まります。記録されたファイルがない、またはハッシュが一致しないときは、何も書き込まずに終了します。</p>
 <p>出荷時のカーネルが含まれているのは、最初のバックアップです。最初のバックアップを指定して <code>restore</code> を実行し、ボードを再起動すると、出荷時のシステムが起動します。</p>
-<p><code>restore</code> は、スロット B とルートファイルシステムを復元しません。<code>/debian13</code> と <code>/debian13.old</code> は残ります。</p>
+<p><code>restore</code> は、スロット B を復元しません。ルートファイルシステムも、上のモジュールを除いて復元しません。<code>/debian13</code> と <code>/debian13.old</code> は残ります。</p>
 <p><code>./install.sh backup</code> は、バックアップだけを作成します。起動に関わるパーティションは書き換えません。</p>
 <h2 id="トラブルシューティング">トラブルシューティング<a class="headerlink" href="#トラブルシューティング" title="Permanent link">&para;</a></h2>
 <table>
@@ -1521,7 +1592,27 @@
 </tr>
 <tr>
 <td><code>the stock system started instead</code></td>
-<td>6.18 の起動に失敗し、出荷時のシステムが起動しました。失敗した起動のログは <code>/sys/fs/pstore</code> にあります。</td>
+<td>スロット A のカーネル（6.18 または 7.3）の起動に失敗し、出荷時のシステムが起動しました。失敗した起動のログは、出荷時のシステムの <code>/sys/fs/pstore</code> または <code>/var/lib/systemd/pstore</code> にあります。</td>
+</tr>
+<tr>
+<td><code>this needs our Debian, running from slot A; see: ./install.sh install</code></td>
+<td><code>kernel</code> の実行時に、Debian がスロット A から動作していません。先に <code>./install.sh install</code> を実行します。</td>
+</tr>
+<tr>
+<td><code>usage: ./install.sh kernel VERSION, after kernel/VERSION/build.sh</code></td>
+<td>バージョンの指定がないか、<code>build/kernel-VERSION</code> に <code>kernel_signed.img</code> と <code>dtb_signed.img</code> がありません。<code>kernel/VERSION/build.sh</code> を実行します。</td>
+</tr>
+<tr>
+<td><code>the modules of リリース are not complete; those on the board are as before</code></td>
+<td>モジュールの転送、展開、<code>depmod</code> のいずれかが失敗しました。インストール済みのモジュールとスロット A は変更されていません。もう一度実行します。</td>
+</tr>
+<tr>
+<td><code>the backup has lost ファイル</code>、<code>SHA256SUMS of the backup does not name ファイル</code>、<code>the backup is damaged</code></td>
+<td><code>restore</code> に指定したバックアップのファイルが、<code>SHA256SUMS</code> の記録と一致しません。ファイルがない、記録にないモジュールがある、内容が壊れている、のいずれかです。ボードには何も書き込まれていません。別のバックアップを指定します。</td>
+</tr>
+<tr>
+<td><code>no modules in build/kernel-VERSION</code></td>
+<td><code>build/kernel-VERSION</code> に、モジュールのビルド成果物がありません。<code>kernel/VERSION/build.sh</code> を実行します。</td>
 </tr>
 </tbody>
 </table>

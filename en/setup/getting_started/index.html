@@ -605,6 +605,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#replace-only-the-kernel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Replace only the kernel
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#restore-the-stock-kernel" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1152,6 +1163,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../technical/kernel_7.3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The Linux 7.3 kernel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../technical/axera_osal/" class="md-nav__link">
         
   
@@ -1432,7 +1471,7 @@ Before it writes, <code>install</code> shows what it will do and asks for confir
 </div>
 <p><code>install</code> performs the following steps in this order.</p>
 <ol>
-<li>It backs up the 15 boot-related partitions to <code>backups/DATE/</code> on the computer.</li>
+<li>It backs up the 15 boot-related partitions to <code>backups/DATE/</code> on the computer. If Debian is running from slot A (an update), it also backs up the modules of the running kernel.</li>
 <li>It unpacks Debian 13 into the directory <code>/debian13</code> of the stock root file system. If <code>/debian13</code> already exists, it renames that directory to <code>/debian13.old</code> and keeps it.</li>
 <li>It copies the stock kernel and device tree from slot A to slot B, but only if the stock system is running from slot A (the first installation).</li>
 <li>It writes the device tree and then the 6.18 kernel to slot A. After each write, it reads the data back and verifies the hash.</li>
@@ -1487,12 +1526,44 @@ Before it writes, <code>install</code> shows what it will do and asks for confir
 <li>The new Debian takes over <code>/home</code>, the Wi-Fi settings and the SSH host keys. The update does not change the <code>/home</code> on the microSD card.</li>
 <li>Other changes to Debian (such as packages installed with <code>apt install</code>) are not carried over.</li>
 </ul>
-<h2 id="restore-the-stock-kernel">Restore the stock kernel<a class="headerlink" href="#restore-the-stock-kernel" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>./install.sh<span class="w"> </span>restore<span class="w"> </span>backups/DATE
+<h2 id="replace-only-the-kernel">Replace only the kernel<a class="headerlink" href="#replace-only-the-kernel" title="Permanent link">&para;</a></h2>
+<p><code>./install.sh kernel VERSION</code> replaces only the kernel in slot A and keeps the installed Debian. <code>VERSION</code> is <code>6.18</code> or <code>7.3</code>. For the configuration of 7.3 and its differences from 6.18, see <a href="../../technical/kernel_7.3/">The Linux 7.3 kernel</a>.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>kernel/7.3/build.sh<span class="w">        </span><span class="c1"># generates the build artifacts in build/kernel-7.3</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>./install.sh<span class="w"> </span>kernel<span class="w"> </span><span class="m">7</span>.3<span class="w">    </span><span class="c1"># replaces the kernel with Linux 7.3</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>./install.sh<span class="w"> </span>kernel<span class="w"> </span><span class="m">6</span>.18<span class="w">   </span><span class="c1"># goes back to Linux 6.18</span>
 </code></pre></div>
-<p><code>restore</code> writes <code>12-dtb.img</code> and <code>14-kernel.img</code> (the device tree and the kernel of slot A) from the specified backup to slot A. A backup holds 15 partitions, but <code>restore</code> uses only these two.</p>
+<div class="admonition danger">
+<p class="admonition-title">This overwrites the kernel on the eMMC</p>
+<p>Use it only on the LLM630 Compute Kit. Do not power off the board until it finishes.
+Before it writes, <code>kernel</code> shows what it will do and asks for confirmation. Type <code>yes</code> to continue.</p>
+</div>
+<p>It has two prerequisites.</p>
+<ul>
+<li>Debian is running from slot A. If the stock system is running, run <code>./install.sh install</code> first.</li>
+<li>The build artifacts of <code>kernel/VERSION/build.sh</code> exist (<code>kernel_signed.img</code>, <code>dtb_signed.img</code> and the modules in <code>build/kernel-VERSION</code>). <code>kernel/7.3/build.sh</code> reads the archive of Axera's SDK from <code>kernel/7.3/dl/</code>.</li>
+</ul>
+<p><code>kernel</code> performs the following steps in this order.</p>
+<ol>
+<li>It checks that slot B holds a kernel other than the one to be written.</li>
+<li>It backs up two partitions, the device tree and the kernel of slot A, and the modules of the running kernel (<code>/lib/modules/RELEASE</code>) to <code>backups/DATE/</code> on the computer.</li>
+<li>It transfers the device tree, the kernel and the modules in <code>build/kernel-VERSION</code> to the board and verifies their hashes. It unpacks the modules into a directory apart from the installed modules and runs <code>depmod</code> there. If anything fails up to this point, the installed modules and slot A are unchanged.</li>
+<li>It puts the modules into <code>/lib/modules</code> of Debian. Modules of the same release are replaced, and the modules of other kernels stay.</li>
+<li>It writes the device tree and then the kernel to slot A. After each write, it reads the data back and verifies the hash.</li>
+<li>It reboots the board and waits until Debian has finished booting.</li>
+</ol>
+<p>When it finishes, it prints <code>runs RELEASE; the kernel before is in BACKUP</code>. Running <code>./install.sh kernel 7.3</code> took 45 seconds and 43 seconds (measured on 2026-12-23, 2 runs, replacing 7.3.10 with 7.3.10).</p>
+<p>It differs from <code>install</code> as follows.</p>
+<ul>
+<li><code>kernel</code> does not change slot B. In Debian, it changes only <code>/lib/modules</code>.</li>
+<li>A backup made by <code>kernel</code> contains <code>12-dtb.img</code>, <code>14-kernel.img</code> and <code>modules-RELEASE.tar</code> (the modules of the kernel before the write). A kernel must be used with the modules of the same build. When this backup is given to <code>restore</code>, it writes all three back.</li>
+<li><code>install</code> always writes the kernel in <code>build/kernel-6.18</code> and replaces Debian with the contents of <code>rootfs.tar</code>. After <code>install</code>, the kernel is 6.18 again, and the modules added by <code>kernel</code> are not carried over.</li>
+</ul>
+<h2 id="restore-the-stock-kernel">Restore the stock kernel<a class="headerlink" href="#restore-the-stock-kernel" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>./install.sh<span class="w"> </span>restore<span class="w"> </span>backups/DATE
+</code></pre></div>
+<p><code>restore</code> writes <code>12-dtb.img</code> and <code>14-kernel.img</code> (the device tree and the kernel of slot A) from the specified backup to slot A. A backup made by <code>install</code> or <code>backup</code> holds 15 partitions, and a backup made by <code>kernel</code> holds these two partitions. In both cases, <code>restore</code> uses only these two partitions. If the backup has <code>modules-RELEASE.tar</code> (the modules of the kernel, saved when Debian is running from slot A), <code>restore</code> also writes <code>/lib/modules/RELEASE</code> of Debian back. The files to write back are decided by the records in <code>SHA256SUMS</code> of the backup. If a recorded file is missing or its hash does not match, <code>restore</code> exits without writing anything.</p>
 <p>The backup that contains the stock kernel is the first one. Run <code>restore</code> with the first backup and reboot the board, and the stock system boots.</p>
-<p><code>restore</code> does not restore slot B or the root file system. <code>/debian13</code> and <code>/debian13.old</code> stay.</p>
+<p><code>restore</code> does not restore slot B. It does not restore the root file system either, except for the modules above. <code>/debian13</code> and <code>/debian13.old</code> stay.</p>
 <p><code>./install.sh backup</code> only creates a backup. It does not overwrite the boot-related partitions.</p>
 <h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <table>
@@ -1521,7 +1592,27 @@ Before it writes, <code>install</code> shows what it will do and asks for confir
 </tr>
 <tr>
 <td><code>the stock system started instead</code></td>
-<td>6.18 failed to boot, and the stock system booted. The log of the failed boot is in <code>/sys/fs/pstore</code>.</td>
+<td>The kernel in slot A (6.18 or 7.3) failed to boot, and the stock system booted. The log of the failed boot is in <code>/sys/fs/pstore</code> or <code>/var/lib/systemd/pstore</code> of the stock system.</td>
+</tr>
+<tr>
+<td><code>this needs our Debian, running from slot A; see: ./install.sh install</code></td>
+<td><code>kernel</code> was run, but Debian is not running from slot A. Run <code>./install.sh install</code> first.</td>
+</tr>
+<tr>
+<td><code>usage: ./install.sh kernel VERSION, after kernel/VERSION/build.sh</code></td>
+<td>The version is missing, or <code>build/kernel-VERSION</code> does not contain <code>kernel_signed.img</code> and <code>dtb_signed.img</code>. Run <code>kernel/VERSION/build.sh</code>.</td>
+</tr>
+<tr>
+<td><code>the modules of RELEASE are not complete; those on the board are as before</code></td>
+<td>The transfer, the unpacking or <code>depmod</code> of the modules failed. The installed modules and slot A are unchanged. Run the command again.</td>
+</tr>
+<tr>
+<td><code>the backup has lost FILE</code>, <code>SHA256SUMS of the backup does not name FILE</code>, <code>the backup is damaged</code></td>
+<td>The files of the backup given to <code>restore</code> do not match the records in <code>SHA256SUMS</code>: a file is missing, there are modules without a record, or the content is damaged. Nothing was written to the board. Specify another backup.</td>
+</tr>
+<tr>
+<td><code>no modules in build/kernel-VERSION</code></td>
+<td><code>build/kernel-VERSION</code> does not contain the build artifacts of the modules. Run <code>kernel/VERSION/build.sh</code>.</td>
 </tr>
 </tbody>
 </table>

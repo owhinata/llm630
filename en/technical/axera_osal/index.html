@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://owhinata.github.io/llm630/en/technical/axera_osal/">
       
       
-        <link rel="prev" href="../kernel_6.18/">
+        <link rel="prev" href="../kernel_7.3/">
       
       
         <link rel="next" href="../thermal/">
@@ -1003,6 +1003,34 @@
                 
   
   
+  
+  
+    <li class="md-nav__item">
+      <a href="../kernel_7.3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The Linux 7.3 kernel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
     
   
   
@@ -1472,6 +1500,7 @@
 <li><strong>OSAL</strong> (<code>osal_*.c</code>): implements the functions that the drivers call, using the functions of the 6.18 kernel. It is built as <code>ax_osal.ko</code>.</li>
 <li><strong>Conversion script</strong> (<a href="https://github.com/owhinata/llm630/blob/528092698774ce892c6c54ff96a8bbcb22518878/kernel/6.18/axera_osal/prepare.py">prepare.py</a>): converts the SDK's objects into objects that can be linked into 6.18 modules.</li>
 </ul>
+<p>The OSAL for Linux 7.3 is separate and is in <code>kernel/7.3/axera_osal/</code>. It adds compatibility functions for the semaphore structure and the platform driver registration, both of which changed in 7.3, and a wait for interrupts before a clock stops. The clock functions are in <code>osal_clk.c</code>, separate from <code>osal_dev.c</code> (<a href="../kernel_7.3/#axeras-drivers">The Linux 7.3 kernel</a>).</p>
 <h3 id="what-the-osal-provides">What the OSAL provides<a class="headerlink" href="#what-the-osal-provides" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -1710,6 +1739,7 @@
 <h2 id="unverified-items">Unverified items<a class="headerlink" href="#unverified-items" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>NPU processing times out for some models.</strong> With some of the models that run the DepthToSpace operation on the NPU (10 of the 28 tested), the NPU processing does not complete and times out after about 31 seconds (2026-12-22). A model that runs after the timeout works normally. Doing the rearrangement (depth-to-space) on the CPU avoids the problem. The cause is unknown. Whether it also occurs on the stock kernel is unverified (<a href="../super_resolution/">Super-resolution study</a>).</li>
+<li><strong>Whether the timing problem of <code>ax_venc</code> stopping its clock occurs on 6.18 is unverified.</strong> At the end of its probe, <code>ax_venc</code> starts a command and stops the clock of the encoder about 0.3 ms later, without waiting for the interrupt. If the CPU that takes the interrupt cannot handle it in that time, the interrupt cannot be cleared through the registers whose clock has stopped, and the handler is called repeatedly without end. On 2026-12-23, the first boot of Linux 7.3.10 failed in this way. The failure was reproduced by loading <code>ax_venc</code> while the CPU was writing to the serial console, and the interrupt kept occurring about 150,000 times per second. The OSAL of <code>kernel/7.3</code> waits for the interrupts of the device before it stops the clock and does not stop the clock while an interrupt is pending (<a href="https://github.com/owhinata/llm630/blob/3c85f261269e5e2b87243e64d9a4f5b4c307c01d/kernel/7.3/axera_osal/osal_clk.c#L286-L325">AX_OSAL_DEV_clk_disable_unprepare()</a>). The OSAL of <code>kernel/6.18</code> does not have this fix. With 6.18.70, the boot has not failed, but no test has been run under the same conditions. For the measured values and the fix, see <a href="../kernel_7.3/#waiting-for-interrupts-before-a-clock-stops">The Linux 7.3 kernel</a>.</li>
 <li>The functions of the video decoder, image analysis (<code>ax_ive</code>), stitching of multiple cameras (<code>ax_avs</code>) and audio are untested.</li>
 <li>HDR and the AI-based ISP (AI-ISP) are untested.</li>
 <li>When a program exits, the drivers sometimes print warnings. They have not affected operation. Whether they also appear on the stock kernel is unverified.</li>

@@ -16,7 +16,7 @@
         <link rel="prev" href="../boot_flow/">
       
       
-        <link rel="next" href="../axera_osal/">
+        <link rel="next" href="../kernel_7.3/">
       
       
         
@@ -1203,6 +1203,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../kernel_7.3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The Linux 7.3 kernel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../axera_osal/" class="md-nav__link">
         
   
@@ -1481,7 +1509,7 @@
 <li><code>build.sh</code> creates the diff between <code>v6.18.57</code> and onekvm's commit and applies it to the stable release with <code>git apply --3way</code>. It does not fetch the history, so it fetches only 3 commits.</li>
 <li>The diff applied to 6.18.70 without conflicts. The resulting source was identical to onekvm's 6.18.57 with kernel.org's diff (from 6.18.58 to 6.18.70) applied, except for the 2 files that the patches of this repository change (2026-12-21).</li>
 </ul>
-<p>To update to a newer stable release, change <code>LINUX_STABLE_TAG</code> and <code>LINUX_STABLE_COMMIT</code> in <code>versions.env</code>. If a change in the stable release overlaps with a change of onekvm, <code>build.sh prepare</code> reports a conflict and stops. It stops before it applies the patches in <code>patches/</code>, so in that case you have to resolve the conflict manually and change <code>build.sh</code> accordingly. No conflict has occurred up to 6.18.70, so this procedure is unverified.</p>
+<p>To update to a newer stable release, change <code>LINUX_STABLE_TAG</code> and <code>LINUX_STABLE_COMMIT</code> in <code>versions.env</code>. If a change in the stable release overlaps with a change of onekvm, <code>build.sh prepare</code> reports a conflict and stops. It stops before it applies the patches in <code>patches/</code>, so in that case you have to resolve the conflict manually and change <code>build.sh</code> accordingly. No conflict has occurred up to 6.18.70, so this procedure is unverified for updates of the 6.18 stable release. With 7.3.10, 8 files conflicted. <a href="https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/build.sh#L26-L30"><code>kernel/7.3/build.sh</code></a> applies the diff without those 8 files and adds the changes for 7.3 with a patch.</p>
 <h2 id="stages-of-buildsh">Stages of build.sh<a class="headerlink" href="#stages-of-buildsh" title="Permanent link">&para;</a></h2>
 <p>When run without arguments, <code>kernel/6.18/build.sh</code> runs the following stages in order. When the name of a stage is given as the argument, it runs only that stage. The build runs in a Docker container (Ubuntu 22.04).</p>
 <table>
@@ -1741,11 +1769,13 @@
 <tr>
 <td>7.3</td>
 <td><a href="https://github.com/cocoa-xu/linux-ax620e">cocoa-xu/linux-ax620e</a></td>
-<td>Supports the AX620QE only</td>
+<td>Supports the AX620QE only. <code>kernel/7.3</code> in this repository does not use this tree</td>
 </tr>
 </tbody>
 </table>
 <p>6.18 was selected because it is a long-term support (LTS) release and because there is an example of it working on the AX630C. With every version, the challenge is that the source of Axera's drivers is not public. This was solved by relinking the object files of the SDK (<a href="../axera_osal/">Using Axera's drivers on Linux 6.18 (OSAL)</a>).</p>
+<p>Linux 7.3 can also be built with <code>kernel/7.3</code> in this repository (<a href="../kernel_7.3/">The Linux 7.3 kernel</a>). It applies the same setup as <code>kernel/6.18</code> to kernel.org's stable release <code>v7.3.10</code>. The boot was verified in slot A of the board on 2026-12-23. Of the 136 files that onekvm changes, 8 files conflicted with 7.3.10. <code>kernel/7.3/build.sh</code> applies the diff without those 8 files. Patch <a href="https://github.com/owhinata/llm630/blob/21890a3e09e7d752f15c908a0597d554f41cb2b5/kernel/7.3/patches/0003-onekvm-changes-that-conflict-with-linux-7.3.patch"><code>0003</code></a> adds the changes for 7.3 to 7 of them. The remaining file (<code>drivers/usb/dwc3/drd.c</code>) stays as it is in 7.3.10.</p>
+<p>The default kernel is still 6.18. <code>install.sh install</code>, <code>rootfs/build.sh</code> and the builds of the apps use the files of <code>kernel/6.18</code>. The projected end of maintenance is December 2028 for 6.18 and October 2028 for 7.3 (checked on kernel.org on 2026-12-23).</p>
 <h2 id="unverified-items">Unverified items<a class="headerlink" href="#unverified-items" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Ethernet was verified only as far as the detection of the PHY. Communication over a connected cable was not tried.</li>

@@ -1108,6 +1108,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../technical/kernel_7.3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Linux 7.3 カーネル
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../technical/axera_osal/" class="md-nav__link">
         
   
@@ -1325,7 +1353,7 @@
 
 
 <h1 id="起動スロットと復旧">起動スロットと復旧<a class="headerlink" href="#起動スロットと復旧" title="Permanent link">&para;</a></h1>
-<p>ボードには起動スロットが 2 つ（A と B）あり、それぞれにカーネルとデバイスツリーが入っています。<a href="../getting_started/">インストール</a>の後は、スロット A に Linux 6.18、スロット B に出荷時のカーネルが入っています。6.18 の起動が完了する前にボードがリセットされると、次は出荷時のシステムが自動で起動します。</p>
+<p>ボードには起動スロットが 2 つ（A と B）あり、それぞれにカーネルとデバイスツリーが入っています。<a href="../getting_started/">インストール</a>の後は、スロット A に Linux 6.18、スロット B に出荷時のカーネルが入っています。スロット A のカーネルの起動が完了する前にボードがリセットされると、次は出荷時のシステムが自動で起動します。</p>
 <h2 id="起動スロットの選択条件">起動スロットの選択条件<a class="headerlink" href="#起動スロットの選択条件" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1384,17 +1412,18 @@
 </code></pre></div>
 <p>出荷時のシステムから Debian に戻るには、そのまま再起動します。</p>
 <h2 id="起動に失敗したときのログ">起動に失敗したときのログ<a class="headerlink" href="#起動に失敗したときのログ" title="Permanent link">&para;</a></h2>
-<p>6.18 のカーネルは、コンソールのログを、出荷時のカーネルと同じメモリー領域（<code>ramoops</code>）に保存します。出荷時のシステムが代わりに起動したときは、この領域から、起動に失敗したときのログを取得できます。</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>ls<span class="w"> </span>/sys/fs/pstore<span class="w">                 </span><span class="c1"># 出荷時のシステムで実行する</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>ls<span class="w"> </span>/var/lib/systemd/pstore<span class="w">        </span><span class="c1"># Debian で実行する。前回の起動のログ</span>
+<p>スロット A のカーネルは、コンソールのログを、出荷時のカーネルと同じメモリー領域（<code>ramoops</code>）に保存します。出荷時のシステムが代わりに起動したときは、この領域から、起動に失敗したときのログを取得できます。</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>ls<span class="w"> </span>/sys/fs/pstore<span class="w"> </span>/var/lib/systemd/pstore<span class="w">   </span><span class="c1"># 出荷時のシステムで実行する。両方を確認する</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>ls<span class="w"> </span>/var/lib/systemd/pstore<span class="w">                  </span><span class="c1"># Debian で実行する。前回の起動のログ</span>
 </code></pre></div>
+<p>出荷時のシステムでは、<code>systemd-pstore</code> が起動時に、ログを <code>/sys/fs/pstore</code> から <code>/var/lib/systemd/pstore</code> へ移動します。スロット A の 7.3.10 の起動が失敗し、出荷時のシステムが起動したとき、<code>/sys/fs/pstore</code> は空で、失敗した起動のコンソールのログは <code>/var/lib/systemd/pstore/console-ramoops-0</code> にありました（2026-12-23）。</p>
 <p><a href="../connections/#シリアル">シリアル</a>を接続しておくと、起動のログをリアルタイムで確認できます。</p>
 <h2 id="出荷時のカーネルに戻す">出荷時のカーネルに戻す<a class="headerlink" href="#出荷時のカーネルに戻す" title="Permanent link">&para;</a></h2>
 <p>スロット A を出荷時のカーネルに戻すには、PC でバックアップを指定して <code>restore</code> を実行します。</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>./install.sh<span class="w"> </span>restore<span class="w"> </span>backups/日時
 </code></pre></div>
-<p><code>restore</code> は、指定したバックアップの <code>12-dtb.img</code> と <code>14-kernel.img</code>（スロット A のデバイスツリーとカーネル）を、スロット A に書き込みます。出荷時のカーネルが含まれているのは、最初のバックアップです。最初のバックアップを指定して <code>restore</code> を実行し、ボードを再起動すると、出荷時のシステムが起動します。</p>
-<p><code>restore</code> は、スロット B とルートファイルシステムを復元しません。<code>/debian13</code> と <code>/debian13.old</code> は残ります。</p>
+<p><code>restore</code> は、指定したバックアップの <code>12-dtb.img</code> と <code>14-kernel.img</code>（スロット A のデバイスツリーとカーネル）を、スロット A に書き込みます。バックアップに <code>modules-リリース.tar</code>（そのカーネルのモジュール）があるときは、Debian の <code>/lib/modules/リリース</code> も書き戻します。<code>SHA256SUMS</code> に記録されたファイルがない、またはハッシュが一致しないときは、何も書き込まずに終了します。出荷時のカーネルが含まれているのは、最初のバックアップです。最初のバックアップを指定して <code>restore</code> を実行し、ボードを再起動すると、出荷時のシステムが起動します。</p>
+<p><code>restore</code> は、スロット B を復元しません。ルートファイルシステムも、上のモジュールを除いて復元しません。<code>/debian13</code> と <code>/debian13.old</code> は残ります。</p>
 <h2 id="注意事項">注意事項<a class="headerlink" href="#注意事項" title="Permanent link">&para;</a></h2>
 <div class="admonition warning">
 <p class="admonition-title">2 つのシステムは同じパーティションにあります</p>
@@ -1402,7 +1431,7 @@
 </div>
 <ul>
 <li>6.18 のカーネルは、起動から約 5 分たってもどのプロセスも <code>/dev/watchdog</code> を開かない場合、ボードをリセットします。Debian では systemd が <code>/dev/watchdog</code> を開くので、このリセットは発生しません。</li>
-<li>出荷時のカーネルをスロット B へコピーしないとき（Debian の更新など）、<code>install.sh</code> はスロット A に書き込む前に、スロット B のカーネルのパーティションを確認します。確認するのは、イメージのヘッダー（マジック）があることと、内容が今回書き込む 6.18 のイメージと同じでないことの 2 つです。どちらかを満たさないときは、書き込みません。出荷時のカーネルであることまでは確認しません（別のビルドの 6.18 が入っていても、この確認を通ります）。</li>
+<li>出荷時のカーネルをスロット B へコピーしないとき（Debian の更新など）、<code>install.sh</code> はスロット A に書き込む前に、スロット B のカーネルのパーティションを確認します。確認するのは、イメージのヘッダー（マジック）があることと、内容が今回書き込むカーネルのイメージと同じでないことの 2 つです。どちらかを満たさないときは、書き込みません。出荷時のカーネルであることまでは確認しません（別のビルドの 6.18 が入っていても、この確認を通ります）。<code>install.sh kernel</code> も、同じ確認をします。</li>
 <li>起動スロットの選択情報と起動成功フラグは、SoC のレジスターにあり、電源を切ると消えます。そのため、電源を入れた直後は必ず A から起動します。</li>
 </ul>
 

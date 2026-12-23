@@ -1,0 +1,1759 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Development guide for running Linux 6.18 and Debian 13 on the M5Stack LLM630 Compute Kit">
+      
+      
+      
+        <link rel="canonical" href="https://owhinata.github.io/llm630/en/technical/kernel_7.3/">
+      
+      
+        <link rel="prev" href="../kernel_6.18/">
+      
+      
+        <link rel="next" href="../axera_osal/">
+      
+      
+        
+          <link rel="alternate" href="../../../technical/kernel_7.3/" hreflang="ja">
+        
+          <link rel="alternate" href="./" hreflang="en">
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>The Linux 7.3 kernel - LLM630 Compute Kit Development Guide</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#the-linux-73-kernel" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../" title="LLM630 Compute Kit Development Guide" class="md-header__button md-logo" aria-label="LLM630 Compute Kit Development Guide" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            LLM630 Compute Kit Development Guide
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              The Linux 7.3 kernel
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="ダークモードに切り替え"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="ダークモードに切り替え" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="teal" data-md-color-accent="teal"  aria-label="ライトモードに切り替え"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="ライトモードに切り替え" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="../../../technical/kernel_7.3/" hreflang="ja" class="md-select__link">
+              日本語
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/owhinata/llm630" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../" class="md-tabs__link">
+        
+  
+  
+    
+  
+  LLM630 Compute Kit Development Guide
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../setup/getting_started/" class="md-tabs__link">
+          
+  
+  
+  Setup
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../development/app_basics/" class="md-tabs__link">
+          
+  
+  
+  Development
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../board/" class="md-tabs__link">
+          
+  
+  
+  Technical
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+  
+
+<nav class="md-nav md-nav--primary md-nav--lifted md-nav--integrated" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../" title="LLM630 Compute Kit Development Guide" class="md-nav__button md-logo" aria-label="LLM630 Compute Kit Development Guide" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    LLM630 Compute Kit Development Guide
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/owhinata/llm630" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LLM630 Compute Kit Development Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Setup
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Setup
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/getting_started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build and install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/connections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Connecting to the board
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/wifi_sd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wi-Fi and microSD
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../setup/boot_slots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Boot slots and recovery
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Development
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/app_basics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build and run an app
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/camera_detect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    camera_detect
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/webrtc_detect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    webrtc_detect
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/npu_llm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    npu_llm
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/onnxruntime_benchmark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    onnxruntime_benchmark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/gstreamer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GStreamer elements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/model_conversion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Model conversion
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/head_detector/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Train and convert a head detection model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Technical
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Technical
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../board/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Board overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../boot_flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Boot flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../kernel_6.18/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The Linux 6.18 kernel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The Linux 7.3 kernel
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The Linux 7.3 kernel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#build-and-install" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Build and install
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#differences-from-618" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Differences from 6.18
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Differences from 6.18">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#changes-for-the-kernel-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changes for the kernel API
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#axeras-drivers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Axera's drivers
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Axera&#39;s drivers">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#differences-that-the-build-does-not-detect" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Differences that the build does not detect
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#waiting-for-interrupts-before-a-clock-stops" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Waiting for interrupts before a clock stops
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#test-results" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Test results
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#unverified-items" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unverified items
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../axera_osal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using Axera's drivers on Linux 6.18 (OSAL)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../thermal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Thermal throttling
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rootfs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The Debian root file system
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gstreamer_elements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GStreamer element internals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quantization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quantization and accuracy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../yolo26_double_boxes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Duplicate detections in YOLO26
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../super_resolution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Super-resolution study
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="the-linux-73-kernel">The Linux 7.3 kernel<a class="headerlink" href="#the-linux-73-kernel" title="Permanent link">&para;</a></h1>
+<p>This page explains the configuration that runs Linux 7.3 (kernel.org's stable release 7.3.10) on this board. It is the configuration of <a href="../kernel_6.18/">the Linux 6.18 kernel</a> moved to 7.3, and this page explains the differences from 6.18. Booting on the board and the main features were verified on 2026-12-23.</p>
+<p><code>install.sh install</code>, <a href="../rootfs/">the root file system</a> and the app builds use 6.18 (<code>kernel/6.18</code>). 7.3 is used on a board that has the 6.18 system installed, by replacing only the kernel.</p>
+<h2 id="build-and-install">Build and install<a class="headerlink" href="#build-and-install" title="Permanent link">&para;</a></h2>
+<p>Put the archive of Axera's SDK in <code>kernel/7.3/dl/</code> and run the following.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>kernel/7.3/build.sh<span class="w">       </span><span class="c1"># the build artifacts are in build/kernel-7.3</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>./install.sh<span class="w"> </span>kernel<span class="w"> </span><span class="m">7</span>.3<span class="w">   </span><span class="c1"># replaces only the kernel of the installed Debian</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>./install.sh<span class="w"> </span>kernel<span class="w"> </span><span class="m">6</span>.18<span class="w">  </span><span class="c1"># goes back to 6.18</span>
+</code></pre></div>
+<div class="admonition danger">
+<p class="admonition-title">This overwrites the kernel on the eMMC</p>
+<p>Use it only on the LLM630 Compute Kit. Do not power off the board until it finishes.</p>
+</div>
+<p>For the prerequisites, the steps and the error messages of <code>install.sh kernel</code>, see <a href="../../setup/getting_started/#replace-only-the-kernel">Replace only the kernel</a>.</p>
+<ul>
+<li>The stages of <code>build.sh</code> are the same as for 6.18 (<a href="../kernel_6.18/#stages-of-buildsh">Stages of build.sh</a>).</li>
+<li>The modules of 6.18 and 7.3 are installed in separate directories (<code>/lib/modules/6.18.70+</code> and <code>/lib/modules/7.3.10+</code>). When the kernel is replaced, the modules of the other one stay.</li>
+<li>If 7.3 fails to boot, the stock system in slot B boots automatically (<a href="../../setup/boot_slots/">Boot slots and recovery</a>).</li>
+</ul>
+<p>Source: <a href="https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/install.sh#L366-L398"><code>install.sh</code></a></p>
+<h2 id="differences-from-618">Differences from 6.18<a class="headerlink" href="#differences-from-618" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>6.18</th>
+<th>7.3</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Base</td>
+<td><code>v6.18.70</code></td>
+<td><code>v7.3.10</code></td>
+</tr>
+<tr>
+<td>onekvm's changes (136 files)</td>
+<td>Applied without conflicts</td>
+<td>128 files are applied. The 8 files that conflict are excluded, and patch <code>0003</code> adds the changes of 7 of them for 7.3</td>
+</tr>
+<tr>
+<td>Patches</td>
+<td><code>0001</code>, <code>0002</code></td>
+<td><code>0001</code> (for the cfg80211 and the workqueues of 7.3), <code>0002</code>, <code>0003</code>, <code>0004</code></td>
+</tr>
+<tr>
+<td>Preemption</td>
+<td>None (<code>PREEMPT_NONE</code>)</td>
+<td>Yes (<code>PREEMPT_LAZY</code>)</td>
+</tr>
+<tr>
+<td>Device tree</td>
+<td><code>m5stack-llm630-compute-kit.dts</code></td>
+<td>The same as for 6.18. The DTB is identical byte for byte</td>
+</tr>
+<tr>
+<td>Version string of the kernel</td>
+<td><code>6.18.70+</code></td>
+<td><code>7.3.10+</code></td>
+</tr>
+<tr>
+<td>Size of <code>Image</code></td>
+<td>13,776,904 bytes</td>
+<td>14,858,248 bytes</td>
+</tr>
+<tr>
+<td>OSAL for Axera's drivers</td>
+<td><code>kernel/6.18/axera_osal/</code></td>
+<td><code>kernel/7.3/axera_osal/</code>, with the 3 additions in "<a href="#axeras-drivers">Axera's drivers</a>" below</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>onekvm's commit and its base (<code>v6.18.57</code>) are the same as for 6.18. <code>build.sh prepare</code> excludes the 8 conflicting files from the diff and applies it with <code>git apply --3way</code>. Patch <code>0003</code> adds the changes of 7 of the 8 files, adapted to 7.3. The remaining file (<code>drivers/usb/dwc3/drd.c</code>) stays as in 7.3.10, because onekvm's change to it is only a comment. In <code>i2c-designware-platdrv.c</code>, unlike onekvm's change, the probe fails when an extra reset cannot be deasserted (<a href="https://github.com/owhinata/llm630/blob/21890a3e09e7d752f15c908a0597d554f41cb2b5/kernel/7.3/patches/0003-onekvm-changes-that-conflict-with-linux-7.3.patch">patch <code>0003</code></a>).</li>
+<li>On arm64, 7.3 does not offer <code>PREEMPT_NONE</code> or <code>PREEMPT_VOLUNTARY</code>. The stock 4.19 is built with <code>CONFIG_PREEMPT=y</code>, so Axera's object files are made for a kernel with preemption.</li>
+</ul>
+<p>Source: <a href="https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/build.sh#L26-L30"><code>build.sh</code></a>, <a href="https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/versions.env"><code>versions.env</code></a></p>
+<h3 id="changes-for-the-kernel-api">Changes for the kernel API<a class="headerlink" href="#changes-for-the-kernel-api" title="Permanent link">&para;</a></h3>
+<p>Building the 6.18.70 configuration with 7.3.10 gave errors or warnings in the following places (2026-12-23).</p>
+<table>
+<thead>
+<tr>
+<th>Target</th>
+<th>Change in 7.3</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>onekvm's clock driver</td>
+<td><code>round_rate</code> of <code>clk_ops</code> and <code>divider_round_rate()</code> do not exist</td>
+<td>Rewritten with <code>determine_rate</code> (<code>0004</code>)</td>
+</tr>
+<tr>
+<td>onekvm's Ethernet driver (stmmac)</td>
+<td>The arguments of <code>fix_mac_speed</code> and <code>init</code> changed</td>
+<td>Arguments adapted (<code>0004</code>)</td>
+</tr>
+<tr>
+<td>ESP-Hosted-NG</td>
+<td>The cfg80211 functions for keys and stations take the wireless device instead of the network device. The cookie of <code>mgmt_tx</code> is passed by value, and <code>probe_client</code> became <code>probe_peer</code></td>
+<td>Arguments adapted (<code>0001</code>)</td>
+</tr>
+<tr>
+<td>ESP-Hosted-NG</td>
+<td><code>alloc_workqueue()</code> prints a warning at boot when neither <code>WQ_PERCPU</code> nor <code>WQ_UNBOUND</code> is given</td>
+<td><code>WQ_PERCPU</code> given (<code>0001</code>)</td>
+</tr>
+<tr>
+<td>OSAL</td>
+<td><code>strncpy()</code> does not exist</td>
+<td>The same behavior is implemented in the OSAL</td>
+</tr>
+</tbody>
+</table>
+<h2 id="axeras-drivers">Axera's drivers<a class="headerlink" href="#axeras-drivers" title="Permanent link">&para;</a></h2>
+<p>Axera's drivers are the object files for 4.19, <a href="../axera_osal/">relinked</a>. The OSAL for 7.3 is in <code>kernel/7.3/axera_osal/</code>. It is the OSAL for 6.18 with the following 3 additions. The clock functions are in <code>osal_clk.c</code>, separate from <code>osal_dev.c</code>. The conversion script (<code>prepare.py</code>) replaces 41 symbols with the <code>ax_compat_*</code> functions of the OSAL (36 for 6.18).</p>
+<h3 id="differences-that-the-build-does-not-detect">Differences that the build does not detect<a class="headerlink" href="#differences-that-the-build-does-not-detect" title="Permanent link">&para;</a></h3>
+<p>The types of the kernel functions (34) and data (5) that the object files call directly, and the layout of the structures (49 values), were compared between 6.18.70 and 7.3.10 (2026-12-23). The following 2 items differ. The link succeeds in both cases, so the build does not detect them.</p>
+<table>
+<thead>
+<tr>
+<th>Difference</th>
+<th>6.18.70</th>
+<th>7.3.10</th>
+<th>Affected drivers</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Size of <code>struct semaphore</code></td>
+<td>24 bytes</td>
+<td>16 bytes</td>
+<td><code>ax_cmm</code>, <code>ax_venc</code>, <code>ax_jenc</code> (they call <code>down()</code> and <code>up()</code> on semaphores that they allocate themselves)</td>
+<td><code>down()</code>, <code>down_interruptible()</code> and <code>up()</code> that work with the 4.19 layout are implemented in the OSAL, and the symbols are replaced</td>
+</tr>
+<tr>
+<td>Arguments of <code>__platform_driver_register()</code></td>
+<td>2</td>
+<td>3</td>
+<td><code>ax_avs</code></td>
+<td>A function in the OSAL creates a <code>struct platform_driver</code> of 7.3 from the structure in the 4.19 layout and registers it</td>
+</tr>
+</tbody>
+</table>
+<p>Source: <a href="https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/axera_osal/osal_sync.c#L99-L172"><code>osal_sync.c</code></a>, <a href="https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/kernel/7.3/axera_osal/osal_dev.c#L522-L602"><code>osal_dev.c</code></a>, <a href="https://github.com/owhinata/llm630/blob/2bfb7a3863956a01fd91e05948cdd1ffc53fb735/kernel/7.3/axera_osal/prepare.py#L29-L43"><code>prepare.py</code></a></p>
+<h3 id="waiting-for-interrupts-before-a-clock-stops">Waiting for interrupts before a clock stops<a class="headerlink" href="#waiting-for-interrupts-before-a-clock-stops" title="Permanent link">&para;</a></h3>
+<p>The first boot of 7.3.10 failed, and the board switched to the stock system in slot B (2026-12-23). The console log of the failed boot was filled with an error message from the interrupt handler of <code>ax_venc</code>.</p>
+<p>The cause was the initialization sequence of <code>ax_venc</code>.</p>
+<ul>
+<li>At the end of its probe, <code>ax_venc</code> runs one command on the encoder and stops the clock of the encoder without waiting for the interrupt. In the measurement, the clock stopped 316 µs after the start of the command, and the interrupt handler ran 25 µs after the start (2026-12-23, 7.3.10; timestamps of the kernel log when <code>ax_venc</code> was loaded by hand after boot).</li>
+<li>With its clock stopped, every register of the encoder reads as <code>0xdeadbeef</code>.</li>
+<li>If the CPU that receives the interrupt cannot handle it before the clock stops, the interrupt handler runs with the clock stopped. The handler cannot clear the interrupt source, so the interrupt occurs again and again, and the CPU hangs.</li>
+<li>While the kernel prints one line to the serial console (115200 bps), interrupts are disabled on that CPU. One line takes about 8 ms (calculated from the baud rate). That console output delayed the interrupt in the failed boot is an inference.</li>
+</ul>
+<p>The steps to reproduce it and the result are as follows (2026-12-23, 7.3.10). <code>ax_venc</code> was loaded on CPU1 while CPU0, which receives the interrupt, printed kernel messages continuously. The interrupt count of <code>ax_venc</code> was 109,976 about 1 second after the load and 264,433 one second later. When the clock of the encoder was enabled by a write to its register, the interrupts stopped.</p>
+<p>As a fix, a wait for interrupts was added to the function of the OSAL that stops a clock (<code>AX_OSAL_DEV_clk_disable_unprepare()</code>).</p>
+<ul>
+<li>It records the device that got the clock. When it cannot record it (a failed memory allocation), it releases the clock, and the function that gets the clock (<code>AX_OSAL_DEV_devm_clk_get()</code>) returns an error. Of the 8 drivers that get a clock, <code>ax_npu</code> and <code>ax_vo</code> compare the return value only with NULL and continue with the error value (verified by disassembling the object files). For this reason, the clock functions of the OSAL return without calling the clock functions of the kernel when they are given an error value.</li>
+<li>Before the clock stops, it waits until the interrupts of that device (those with a registered handler) are no longer pending in the interrupt controller. This wait is at most 100 ms for all interrupts of the device together. After that, it waits for a running handler to finish (this time is not part of the 100 ms).</li>
+<li>If an interrupt is still pending after 100 ms, it returns to the caller without stopping the clock. It then checks every 20 ms and stops the clock after the interrupt has been handled. This check carries out only the stops that were deferred before it. A stop that the driver requests after the check stays deferred until the next check.</li>
+<li>While the stop is deferred, the driver sees the clock as stopped (<code>AX_OSAL_DEV_clk_is_enabled()</code>). If the driver enables the clock again in that time, the deferred stop is cancelled and the clock keeps running.</li>
+<li>When it is called from a context that cannot sleep (with a spinlock held or with interrupts disabled), it neither checks the interrupts nor stops the clock there, because both acquire a mutex. It defers the stop and queues the work without specifying a delay. When the work runs, it checks the state of the interrupts and stops the clock if none is pending.</li>
+<li><code>/sys/module/ax_osal/parameters/clk_irq_waits</code> shows how many times it waited, <code>clk_late_stops</code> shows how many times it deferred the stop after the limit, and <code>clk_atomic_stops</code> shows how many times it deferred the stop because it was called from a context that cannot sleep.</li>
+</ul>
+<p>The following tests were run with the first implementation, which stopped the clock after 100 ms (2026-12-23). The module was loaded 7 times under the conditions above, and the interrupt occurred only once each time. In the 2 runs after the counter was added, <code>clk_irq_waits</code> went from 0 to 1 both times. A normal boot succeeded 3 times in a row.</p>
+<p>The deferred stop (the third and fourth items above) was added after the review of the PR and was verified on the board (2026-12-23, 7.3.10). To delay the handling of the interrupt by more than 100 ms, the thread that prints kernel messages to the serial console was pinned to CPU0 and given a higher priority (<code>SCHED_FIFO</code>), and the baud rate was lowered to 9600 bps. <code>ax_venc</code> was loaded on CPU1 while 20 messages were printed, each of which takes about 0.3 seconds to print. The result is as follows (one measurement; the times are from the kernel log, and the clock state is the register value read every 2 ms).</p>
+<table>
+<thead>
+<tr>
+<th>Point in time</th>
+<th>Time from the start of the command</th>
+<th>Clock of the encoder</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Limit of the wait for the interrupt (<code>clk_late_stops</code> went from 0 to 1)</td>
+<td>102 ms</td>
+<td>Running</td>
+</tr>
+<tr>
+<td>The interrupt handler ran</td>
+<td>305 ms</td>
+<td>Running</td>
+</tr>
+<tr>
+<td>The clock stopped</td>
+<td>330 ms</td>
+<td>Stopped</td>
+</tr>
+</tbody>
+</table>
+<p>The interrupt of <code>ax_venc</code> occurred only once. In one run without the higher priority of the printing thread (one line took about 1 second), the interrupt was not delayed (it was handled 34 µs after the start of the command). In one run with the implementation that measured the limit with <code>jiffies</code>, the limit was 97 ms under the same conditions as the table (with the higher priority of the printing thread). The cause of the limit being shorter than 100 ms is presumed to be that <code>jiffies</code> falls behind while the CPU that updates it has interrupts disabled (not confirmed). The 102 ms in the table was measured after the limit was changed to be measured with <code>ktime</code>.</p>
+<p>Sequences that are hard to produce on the board, such as the driver enabling and stopping the clock right after a check, are verified by a test on the PC (<a href="https://github.com/owhinata/llm630/blob/3c85f261269e5e2b87243e64d9a4f5b4c307c01d/tests/osal_clk.sh"><code>tests/osal_clk.sh</code></a>). This test builds <code>osal_clk.c</code> for the PC and verifies in 14 cases that the clock does not stop while an interrupt is pending, that no function that acquires a mutex is called in a context that cannot sleep, and that a clock that could not be recorded is not given to the driver. The handling of a clock that cannot be recorded (the first item above) and of calls from a context that cannot sleep (the fifth item above) was added after the measurement on the board. It was verified only by the test on the PC, and this build was not written to the board.</p>
+<p>This race comes from the initialization sequence of the driver. No boot of 6.18.70 has failed this way, but it was not tested under the same conditions. The OSAL of <code>kernel/6.18</code> does not have this fix.</p>
+<p>Source: <a href="https://github.com/owhinata/llm630/blob/3c85f261269e5e2b87243e64d9a4f5b4c307c01d/kernel/7.3/axera_osal/osal_clk.c#L22-L325"><code>osal_clk.c</code></a></p>
+<h2 id="test-results">Test results<a class="headerlink" href="#test-results" title="Permanent link">&para;</a></h2>
+<p>On 2026-12-23, 7.3.10 with the wait for interrupts was written to slot A and verified. The kernel was written twice. The second build fixes the warning of <code>alloc_workqueue()</code> that the first build printed at boot. The row "Kernel log" is the result of the second build, and the other rows and figures are results of the first build. The boot, the modules loaded at boot, Wi-Fi, the app tests (4 apps) and H.264 encoding (120 frames) were also verified with the second build. Both builds predate the changes made after the review of the PR (the deferred clock stop, the check of the I2C reset, and the order of the steps of <code>install.sh kernel</code>). The results of the build with these changes follow the table.</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Boot</td>
+<td>Debian booted from slot A. 24 seconds from the reboot to the response of adb</td>
+</tr>
+<tr>
+<td>Kernel log</td>
+<td>5 lines contain <code>fail</code>, <code>error</code> or <code>Cannot</code>, the same as with 6.18.70. The warning of <code>alloc_workqueue()</code> was not printed</td>
+</tr>
+<tr>
+<td>Modules</td>
+<td>The 14 modules loaded at boot (<code>ax_osal</code> and Axera's 13). <code>ax_avs</code>, <code>ax_vdec</code>, <code>ax_ive</code> and <code>ax_audio</code> loaded with <code>modprobe</code> without errors, and their device files were created</td>
+</tr>
+<tr>
+<td>Wi-Fi, eMMC, microSD, adb</td>
+<td>Worked</td>
+</tr>
+<tr>
+<td>Thermal throttling</td>
+<td>With an emulated temperature, the frequencies dropped to 800 MHz (CPU) and 594 MHz (NPU) at 107 ℃ and to 208 MHz (CPU) and 416 MHz (NPU) at 114 ℃, and returned to the original values at 102 ℃ (the same as with 6.18)</td>
+</tr>
+<tr>
+<td>camera_detect</td>
+<td>All 3 tests passed. 60 frames, 24.3 fps, no dropped frames</td>
+</tr>
+<tr>
+<td>webrtc_detect</td>
+<td>All 3 tests passed. 60 frames, 24.3 fps, no dropped frames</td>
+</tr>
+<tr>
+<td>npu_llm, onnxruntime_benchmark</td>
+<td>All 3 and all 7 tests passed</td>
+</tr>
+<tr>
+<td>H.264 encoding</td>
+<td><code>axcamerasrc ! axh264enc</code> encoded 120 frames of 3840 × 2160. The PC decoded them without errors</td>
+</tr>
+<tr>
+<td>JPEG encoding</td>
+<td><code>camera_detect --save</code> saved a 1280 × 720 JPEG. The PC decoded it</td>
+</tr>
+<tr>
+<td>Continuous run</td>
+<td>H.264 encoding of 3600 frames with a load on both CPUs (124 seconds, 29.0 fps)</td>
+</tr>
+</tbody>
+</table>
+<p>The build with the changes made after the review of the PR was verified on the same day by running <code>./install.sh kernel 7.3</code>, <code>./install.sh restore</code> and <code>./install.sh kernel 7.3</code> in this order. The handling of a clock that cannot be recorded and of calls from a context that cannot sleep was added after this verification, so it is not part of this build.</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>install.sh kernel 7.3</code></td>
+<td>Succeeded 2 times (45 seconds, 43 seconds). The backup holds the modules of the kernel before the write (<code>modules-7.3.10+.tar</code>, 7,700,480 bytes)</td>
+</tr>
+<tr>
+<td><code>install.sh restore</code></td>
+<td>Succeeded with the first of these backups (17 seconds). After a reboot, the board started with the kernel and the modules from before the write</td>
+</tr>
+<tr>
+<td>Boot, modules, I2C</td>
+<td>Debian started and loaded the 14 modules of the boot. Both I2C adapters were created. The lines of the kernel log with <code>fail</code>, <code>error</code> or <code>Cannot</code> are the same 5 lines as before the changes</td>
+</tr>
+<tr>
+<td>App tests</td>
+<td>All tests passed: 3 each for camera_detect, webrtc_detect and npu_llm, and 7 for onnxruntime_benchmark</td>
+</tr>
+<tr>
+<td>H.264 encoding</td>
+<td>120 frames were encoded with <code>axcamerasrc ! axh264enc</code>. The interrupt count of <code>ax_venc</code> increased by 120, and <code>clk_irq_waits</code> and <code>clk_late_stops</code> stayed 0</td>
+</tr>
+</tbody>
+</table>
+<h2 id="unverified-items">Unverified items<a class="headerlink" href="#unverified-items" title="Permanent link">&para;</a></h2>
+<ul>
+<li>The behavior on errors of the changes made after the review of the PR. A failure to deassert the extra I2C reset and a failure while the modules in <code>/lib/modules</code> are replaced were not produced on the board. The failure while the modules are replaced was verified on the PC with a test that simulates the failures (<a href="https://github.com/owhinata/llm630/blob/3b972e253d5cf4dccabe655f85eb52e56cb68984/tests/install_modules.sh"><code>tests/install_modules.sh</code></a>) and on the board with a run on a directory under <code>/tmp</code>.</li>
+<li>The behavior when a stop of a clock is requested from a context that cannot sleep, and the behavior when a clock cannot be recorded. Whether Axera's drivers request a stop from a context that cannot sleep was not checked. The build with these two kinds of handling was verified by the test on the PC and was not written to the board. The build verified on the board is the one before it.</li>
+<li>Going back from 7.3 to 6.18 with <code>./install.sh kernel 6.18</code>. Replacing 7.3.10 with 7.3.10 and writing a backup back with <code>restore</code> were verified.</li>
+<li>Continuous runs longer than a few minutes.</li>
+<li>Ethernet (communication over a connected cable) and Bluetooth.</li>
+<li>Processing that uses <code>ax_vdec</code>, <code>ax_ive</code>, <code>ax_avs</code> or <code>ax_audio</code>. They were verified only as far as loading and the creation of the device files.</li>
+<li>Why the boot failure, which has not occurred with 6.18.70, occurred with 7.3.10 before the fix.</li>
+<li>Whether the race occurs with 6.18.70 under the same conditions as in the reproduction.</li>
+<li>The automatic switch after a failed boot was verified once, at the first boot. The time of the switch after a panic or a hang was not measured with 7.3 (<a href="../boot_flow/">Boot flow</a>).</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.tabs", "navigation.top", "navigation.sections", "toc.integrate", "search.suggest", "search.highlight", "content.code.copy"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
