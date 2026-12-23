@@ -65,7 +65,7 @@ Connect the board's USB-C data port (OTG) to the computer. Make sure that `adb d
     Use it only on the LLM630 Compute Kit. Do not power off the board until it finishes.
     Before it writes, `install` shows what it will do and asks for confirmation. Type `yes` to continue.
 
-Before it looks for the board, `install` checks that `build/rootfs/rootfs.tar` contains the modules of the kernel build that it writes (`build/kernel-7.3`). It checks that the directory with the name of the kernel release (such as `7.3.10+`) has every module (`.ko`) of the build with the same content, and that `modules.dep` lists `ax_osal.ko`. If not, `install` exits without transferring anything to the board ([Troubleshooting](#troubleshooting)).
+Before it looks for the board, `install` checks that `build/rootfs/rootfs.tar` contains the modules of the kernel build that it writes (`build/kernel-7.3`). It checks that `rootfs.tar` can be read to its end, that the directory with the name of the kernel release (such as `7.3.10+`) has every module (`.ko`) of the build with the same content, and that `modules.dep` lists `ax_osal.ko`. If not, `install` exits without transferring anything to the board ([Troubleshooting](#troubleshooting)).
 
 `install` performs the following steps in this order.
 
@@ -173,6 +173,7 @@ The backup that contains the stock kernel is the first one. Run `restore` with t
 | `connect one board with adb` | Make sure that `adb devices` shows exactly one device. |
 | `this board has other partitions than the LLM630 Compute Kit` | The partition layout does not match that of the LLM630 Compute Kit. `install.sh` cannot be used on this board. |
 | `does not have the modules of build/kernel-7.3 (7.3.10+): run rootfs/build.sh after kernel/7.3/build.sh` (after the path of `rootfs.tar`; the parentheses contain the release of the kernel that was built) | The modules in `build/rootfs/rootfs.tar` do not match the modules of the kernel build that `install` writes (`build/kernel-7.3`). A `rootfs.tar` built when 6.18 was the default kernel, or built before the kernel was built again, gives this message. Nothing was transferred to the board. Run `rootfs/build.sh` again (first `kernel/7.3/build.sh` if the kernel is not built). |
+| `is not a complete tar file: run rootfs/build.sh` (after the path of `rootfs.tar`) | `build/rootfs/rootfs.tar` cannot be read to its end. The build may have stopped before it finished, or the file may be damaged. Nothing was transferred to the board. Run `rootfs/build.sh` again. |
 | `less than 4 GB free` | The root file system partition of the eMMC needs at least 4 GB of free space. |
 | `slot A was changed since the start: restart the board first` | The board has not been rebooted since slot A was written. Reboot it and run the command again. |
 | `the stock system started instead` | The kernel in slot A (6.18 or 7.3) failed to boot, and the stock system booted. The log of the failed boot is in `/sys/fs/pstore` or `/var/lib/systemd/pstore` of the stock system. |

@@ -26,7 +26,7 @@ For the prerequisites, the steps and the error messages of `install.sh kernel`, 
 - The modules of 6.18 and 7.3 are installed in separate directories (`/lib/modules/6.18.70+` and `/lib/modules/7.3.10+`). `install.sh kernel` adds the modules of the kernel that it writes to `/lib/modules`. When the kernel is replaced, the modules of the other one stay.
 - If 7.3 fails to boot, the stock system in slot B boots automatically ([Boot slots and recovery](../setup/boot_slots.md)).
 
-Source: [`install.sh`](https://github.com/owhinata/llm630/blob/d700a411a7aafb3cab60233731c6f47cc05adb9f/install.sh#L386-L440) (`install` and `kernel`), [`check_rootfs()`](https://github.com/owhinata/llm630/blob/d700a411a7aafb3cab60233731c6f47cc05adb9f/install.sh#L73-L114)
+Source: [`install.sh`](https://github.com/owhinata/llm630/blob/14031f7f11b1d1015cf17b67c94c34b9dddbdbb6/install.sh#L392-L446) (`install` and `kernel`), [`check_rootfs()`](https://github.com/owhinata/llm630/blob/14031f7f11b1d1015cf17b67c94c34b9dddbdbb6/install.sh#L73-L120)
 
 ## Differences from 6.18
 
@@ -191,7 +191,7 @@ In the continuous run of 18000 frames, the frame rate of the camera was 12 fps f
 
 ## Unverified items
 
-- The behavior on errors of the changes made after the review of the PR. A failure to deassert the extra I2C reset and a failure while the modules in `/lib/modules` are replaced were not produced on the board. The failure while the modules are replaced was verified on the PC with a test that simulates the failures ([`tests/install_modules.sh`](https://github.com/owhinata/llm630/blob/d700a411a7aafb3cab60233731c6f47cc05adb9f/tests/install_modules.sh)) and on the board with a run on a directory under `/tmp`.
+- The behavior on errors of the changes made after the review of the PR. A failure to deassert the extra I2C reset and a failure while the modules in `/lib/modules` are replaced were not produced on the board. The failure while the modules are replaced was verified on the PC with a test that simulates the failures ([`tests/install_modules.sh`](https://github.com/owhinata/llm630/blob/14031f7f11b1d1015cf17b67c94c34b9dddbdbb6/tests/install_modules.sh)) and on the board with a run on a directory under `/tmp`.
 - The behavior when a stop of a clock is requested from a context that cannot sleep, and the behavior when a clock cannot be recorded. With 7.3.10, `clk_atomic_stops` was 0 after the boot, the app tests (4 apps), H.264 encoding (120 frames) and loading `ax_venc` (2026-12-23 and 2026-12-24). Within this range, no stop was requested from a context that cannot sleep. The handling that passes the stop to the work was itself executed with 6.18.70, for every stop (2026-12-24). However, 6.18 cannot tell whether a call holds a spinlock, so it is unknown whether there were such calls. Whether Axera's drivers request a stop from a context that cannot sleep in processing outside the verified range was not checked. The handling of a clock that cannot be recorded has never been executed on the board. It was verified only by the test on the PC.
 - The wait for interrupts when the device is released, the counting of a stop after a cancelled deferred stop and simultaneous updates of the counters from several CPUs. These 3 were not produced on the board. The values of the counters when several devices request a stop at the same time were verified only with threads on the PC.
 - A continuous run of 10 minutes or longer at 30 fps. Most of the continuous run of 22 minutes 18 seconds on 2026-12-24 was at 12 fps (30 fps only in the last 2 minutes or so).

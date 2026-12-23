@@ -26,7 +26,7 @@ rootfs/build.sh            # 7.3 のモジュールを含む Debian
 - 6.18 と 7.3 のモジュールは、別のディレクトリ（`/lib/modules/6.18.70+`、`/lib/modules/7.3.10+`）にインストールされます。`install.sh kernel` は、書き込むカーネルのモジュールを `/lib/modules` に追加します。カーネルを入れ替えても、もう一方のモジュールは残ります。
 - 7.3 の起動に失敗したときは、スロット B の出荷時のシステムが自動で起動します（[起動スロットと復旧](../setup/boot_slots.md)）。
 
-出典: [`install.sh`](https://github.com/owhinata/llm630/blob/d700a411a7aafb3cab60233731c6f47cc05adb9f/install.sh#L386-L440)（`install` と `kernel`）、[`check_rootfs()`](https://github.com/owhinata/llm630/blob/d700a411a7aafb3cab60233731c6f47cc05adb9f/install.sh#L73-L114)
+出典: [`install.sh`](https://github.com/owhinata/llm630/blob/14031f7f11b1d1015cf17b67c94c34b9dddbdbb6/install.sh#L392-L446)（`install` と `kernel`）、[`check_rootfs()`](https://github.com/owhinata/llm630/blob/14031f7f11b1d1015cf17b67c94c34b9dddbdbb6/install.sh#L73-L120)
 
 ## 6.18 との違い
 
@@ -191,7 +191,7 @@ PR のレビューを受けた変更を入れたビルドは、同じ日に、`.
 
 ## 未確認事項
 
-- PR のレビューを受けた変更のうち、エラーが発生したときの動作。I2C の追加のリセットの解除の失敗と、`/lib/modules` を対象にしたモジュールの入れ替えの失敗は、実機で発生させていません。モジュールの入れ替えの失敗は、PC 上で失敗を模擬するテスト（[`tests/install_modules.sh`](https://github.com/owhinata/llm630/blob/d700a411a7aafb3cab60233731c6f47cc05adb9f/tests/install_modules.sh)）と、実機の `/tmp` のディレクトリを対象にした実行で確認しました。
+- PR のレビューを受けた変更のうち、エラーが発生したときの動作。I2C の追加のリセットの解除の失敗と、`/lib/modules` を対象にしたモジュールの入れ替えの失敗は、実機で発生させていません。モジュールの入れ替えの失敗は、PC 上で失敗を模擬するテスト（[`tests/install_modules.sh`](https://github.com/owhinata/llm630/blob/14031f7f11b1d1015cf17b67c94c34b9dddbdbb6/tests/install_modules.sh)）と、実機の `/tmp` のディレクトリを対象にした実行で確認しました。
 - スリープできないコンテキストからクロックの停止が要求されたときの動作と、クロックを記録できなかったときの動作。7.3.10 では、起動、アプリのテスト（4 個）、H.264 エンコード（120 フレーム）、`ax_venc` の読み込みの後に、`clk_atomic_stops` は 0 でした（2026-12-23 と 2026-12-24）。この範囲では、スリープできないコンテキストからの停止の要求は、ありませんでした。停止をワークに渡す処理そのものは、6.18.70 で、すべての停止に対して実行されました（2026-12-24）。ただし 6.18 では、スピンロックを保持した呼び出しかどうかを区別できないので、そのような呼び出しがあったかどうかは分かりません。Axera のドライバーが、確認した範囲の外の処理で、スリープできないコンテキストから停止を要求するかどうかは、確認していません。クロックを記録できなかったときの処理は、実機では一度も実行されていません。確認は PC 上のテストだけです。
 - デバイスの解放の時点の割り込み待ち、保留を取り消した後の停止の数え方、複数の CPU からのカウンターの同時の更新。この 3 つは、実機では発生させていません。複数のデバイスが同時に停止を要求したときのカウンターの値は、PC のスレッドで確認しただけです。
 - 30 fps での 10 分以上の連続動作。2026-12-24 の 22 分 18 秒の連続動作は、大部分が 12 fps でした（30 fps は最後の約 2 分）。
