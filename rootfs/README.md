@@ -21,9 +21,13 @@ computer with 16 cores (2026-12-23).
 
 - **Login:** the user `debian`; root cannot log in. SSH takes only the key
   `~/.ssh/llm630`, which `build.sh` makes when it does not exist (`SSH_KEY=FILE.pub` for another):
-  `ssh -i ~/.ssh/llm630 debian@ADDRESS`. There is no password: adb over USB (device `llm630`, the host
+  `ssh -i ~/.ssh/llm630 debian@llm630.local`. There is no password: adb over USB (device `llm630`, the host
   name) and the serial console give a shell without asking, and `sudo` does not ask either. So whoever has
   the board in hand can become root.
+- **Name:** on the local network the board answers to `llm630.local`, its host name with `.local` (multicast
+  DNS, Avahi), so its address need not be known. The computer must look up such names too: with Linux, Avahi and
+  `libnss-mdns` do that. The board itself finds other names that end in `.local`; one that does not exist takes
+  5 seconds to fail. No services are published, only the name.
 - **Wi-Fi:** not set up; use `nmcli device wifi connect NAME --ask`. With a weak signal (below -70 dBm), the board
   looks for a better access point every 30 seconds, and nothing gets through for 1.7 seconds. To prevent that, tie
   the connection to one access point, with its BSSID from `nmcli device wifi list`:
@@ -72,3 +76,8 @@ worked. Ethernet was not tested.
 that had this system: `install.sh install` took 117 seconds, and Debian started in 18 seconds (`systemd-analyze`)
 with the 14 modules of Axera's drivers and `/home` on the card. Wi-Fi, SSH (with the host key from before), adb,
 the tests on the board of the four apps and 4K H.264 with GStreamer worked. The install from the stock system has not run with 7.3.
+
+**Tested 2026-12-24** with a `rootfs.tar` that has Avahi, over Wi-Fi, from a computer with Linux and Avahi: the
+computer found `llm630.local` (IPv4 and IPv6), `ping` and SSH with that name worked, and the board found the
+computer by its `.local` name. The tests on the board of the four apps still passed. Not tested: Ethernet, two
+boards on one network, a computer with Windows or macOS.
