@@ -68,7 +68,7 @@ ssh -i ~/.ssh/llm630 debian@llm630.local
 - If the key pair `~/.ssh/llm630` does not exist, `rootfs/build.sh` generates it. To register another public key, build with `SSH_KEY=FILE.pub rootfs/build.sh`.
 - The public key is placed in `/etc/ssh/authorized_keys.d/debian`, not in `/home`. You can still log in with SSH after you swap the microSD card.
 - The board generates its host keys at the first boot. An [update](getting_started.md#update-the-kernel-and-debian) keeps them too.
-- The locale of an SSH session is `C.UTF-8`. The `LANG` and `LC_*` that the computer sends are not used. `C.UTF-8` is the only locale on the board, and `SetEnv LANG=C.UTF-8 LC_ALL=C.UTF-8` in `/etc/ssh/sshd_config.d/llm630.conf` replaces the values from the computer. To use a locale that you add over SSH too, remove this line.
+- The locale of an SSH session is `C.UTF-8`. `C.UTF-8` is the only locale on the board, so sshd sets `LANG` and `LC_ALL` to `C.UTF-8` (`SetEnv LANG=C.UTF-8 LC_ALL=C.UTF-8` in `/etc/ssh/sshd_config.d/llm630.conf`). An `LC_TIME` or the like received from the computer stays in the environment, but `LC_ALL` takes precedence over it. To use a locale that you add over SSH too, remove this line.
 
 If the computer cannot resolve `.local` names, specify the board's address instead of `llm630.local`. To find the board's address, run `hostname -I` on the board.
 

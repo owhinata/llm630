@@ -68,7 +68,7 @@ ssh -i ~/.ssh/llm630 debian@llm630.local
 - 鍵ペア `~/.ssh/llm630` がない場合は、`rootfs/build.sh` が生成します。別の公開鍵を登録するには、`SSH_KEY=ファイル.pub rootfs/build.sh` でビルドします。
 - 公開鍵は `/home` ではなく `/etc/ssh/authorized_keys.d/debian` に配置されます。microSD を交換しても SSH でログインできます。
 - ホスト鍵は、ボードが最初の起動時に生成します。[更新](getting_started.md#カーネルと-debian-を更新する)のときも引き継がれます。
-- SSH のセッションのロケールは `C.UTF-8` です。PC が送る `LANG` と `LC_*` は使われません。ボードにあるロケールは `C.UTF-8` だけで、`/etc/ssh/sshd_config.d/llm630.conf` の `SetEnv LANG=C.UTF-8 LC_ALL=C.UTF-8` が PC の値を置き換えます。ロケールを追加して SSH でも使うときは、この行を削除します。
+- SSH のセッションのロケールは `C.UTF-8` です。ボードにあるロケールは `C.UTF-8` だけなので、sshd が `LANG` と `LC_ALL` を `C.UTF-8` に設定します（`/etc/ssh/sshd_config.d/llm630.conf` の `SetEnv LANG=C.UTF-8 LC_ALL=C.UTF-8`）。PC から受け取った `LC_TIME` などは環境変数に残りますが、`LC_ALL` が優先されます。ロケールを追加して SSH でも使うときは、この行を削除します。
 
 PC が `.local` の名前を解決できないときは、`llm630.local` の代わりにボードのアドレスを指定します。ボードのアドレスは、ボード上で `hostname -I` を実行すると確認できます。
 

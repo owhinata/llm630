@@ -133,7 +133,7 @@ Debian のパッケージのほかに、ONNX Runtime 1.32.0 と、そのベン�
 - グループ `axera` のユーザーは、カメラ、NPU、エンコーダーを root 権限なしで使えます。仕組みは [Axera のドライバーを Linux 6.18 で使う（OSAL）](axera_osal.md) にあります。Axera のライブラリは一部のスレッドにリアルタイム優先度を設定するので、このグループにはその設定も許可しています。
 - 公開鍵を `/home` の外に置くのは、`/home` が microSD にあり、カードが交換されることがあるためです。
 - パスワードがないので、USB かシリアルで接続できる人は、誰でも root 権限を取得できます（[ボードへの接続](../setup/connections.md)）。
-- ロケールの設定は `/etc/locale.conf`（`LANG=C.UTF-8`）にあります。SSH のセッションのロケールは、sshd の設定の `SetEnv LANG=C.UTF-8 LC_ALL=C.UTF-8`（[llm630.conf](https://github.com/owhinata/llm630/blob/2fde2af4b021dcd080cabe47459378f213f84cd8/rootfs/files/etc/ssh/sshd_config.d/llm630.conf#L8)）で指定しています。PC が送る `LANG` と `LC_*` は、ボードにないロケールを指定することがあるためです。ロケールを追加して SSH でも使うときは、この行を削除します。
+- ロケールの設定は `/etc/locale.conf`（`LANG=C.UTF-8`）にあります。SSH のセッションでは、sshd が `LANG` と `LC_ALL` を `C.UTF-8` に設定します（[llm630.conf](https://github.com/owhinata/llm630/blob/d06613543c75baf37a771219c05afde6fceab72b/rootfs/files/etc/ssh/sshd_config.d/llm630.conf#L6-L10) の `SetEnv LANG=C.UTF-8 LC_ALL=C.UTF-8`）。PC が送る `LANG` と `LC_*` は、ボードにないロケールを指定することがあるためです。PC から受け取った `LC_TIME` などは環境変数に残りますが、`LC_ALL` が優先されます。ロケールを追加して SSH でも使うときは、この行を削除します。
 - 2026-12-24 に、Linux 7.3.10 で、`LANG` が `ja_JP.UTF-8` の PC からの SSH のセッションを確認しました。`locale` と `perl` の警告は 0 行、ログイン時の `pam_env` のエラーは 0 行でした。
 
 ## 起動時に実行されるサービス

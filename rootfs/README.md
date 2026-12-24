@@ -26,10 +26,12 @@ computer with 16 cores (2026-12-23).
   the board in hand can become root.
 - **Name:** on the local network the board answers to `llm630.local`, its host name with `.local` (multicast
   DNS, Avahi), so its address need not be known. The computer must look up such names too: with Linux, Avahi and
-  `libnss-mdns` do that. The board itself finds other names that end in `.local`; one that does not exist takes
-  5 seconds to fail. No services are published, only the name.
-- **Locale:** `C.UTF-8`, the only one on the board. A session over SSH gets it too, whatever `LANG` and `LC_*` the
-  computer sends (`SetEnv` in `files/etc/ssh/sshd_config.d/llm630.conf`); remove that line after adding locales.
+  `libnss-mdns` do that. The board itself finds other names that end in `.local`; in the test of 2026-12-24,
+  looking up one that does not exist failed after 5.0 seconds. No services are published, only the name.
+- **Locale:** `C.UTF-8`, the only one on the board. For a session over SSH, sshd sets `LANG` and `LC_ALL` to it
+  (`SetEnv` in `files/etc/ssh/sshd_config.d/llm630.conf`), in place of what the computer sent for them; an `LC_TIME`
+  or the like from the computer stays in the environment, and `LC_ALL` comes before it. Remove that line after
+  adding locales.
 - **Wi-Fi:** not set up; use `nmcli device wifi connect NAME --ask`. With a weak signal (below -70 dBm), the board
   looks for a better access point every 30 seconds, and nothing gets through for 1.7 seconds. To prevent that, tie
   the connection to one access point, with its BSSID from `nmcli device wifi list`:

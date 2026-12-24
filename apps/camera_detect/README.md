@@ -33,8 +33,10 @@ and starts it. Open <http://127.0.0.1:8080/> on the computer while it runs; Ctrl
 
 Then only the board itself can open the page; `adb forward tcp:8080 tcp:8080` opens it to the computer.
 Chrome and Firefox work; they show the video 0.1 to 0.2 s after it arrives. `--address 0.0.0.0` shows the camera's picture to
-**everyone** in the network, without a password. Only with this option does the board's name work:
-<http://llm630.local:8080/> ([Name](../../rootfs/README.md)).
+**everyone** in the network, without a password. The page is at the IPv4 address given with `--address`; with the
+default, `127.0.0.1`, another computer cannot open it by the board's name, <http://llm630.local:8080/>
+([Name](../../rootfs/README.md)). The test of 2026-12-24 used `0.0.0.0`, all IPv4 addresses; one address of the
+board alone was not tested.
 
 Each line of the output has the frame's number and the objects, with `[left top right bottom]` in pixels
 of the 4K picture: `486  person 0.58 [1537 17 2511 682]`. `--save FILE` writes the last frame with its boxes
