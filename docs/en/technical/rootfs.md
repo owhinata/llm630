@@ -81,7 +81,7 @@ flowchart LR
 [rootfs/build.sh](https://github.com/owhinata/llm630/blob/d700a411a7aafb3cab60233731c6f47cc05adb9f/rootfs/build.sh) does the following in order.
 
 1. It collects the files that are not part of Debian packages: the configuration files in `rootfs/files/`, the 7.3 modules, the SDK's libraries (placed in `/opt/axera/lib`), the built GStreamer elements ([GStreamer element internals](gstreamer_elements.md)), the built [ONNX Runtime](#onnx-runtime) and the SSH public key.
-2. In a Docker container, `mmdebstrap` builds a Debian for arm64. It installs only the packages in [rootfs/packages](https://github.com/owhinata/llm630/blob/678bd66c8f6b4dd0ee16e3aba14bbb633bae9805/rootfs/packages) and their dependencies. It does not install recommended packages.
+2. In a Docker container, `mmdebstrap` builds a Debian for arm64. It installs only the packages in [rootfs/packages](https://github.com/owhinata/llm630/blob/d56468ff96a8d10da010d755ca433b9620d23973/rootfs/packages) and their dependencies. It does not install recommended packages.
 3. It unpacks the collected files and regenerates the module dependencies (`depmod`) and the library cache (`ldconfig`). It locks root and creates the group `axera` and the user `debian`. It deletes the SSH host keys.
 4. It writes the build output to `rootfs.tar` and the list of installed packages to `packages.txt`.
 
@@ -96,11 +96,11 @@ flowchart LR
 | Category | Packages |
 |---|---|
 | System | systemd, udev, dbus, kmod, e2fsprogs, sudo, login, Python 3 and so on |
-| Network and connections | NetworkManager, wpa_supplicant, the OpenSSH server, adbd |
+| Network and connections | NetworkManager, wpa_supplicant, the OpenSSH server, adbd, `avahi-daemon` and `libnss-mdns` (for mDNS) |
 | Video | GStreamer (tools, base, good, bad), `gstreamer1.0-nice` and libsoup (for WebRTC) |
 | Drawing | Only `core` and `imgproc` of OpenCV |
 
-In the build of 2026-12-20, there were 457 packages, and `rootfs.tar` was about 1.0 GB. This size includes Axera's modules and libraries. `gstreamer1.0-nice` was added later.
+In the build of 2026-12-20, there were 457 packages, and `rootfs.tar` was about 1.0 GB. This size includes Axera's modules and libraries. `gstreamer1.0-nice`, `avahi-daemon` and `libnss-mdns` were added later. In the build of 2026-12-24, the addition of `avahi-daemon` and `libnss-mdns` increased the number of packages by 4, including their dependencies.
 
 ### ONNX Runtime
 
@@ -127,11 +127,14 @@ In addition to the Debian packages, ONNX Runtime 1.32.0 and its benchmark tool `
 | `sudo` | Does not ask for a password |
 | Groups of `debian` | `sudo`, `axera`, `adm`, `video`, `audio` |
 | SSH | Public key authentication only. The public key is in `/etc/ssh/authorized_keys.d/debian` |
-| Host name | `llm630`. `adb devices` also shows this name |
+| Host name | `llm630`. `adb devices` also shows this name. On the network, the board can be reached as `llm630.local` (mDNS) |
+| Locale | Only `C.UTF-8`. An SSH session also gets `C.UTF-8`, regardless of the `LANG` and `LC_*` of the computer |
 
 - Users in the group `axera` can use the camera, the NPU and the encoders without root privileges. [Using Axera's drivers on Linux 6.18 (OSAL)](axera_osal.md) explains how this works. Axera's libraries set a real-time priority for some threads, so this group is also allowed to do that.
 - The public key is outside `/home` because `/home` is on the microSD card, and the card can be replaced.
 - There is no password, so anyone who can connect over USB or serial can obtain root privileges ([Connecting to the board](../setup/connections.md)).
+- The locale setting is in `/etc/locale.conf` (`LANG=C.UTF-8`). The locale of an SSH session is set by `SetEnv LANG=C.UTF-8 LC_ALL=C.UTF-8` in the configuration of sshd ([llm630.conf](https://github.com/owhinata/llm630/blob/2fde2af4b021dcd080cabe47459378f213f84cd8/rootfs/files/etc/ssh/sshd_config.d/llm630.conf#L8)), because the `LANG` and `LC_*` that the computer sends can name locales that the board does not have. To use an added locale over SSH too, delete this line.
+- On 2026-12-24, with Linux 7.3.10, we verified an SSH session from a computer whose `LANG` was `ja_JP.UTF-8`. There were 0 lines of warnings from `locale` and `perl`, and 0 lines of `pam_env` errors at login.
 
 ## Services that run at boot
 
@@ -142,6 +145,7 @@ In addition to the Debian packages, ONNX Runtime 1.32.0 and its benchmark tool `
 | Serial console login | `ttyS0`, 115200 bps. Logs in automatically as `debian` |
 | SSH | Generates the host keys at the first boot. Does not accept password authentication or logins as root |
 | NetworkManager | Manages the network connections. Wi-Fi is not configured initially |
+| `avahi-daemon` | Answers to `llm630.local` over mDNS. Does not publish services |
 | `boot-good.service` | Sets the boot-success flag at the end of the boot process |
 | Watchdog | systemd uses it with a timeout of 30 seconds. If systemd hangs, the board is reset |
 | Time synchronization | `systemd-timesyncd`. The time is not correct until the board is connected to a network |
@@ -149,6 +153,9 @@ In addition to the Debian packages, ONNX Runtime 1.32.0 and its benchmark tool `
 - `boot-good.service` runs after the loading of the modules, SSH, adbd and NetworkManager. If the board is reset before the boot-success flag is set, the stock system boots next ([Boot slots and recovery](../setup/boot_slots.md)).
 - The kernel in slot A resets the board if no process has opened the watchdog about 5 minutes after boot. On Debian, systemd opens the watchdog, so this reset does not occur.
 - The messages of Axera's libraries are recorded in the journal (`journalctl _COMM=PROGRAM`).
+- `llm630.local` is the host name with `.local` appended. No configuration file was added for `avahi-daemon`. To connect from a computer with this name, the computer must also be able to resolve mDNS names (on Linux, Avahi and `libnss-mdns`). The connection steps are in [Connecting to the board](../setup/connections.md#ssh).
+- With `libnss-mdns`, the board can also resolve other `.local` names. In the measurement of 2026-12-24, the resolution of a `.local` name that does not exist failed after 5.0 seconds.
+- On 2026-12-24, we verified this with Linux 7.3.10, over Wi-Fi, with a Linux computer (Avahi and `libnss-mdns`). The computer resolved `llm630.local` (IPv4 and IPv6), and `ping` and SSH with this name succeeded. The board resolved the `.local` name of the computer.
 
 ## /home and microSD
 
@@ -191,9 +198,12 @@ The date and the kernel version of each measurement are in the Conditions column
 - By default, `adbd` also listens on TCP port 5555. Listening on this port is disabled so that `adbd` does not accept connections from the network.
 - `ping` by a non-root user fails without the recommended package `linux-sysctl-defaults`. This package is therefore in the list of packages.
 - With the new C library (glibc 2.41), `memcpy` caused a SIGBUS when it accessed the memory of Axera's drivers. This was fixed on the kernel side ([OSAL](axera_osal.md)).
+- At every boot, Debian 13 replaces `/etc/default/locale` with a symbolic link to `/etc/locale.conf` (`debian.conf` of `tmpfiles.d`). A configuration file placed at `/etc/default/locale` became a broken link, and a `pam_env` error was recorded in the journal at every login. The setting is therefore in `/etc/locale.conf`.
 
 ## Unverified items
 
 - Ethernet has not been tested with a cable connected.
+- mDNS has not been verified over Ethernet, with 2 boards that have the same host name, or with a Windows or macOS computer.
+- Login on the serial console has not been verified since the locale setting was moved to `/etc/locale.conf`.
 - Booting was verified with the label of the microSD card changed. Booting with the card removed has not been verified.
 - The versions of GStreamer and Python in Buildroot were not investigated.
