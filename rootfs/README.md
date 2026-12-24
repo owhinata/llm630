@@ -28,6 +28,8 @@ computer with 16 cores (2026-12-23).
   DNS, Avahi), so its address need not be known. The computer must look up such names too: with Linux, Avahi and
   `libnss-mdns` do that. The board itself finds other names that end in `.local`; one that does not exist takes
   5 seconds to fail. No services are published, only the name.
+- **Locale:** `C.UTF-8`, the only one on the board. A session over SSH gets it too, whatever `LANG` and `LC_*` the
+  computer sends (`SetEnv` in `files/etc/ssh/sshd_config.d/llm630.conf`); remove that line after adding locales.
 - **Wi-Fi:** not set up; use `nmcli device wifi connect NAME --ask`. With a weak signal (below -70 dBm), the board
   looks for a better access point every 30 seconds, and nothing gets through for 1.7 seconds. To prevent that, tie
   the connection to one access point, with its BSSID from `nmcli device wifi list`:
@@ -79,5 +81,9 @@ the tests on the board of the four apps and 4K H.264 with GStreamer worked. The 
 
 **Tested 2026-12-24** with a `rootfs.tar` that has Avahi, over Wi-Fi, from a computer with Linux and Avahi: the
 computer found `llm630.local` (IPv4 and IPv6), `ping` and SSH with that name worked, and the board found the
-computer by its `.local` name. The tests on the board of the four apps still passed. Not tested: Ethernet, two
-boards on one network, a computer with Windows or macOS.
+computer by its `.local` name. The pages of [webrtc_detect](../apps/webrtc_detect/README.md) and
+[camera_detect](../apps/camera_detect/README.md), started with `--address 0.0.0.0`, came from
+`http://llm630.local:8080/` (`curl`). From a computer with `LANG=ja_JP.UTF-8`, a session
+over SSH had `C.UTF-8` and no warnings of `locale` or `perl`, and a login no longer logged an error of `pam_env`.
+The tests on the board of the four apps still passed. Not tested: Ethernet, two boards on one network, a
+computer with Windows or macOS, the video in a browser that opened the page by name.

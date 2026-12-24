@@ -60,7 +60,9 @@ objects of any model, but many large ones take too long for 30 pictures per seco
 browser. So the board and the computer must be in the same network, such as the same Wi-Fi.
 
 Only who can open the page gets the video, and that is at first only a computer on USB. `--address 0.0.0.0` lets
-**everyone** in the network watch, without a password. At most 4 browsers can watch at once.
+**everyone** in the network watch, without a password. At most 4 browsers can watch at once. Only with this option
+does the board's name work: <http://llm630.local:8080/> ([Name](../../rootfs/README.md)); without it, the page is
+on `127.0.0.1` alone.
 
 Bad Wi-Fi makes the video stop for moments. Packets are spread over time and lost ones are sent again, but
 when the connection is gone for a second, the video continues only with the next key picture. `--bitrate 2000` may help.
