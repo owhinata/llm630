@@ -1482,6 +1482,7 @@
 <ul>
 <li>Only browsers that can open the page can receive the video. By default, only a computer connected by USB can open the page.</li>
 <li>With <code>--address 0.0.0.0</code>, <strong>anyone</strong> on the network can view the video without a password.</li>
+<li>By default, the app listens only on <code>127.0.0.1</code>. With the default, another computer cannot open the page at <a href="http://llm630.local:8080/">http://llm630.local:8080/</a>, with the name of the board (<a href="../../setup/connections/#ssh">Connecting to the board</a>). The app listens on the address given with <code>--address</code>. In the test of 2026-12-24 (Linux 7.3.10, Wi-Fi), the app was started with <code>--address 0.0.0.0</code>, which listens on all IPv4 addresses, and <code>curl</code> on a Linux computer fetched the page from <code>http://llm630.local:8080/</code>. With the default, the connection was refused. A single address of the board with <code>--address</code>, and viewing the video in a browser that opened the page by the name, have not been verified.</li>
 <li>At most 4 browsers can be connected at once.</li>
 <li>The app uses no STUN or TURN servers. The video cannot be viewed over the internet.</li>
 <li>For signaling (the exchange of connection parameters), the browser sends an SDP offer with <code>POST /whep</code> and receives the SDP answer in the response (the same format as WHEP).</li>
@@ -1518,7 +1519,7 @@
 </tr>
 <tr>
 <td><code>--address A</code></td>
-<td>Listen address. Lets other computers open the page, too, at this address of the board (<code>0.0.0.0</code> means all addresses). There is no password</td>
+<td>Listen address (default <code>127.0.0.1</code>). Lets other computers open the page, too, at this address of the board (<code>0.0.0.0</code> means all IPv4 addresses). There is no password</td>
 </tr>
 <tr>
 <td><code>--size WxH</code></td>
@@ -1550,7 +1551,7 @@
 </tr>
 </tbody>
 </table>
-<p>To change the command that <code>run</code> runs, add <code>-DRUN_COMMAND</code> to <code>cmake</code>.</p>
+<p>To change the command that <code>run</code> runs, add <code>-DRUN_COMMAND</code> to <code>cmake</code>. The following example changes the resolution of the video. To listen on all IPv4 addresses, specify <code>-DRUN_COMMAND='./webrtc_detect --address 0.0.0.0 @MODEL@'</code>.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>llm630<span class="w"> </span>cmake<span class="w"> </span>-S<span class="w"> </span>apps/webrtc_detect<span class="w"> </span>-B<span class="w"> </span>build/webrtc_detect<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span>-DRUN_COMMAND<span class="o">=</span><span class="s1">'./webrtc_detect --size 1920x1080 @MODEL@'</span>
 </code></pre></div>

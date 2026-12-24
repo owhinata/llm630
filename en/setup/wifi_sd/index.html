@@ -1385,6 +1385,7 @@
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>hostname<span class="w"> </span>-I<span class="w">                                 </span><span class="c1"># the board's address</span>
 </code></pre></div>
 <p>Replace <code>SSID</code> with the SSID of the access point to connect to. The board saves the settings and connects automatically from the next boot on. An <a href="../getting_started/#update-the-kernel-and-debian">update</a> keeps them too.</p>
+<p>Once connected, a computer on the same network can reach the board by the name <code>llm630.local</code> (multicast DNS). For the SSH procedure, see <a href="../connections/#ssh">Connecting to the board</a>.</p>
 <h3 id="check-the-signal-strength">Check the signal strength<a class="headerlink" href="#check-the-signal-strength" title="Permanent link">&para;</a></h3>
 <p><code>SIGNAL</code> in <code>nmcli device wifi list</code> is not in dBm; it is a value from 0 to 100. NetworkManager converts -40 dBm or more to 100 and -100 dBm to 0 (75 is -55 dBm). The following command shows the received signal strength in dBm.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>cat<span class="w"> </span>/proc/net/wireless

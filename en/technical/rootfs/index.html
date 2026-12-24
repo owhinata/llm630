@@ -1550,7 +1550,7 @@
 <p><a href="https://github.com/owhinata/llm630/blob/d700a411a7aafb3cab60233731c6f47cc05adb9f/rootfs/build.sh">rootfs/build.sh</a> does the following in order.</p>
 <ol>
 <li>It collects the files that are not part of Debian packages: the configuration files in <code>rootfs/files/</code>, the 7.3 modules, the SDK's libraries (placed in <code>/opt/axera/lib</code>), the built GStreamer elements (<a href="../gstreamer_elements/">GStreamer element internals</a>), the built <a href="#onnx-runtime">ONNX Runtime</a> and the SSH public key.</li>
-<li>In a Docker container, <code>mmdebstrap</code> builds a Debian for arm64. It installs only the packages in <a href="https://github.com/owhinata/llm630/blob/678bd66c8f6b4dd0ee16e3aba14bbb633bae9805/rootfs/packages">rootfs/packages</a> and their dependencies. It does not install recommended packages.</li>
+<li>In a Docker container, <code>mmdebstrap</code> builds a Debian for arm64. It installs only the packages in <a href="https://github.com/owhinata/llm630/blob/d56468ff96a8d10da010d755ca433b9620d23973/rootfs/packages">rootfs/packages</a> and their dependencies. It does not install recommended packages.</li>
 <li>It unpacks the collected files and regenerates the module dependencies (<code>depmod</code>) and the library cache (<code>ldconfig</code>). It locks root and creates the group <code>axera</code> and the user <code>debian</code>. It deletes the SSH host keys.</li>
 <li>
 <p>It writes the build output to <code>rootfs.tar</code> and the list of installed packages to <code>packages.txt</code>.</p>
@@ -1578,7 +1578,7 @@
 </tr>
 <tr>
 <td>Network and connections</td>
-<td>NetworkManager, wpa_supplicant, the OpenSSH server, adbd</td>
+<td>NetworkManager, wpa_supplicant, the OpenSSH server, adbd, <code>avahi-daemon</code> and <code>libnss-mdns</code> (for mDNS)</td>
 </tr>
 <tr>
 <td>Video</td>
@@ -1590,7 +1590,7 @@
 </tr>
 </tbody>
 </table>
-<p>In the build of 2026-12-20, there were 457 packages, and <code>rootfs.tar</code> was about 1.0 GB. This size includes Axera's modules and libraries. <code>gstreamer1.0-nice</code> was added later.</p>
+<p>In the build of 2026-12-20, there were 457 packages, and <code>rootfs.tar</code> was about 1.0 GB. This size includes Axera's modules and libraries. <code>gstreamer1.0-nice</code>, <code>avahi-daemon</code> and <code>libnss-mdns</code> were added later. In the build of 2026-12-24, the addition of <code>avahi-daemon</code> and <code>libnss-mdns</code> increased the number of packages by 4, including their dependencies.</p>
 <h3 id="onnx-runtime">ONNX Runtime<a class="headerlink" href="#onnx-runtime" title="Permanent link">&para;</a></h3>
 <p>In addition to the Debian packages, ONNX Runtime 1.32.0 and its benchmark tool <code>onnxruntime_perf_test</code> are installed. <a href="https://github.com/owhinata/llm630/blob/a9c772659e4c113df61bfbc39e25de62a28db2bf/rootfs/onnxruntime/CMakeLists.txt">rootfs/onnxruntime/CMakeLists.txt</a> downloads the source of ONNX Runtime (with a fixed SHA-256) and cross-builds only the library and <code>onnxruntime_perf_test</code>.</p>
 <table>
@@ -1653,7 +1653,11 @@
 </tr>
 <tr>
 <td>Host name</td>
-<td><code>llm630</code>. <code>adb devices</code> also shows this name</td>
+<td><code>llm630</code>. <code>adb devices</code> also shows this name. On the network, the board can be reached as <code>llm630.local</code> (mDNS)</td>
+</tr>
+<tr>
+<td>Locale</td>
+<td>Only <code>C.UTF-8</code>. An SSH session also gets <code>C.UTF-8</code>, regardless of the <code>LANG</code> and <code>LC_*</code> of the computer</td>
 </tr>
 </tbody>
 </table>
@@ -1661,6 +1665,8 @@
 <li>Users in the group <code>axera</code> can use the camera, the NPU and the encoders without root privileges. <a href="../axera_osal/">Using Axera's drivers on Linux 6.18 (OSAL)</a> explains how this works. Axera's libraries set a real-time priority for some threads, so this group is also allowed to do that.</li>
 <li>The public key is outside <code>/home</code> because <code>/home</code> is on the microSD card, and the card can be replaced.</li>
 <li>There is no password, so anyone who can connect over USB or serial can obtain root privileges (<a href="../../setup/connections/">Connecting to the board</a>).</li>
+<li>The locale setting is in <code>/etc/locale.conf</code> (<code>LANG=C.UTF-8</code>). In an SSH session, sshd sets <code>LANG</code> and <code>LC_ALL</code> to <code>C.UTF-8</code> (<code>SetEnv LANG=C.UTF-8 LC_ALL=C.UTF-8</code> in <a href="https://github.com/owhinata/llm630/blob/d06613543c75baf37a771219c05afde6fceab72b/rootfs/files/etc/ssh/sshd_config.d/llm630.conf#L6-L10">llm630.conf</a>), because the <code>LANG</code> and <code>LC_*</code> that the computer sends can name locales that the board does not have. An <code>LC_TIME</code> or the like received from the computer stays in the environment, but <code>LC_ALL</code> takes precedence over it. To use an added locale over SSH too, delete this line.</li>
+<li>On 2026-12-24, with Linux 7.3.10, we verified an SSH session from a computer whose <code>LANG</code> was <code>ja_JP.UTF-8</code>. There were 0 lines of warnings from <code>locale</code> and <code>perl</code>, and 0 lines of <code>pam_env</code> errors at login.</li>
 </ul>
 <h2 id="services-that-run-at-boot">Services that run at boot<a class="headerlink" href="#services-that-run-at-boot" title="Permanent link">&para;</a></h2>
 <table>
@@ -1692,6 +1698,10 @@
 <td>Manages the network connections. Wi-Fi is not configured initially</td>
 </tr>
 <tr>
+<td><code>avahi-daemon</code></td>
+<td>Answers to <code>llm630.local</code> over mDNS. Does not publish services</td>
+</tr>
+<tr>
 <td><code>boot-good.service</code></td>
 <td>Sets the boot-success flag at the end of the boot process</td>
 </tr>
@@ -1709,6 +1719,9 @@
 <li><code>boot-good.service</code> runs after the loading of the modules, SSH, adbd and NetworkManager. If the board is reset before the boot-success flag is set, the stock system boots next (<a href="../../setup/boot_slots/">Boot slots and recovery</a>).</li>
 <li>The kernel in slot A resets the board if no process has opened the watchdog about 5 minutes after boot. On Debian, systemd opens the watchdog, so this reset does not occur.</li>
 <li>The messages of Axera's libraries are recorded in the journal (<code>journalctl _COMM=PROGRAM</code>).</li>
+<li><code>llm630.local</code> is the host name with <code>.local</code> appended. No configuration file was added for <code>avahi-daemon</code>. To connect from a computer with this name, the computer must also be able to resolve mDNS names (on Linux, Avahi and <code>libnss-mdns</code>). The connection steps are in <a href="../../setup/connections/#ssh">Connecting to the board</a>.</li>
+<li>With <code>libnss-mdns</code>, the board can also resolve other <code>.local</code> names. In the measurement of 2026-12-24, the resolution of a <code>.local</code> name that does not exist failed after 5.0 seconds.</li>
+<li>On 2026-12-24, we verified this with Linux 7.3.10, over Wi-Fi, with a Linux computer (Avahi and <code>libnss-mdns</code>). The computer resolved <code>llm630.local</code> (IPv4 and IPv6), and <code>ping</code> and SSH with this name succeeded. The board resolved the <code>.local</code> name of the computer.</li>
 </ul>
 <h2 id="home-and-microsd">/home and microSD<a class="headerlink" href="#home-and-microsd" title="Permanent link">&para;</a></h2>
 <p>An ext4 file system with the label <code>home</code> is mounted on <code>/home</code> (<a href="https://github.com/owhinata/llm630/blob/6ddaaaf91fe8084f0524c80a062f23f69ec20342/rootfs/files/etc/fstab">fstab</a>).</p>
@@ -1789,10 +1802,13 @@
 <li>By default, <code>adbd</code> also listens on TCP port 5555. Listening on this port is disabled so that <code>adbd</code> does not accept connections from the network.</li>
 <li><code>ping</code> by a non-root user fails without the recommended package <code>linux-sysctl-defaults</code>. This package is therefore in the list of packages.</li>
 <li>With the new C library (glibc 2.41), <code>memcpy</code> caused a SIGBUS when it accessed the memory of Axera's drivers. This was fixed on the kernel side (<a href="../axera_osal/">OSAL</a>).</li>
+<li>At every boot, Debian 13 replaces <code>/etc/default/locale</code> with a symbolic link to <code>/etc/locale.conf</code> (<code>debian.conf</code> of <code>tmpfiles.d</code>). A configuration file placed at <code>/etc/default/locale</code> became a broken link, and a <code>pam_env</code> error was recorded in the journal at every login. The setting is therefore in <code>/etc/locale.conf</code>.</li>
 </ul>
 <h2 id="unverified-items">Unverified items<a class="headerlink" href="#unverified-items" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Ethernet has not been tested with a cable connected.</li>
+<li>mDNS has not been verified over Ethernet, with 2 boards that have the same host name, or with a Windows or macOS computer.</li>
+<li>Login on the serial console has not been verified since the locale setting was moved to <code>/etc/locale.conf</code>.</li>
 <li>Booting was verified with the label of the microSD card changed. Booting with the card removed has not been verified.</li>
 <li>The versions of GStreamer and Python in Buildroot were not investigated.</li>
 </ul>

@@ -1386,7 +1386,7 @@
 </tr>
 <tr>
 <td>SSH（ネットワーク）</td>
-<td><code>ssh -i ~/.ssh/llm630 debian@アドレス</code></td>
+<td><code>ssh -i ~/.ssh/llm630 debian@llm630.local</code></td>
 <td>USB を接続せずに使う</td>
 </tr>
 </tbody>
@@ -1423,14 +1423,22 @@
 <p>ネットワークと adb の両方が使えなくなった場合でも、シリアルからはボードの状態を確認できます。カーネルやデバイスツリーを変更して動作を確認するときは、必ずシリアルを接続しておいてください。</p>
 <h2 id="ssh">SSH<a class="headerlink" href="#ssh" title="Permanent link">&para;</a></h2>
 <p>ボードをネットワークに接続してから使います（<a href="../wifi_sd/">Wi-Fi の設定</a>）。</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>ssh<span class="w"> </span>-i<span class="w"> </span>~/.ssh/llm630<span class="w"> </span>debian@ボードのアドレス
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>ssh<span class="w"> </span>-i<span class="w"> </span>~/.ssh/llm630<span class="w"> </span>debian@llm630.local
 </code></pre></div>
+<p><code>llm630.local</code> は、ボードのホスト名に <code>.local</code> を付けた mDNS（マルチキャスト DNS）の名前です。ボードの Avahi が、同じネットワークの中でこの名前に応答します。ボードのアドレスを調べる必要はありません。PC にも、<code>.local</code> の名前を解決する機能が必要です。Linux の PC では、Avahi と <code>libnss-mdns</code> を使います。</p>
 <ul>
 <li>鍵ペア <code>~/.ssh/llm630</code> がない場合は、<code>rootfs/build.sh</code> が生成します。別の公開鍵を登録するには、<code>SSH_KEY=ファイル.pub rootfs/build.sh</code> でビルドします。</li>
 <li>公開鍵は <code>/home</code> ではなく <code>/etc/ssh/authorized_keys.d/debian</code> に配置されます。microSD を交換しても SSH でログインできます。</li>
 <li>ホスト鍵は、ボードが最初の起動時に生成します。<a href="../getting_started/#カーネルと-debian-を更新する">更新</a>のときも引き継がれます。</li>
+<li>SSH のセッションのロケールは <code>C.UTF-8</code> です。ボードにあるロケールは <code>C.UTF-8</code> だけなので、sshd が <code>LANG</code> と <code>LC_ALL</code> を <code>C.UTF-8</code> に設定します（<code>/etc/ssh/sshd_config.d/llm630.conf</code> の <code>SetEnv LANG=C.UTF-8 LC_ALL=C.UTF-8</code>）。PC から受け取った <code>LC_TIME</code> などは環境変数に残りますが、<code>LC_ALL</code> が優先されます。ロケールを追加して SSH でも使うときは、この行を削除します。</li>
 </ul>
-<p>ボードのアドレスは、ボード上で <code>hostname -I</code> を実行すると確認できます。</p>
+<p>PC が <code>.local</code> の名前を解決できないときは、<code>llm630.local</code> の代わりにボードのアドレスを指定します。ボードのアドレスは、ボード上で <code>hostname -I</code> を実行すると確認できます。</p>
+<p>2026-12-24 に、Linux 7.3.10、Wi-Fi、Linux の PC（Avahi と <code>libnss-mdns</code>）の条件で、次のことを確認しました。</p>
+<ul>
+<li>PC が <code>llm630.local</code> を IPv4 と IPv6 のアドレスに解決し、この名前での <code>ping</code> と SSH が成功しました。ホスト鍵は、アドレスで接続したときと同じでした。</li>
+<li><code>LANG=ja_JP.UTF-8</code> の PC からの SSH のセッションで、ロケールは <code>C.UTF-8</code> になり、<code>locale</code> と <code>perl</code> の警告は 0 行でした。</li>
+</ul>
+<p>有線 LAN、同じホスト名のボードが同じネットワークに 2 台あるとき、Windows と macOS の PC からの名前解決は、未確認です。</p>
 <h2 id="電源を切る">電源を切る<a class="headerlink" href="#電源を切る" title="Permanent link">&para;</a></h2>
 <p>ケーブルを抜く前に、ボードをシャットダウンしてください。</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>sudo<span class="w"> </span>poweroff

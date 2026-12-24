@@ -1386,7 +1386,7 @@
 </tr>
 <tr>
 <td>SSH (network)</td>
-<td><code>ssh -i ~/.ssh/llm630 debian@ADDRESS</code></td>
+<td><code>ssh -i ~/.ssh/llm630 debian@llm630.local</code></td>
 <td>Using the board without a USB connection</td>
 </tr>
 </tbody>
@@ -1423,14 +1423,22 @@
 <p>Even when neither the network nor adb works, you can still check the state of the board over serial. Always keep serial connected when you test a modified kernel or device tree.</p>
 <h2 id="ssh">SSH<a class="headerlink" href="#ssh" title="Permanent link">&para;</a></h2>
 <p>Use it after you connect the board to a network (<a href="../wifi_sd/">Wi-Fi setup</a>).</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>ssh<span class="w"> </span>-i<span class="w"> </span>~/.ssh/llm630<span class="w"> </span>debian@ADDRESS
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>ssh<span class="w"> </span>-i<span class="w"> </span>~/.ssh/llm630<span class="w"> </span>debian@llm630.local
 </code></pre></div>
+<p><code>llm630.local</code> is an mDNS (multicast DNS) name: the board's host name with <code>.local</code> appended. Avahi on the board answers to this name on the local network. You do not need to find the board's address. The computer also needs a function that resolves <code>.local</code> names. A computer with Linux uses Avahi and <code>libnss-mdns</code>.</p>
 <ul>
 <li>If the key pair <code>~/.ssh/llm630</code> does not exist, <code>rootfs/build.sh</code> generates it. To register another public key, build with <code>SSH_KEY=FILE.pub rootfs/build.sh</code>.</li>
 <li>The public key is placed in <code>/etc/ssh/authorized_keys.d/debian</code>, not in <code>/home</code>. You can still log in with SSH after you swap the microSD card.</li>
 <li>The board generates its host keys at the first boot. An <a href="../getting_started/#update-the-kernel-and-debian">update</a> keeps them too.</li>
+<li>The locale of an SSH session is <code>C.UTF-8</code>. <code>C.UTF-8</code> is the only locale on the board, so sshd sets <code>LANG</code> and <code>LC_ALL</code> to <code>C.UTF-8</code> (<code>SetEnv LANG=C.UTF-8 LC_ALL=C.UTF-8</code> in <code>/etc/ssh/sshd_config.d/llm630.conf</code>). An <code>LC_TIME</code> or the like received from the computer stays in the environment, but <code>LC_ALL</code> takes precedence over it. To use a locale that you add over SSH too, remove this line.</li>
 </ul>
-<p>To find the board's address, run <code>hostname -I</code> on the board.</p>
+<p>If the computer cannot resolve <code>.local</code> names, specify the board's address instead of <code>llm630.local</code>. To find the board's address, run <code>hostname -I</code> on the board.</p>
+<p>The following was confirmed on 2026-12-24 with Linux 7.3.10, over Wi-Fi, from a computer with Linux (Avahi and <code>libnss-mdns</code>).</p>
+<ul>
+<li>The computer resolved <code>llm630.local</code> to IPv4 and IPv6 addresses, and <code>ping</code> and SSH with this name succeeded. The host key was the same as with a connection by address.</li>
+<li>In an SSH session from a computer with <code>LANG=ja_JP.UTF-8</code>, the locale was <code>C.UTF-8</code>, and <code>locale</code> and <code>perl</code> printed 0 lines of warnings.</li>
+</ul>
+<p>Ethernet, two boards with the same host name on one network, and name resolution from a computer with Windows or macOS are unverified.</p>
 <h2 id="power-off">Power off<a class="headerlink" href="#power-off" title="Permanent link">&para;</a></h2>
 <p>Shut the board down before you unplug the cable.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>sudo<span class="w"> </span>poweroff

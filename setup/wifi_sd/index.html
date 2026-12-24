@@ -1385,6 +1385,7 @@
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>hostname<span class="w"> </span>-I<span class="w">                                 </span><span class="c1"># ボードのアドレス</span>
 </code></pre></div>
 <p><code>SSID</code> は、接続するアクセスポイントの SSID に置き換えてください。設定はボードに保存され、次の起動からは自動で接続します。<a href="../getting_started/#カーネルと-debian-を更新する">更新</a>のときも引き継がれます。</p>
+<p>接続後は、同じネットワークの PC から、ボードを <code>llm630.local</code> という名前で参照できます（マルチキャスト DNS）。SSH の手順は<a href="../connections/#ssh">ボードへの接続</a>を参照してください。</p>
 <h3 id="受信信号強度を確認する">受信信号強度を確認する<a class="headerlink" href="#受信信号強度を確認する" title="Permanent link">&para;</a></h3>
 <p><code>nmcli device wifi list</code> の <code>SIGNAL</code> は dBm ではなく、0〜100 の値です。NetworkManager は −40 dBm 以上を 100、−100 dBm を 0 として換算します（75 は −55 dBm）。dBm 単位の受信信号強度は、次のコマンドで確認できます。</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>cat<span class="w"> </span>/proc/net/wireless

@@ -1446,7 +1446,8 @@
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nb">cd</span><span class="w"> </span>/home/debian/work/camera_detect
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>./camera_detect<span class="w"> </span>--port<span class="w"> </span><span class="m">8080</span><span class="w"> </span>yolo11n.axmodel
 </code></pre></div>
-<p>この場合、ページを開けるのはボード自身だけです。PC から開くには、PC で <code>adb forward tcp:8080 tcp:8080</code> を実行して、ボードのポートを PC に転送します。</p>
+<p>アプリは、既定では <code>127.0.0.1</code> だけで待ち受けます。そのため、ページを開けるのはボード自身だけです。PC から開くには、PC で <code>adb forward tcp:8080 tcp:8080</code> を実行して、ボードのポートを PC に転送します。</p>
+<p>アプリは、<code>--address</code> に指定した IPv4 アドレスで待ち受けます。既定のままでは、同じネットワークの PC から、ボードの名前を使った <a href="http://llm630.local:8080/">http://llm630.local:8080/</a> でページを開けません（名前は<a href="../../setup/connections/#ssh">ボードへの接続</a>、注意は<a href="#オプション">オプション</a>）。2026-12-24 の確認（Linux 7.3.10、Wi-Fi、Linux の PC）では、すべての IPv4 アドレスで待ち受ける <code>--address 0.0.0.0</code> を指定し、PC の <code>curl</code> で <code>http://llm630.local:8080/</code> からページを取得できました。既定のままでは、接続を拒否されました。ボードのアドレスを 1 つだけ指定した場合と、名前でページを開いたブラウザーでの映像の表示は、未確認です。</p>
 <h2 id="オプション">オプション<a class="headerlink" href="#オプション" title="Permanent link">&para;</a></h2>
 <p>引数なしで実行すると、すべてのオプションを表示します。</p>
 <table>
@@ -1463,7 +1464,7 @@
 </tr>
 <tr>
 <td><code>--address A</code></td>
-<td>待ち受けアドレス。ほかの PC からも、ボードのこのアドレスで映像を表示できるようにする（<code>0.0.0.0</code> はすべてのアドレス）</td>
+<td>待ち受ける IPv4 アドレス（既定は <code>127.0.0.1</code>）。ほかの PC からも、ボードのこのアドレスで映像を表示できるようにする（<code>0.0.0.0</code> はすべての IPv4 アドレス）</td>
 </tr>
 <tr>
 <td><code>--frames N</code></td>
