@@ -60,7 +60,9 @@ cd /home/debian/work/camera_detect
 ./camera_detect --port 8080 yolo11n.axmodel
 ```
 
-In this case, only the board itself can open the page. To open it from the computer, run `adb forward tcp:8080 tcp:8080` on the computer to forward the board's port to the computer.
+By default, the app listens only on `127.0.0.1`. Therefore, only the board itself can open the page. To open it from the computer, run `adb forward tcp:8080 tcp:8080` on the computer to forward the board's port to the computer.
+
+The app listens on the IPv4 address given with `--address`. With the default, a computer on the same network cannot open the page by the board's name, at <http://llm630.local:8080/> (for the name, see [Connecting to the board](../setup/connections.md#ssh); for the warning, see [Options](#options)). In the test of 2026-12-24 (Linux 7.3.10, Wi-Fi, a Linux computer), the app was started with `--address 0.0.0.0`, which listens on all IPv4 addresses, and `curl` on the computer fetched the page from `http://llm630.local:8080/`. With the default, the connection was refused. A single address of the board with `--address`, and viewing the video in a browser that opened the page by the name, have not been verified.
 
 ## Options
 
@@ -69,7 +71,7 @@ Run the app without arguments to print all options.
 | Option | Meaning |
 |---|---|
 | `--port N` | Serve the video at `http://127.0.0.1:N/` |
-| `--address A` | Listen address. Lets other computers view the video, too, at this address of the board (`0.0.0.0` means all addresses) |
+| `--address A` | IPv4 address to listen on (default `127.0.0.1`). Lets other computers view the video, too, at this address of the board (`0.0.0.0` means all IPv4 addresses) |
 | `--frames N` | Exit after processing N frames |
 | `--threshold T` | Confidence threshold, greater than 0 and less than 1 (default 0.45) |
 | `--save FILE` | Save the last frame as a JPEG with the bounding boxes drawn |

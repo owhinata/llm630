@@ -6,7 +6,7 @@ Debian には、adb、シリアル、SSH の 3 種類の方法でログインで
 |---|---|---|
 | adb（USB） | `adb shell` | 通常の開発作業。アプリの転送と実行にも使います |
 | シリアル | 115200 bps | 起動ログの確認。カーネルを変更したときの動作確認 |
-| SSH（ネットワーク） | `ssh -i ~/.ssh/llm630 debian@アドレス` | USB を接続せずに使う |
+| SSH（ネットワーク） | `ssh -i ~/.ssh/llm630 debian@llm630.local` | USB を接続せずに使う |
 
 ## ログインと認証方式
 
@@ -60,14 +60,24 @@ picocom -b 115200 /dev/ttyACM0
 ボードをネットワークに接続してから使います（[Wi-Fi の設定](wifi_sd.md)）。
 
 ```bash
-ssh -i ~/.ssh/llm630 debian@ボードのアドレス
+ssh -i ~/.ssh/llm630 debian@llm630.local
 ```
+
+`llm630.local` は、ボードのホスト名に `.local` を付けた mDNS（マルチキャスト DNS）の名前です。ボードの Avahi が、同じネットワークの中でこの名前に応答します。ボードのアドレスを調べる必要はありません。PC にも、`.local` の名前を解決する機能が必要です。Linux の PC では、Avahi と `libnss-mdns` を使います。
 
 - 鍵ペア `~/.ssh/llm630` がない場合は、`rootfs/build.sh` が生成します。別の公開鍵を登録するには、`SSH_KEY=ファイル.pub rootfs/build.sh` でビルドします。
 - 公開鍵は `/home` ではなく `/etc/ssh/authorized_keys.d/debian` に配置されます。microSD を交換しても SSH でログインできます。
 - ホスト鍵は、ボードが最初の起動時に生成します。[更新](getting_started.md#カーネルと-debian-を更新する)のときも引き継がれます。
+- SSH のセッションのロケールは `C.UTF-8` です。ボードにあるロケールは `C.UTF-8` だけなので、sshd が `LANG` と `LC_ALL` を `C.UTF-8` に設定します（`/etc/ssh/sshd_config.d/llm630.conf` の `SetEnv LANG=C.UTF-8 LC_ALL=C.UTF-8`）。PC から受け取った `LC_TIME` などは環境変数に残りますが、`LC_ALL` が優先されます。ロケールを追加して SSH でも使うときは、この行を削除します。
 
-ボードのアドレスは、ボード上で `hostname -I` を実行すると確認できます。
+PC が `.local` の名前を解決できないときは、`llm630.local` の代わりにボードのアドレスを指定します。ボードのアドレスは、ボード上で `hostname -I` を実行すると確認できます。
+
+2026-12-24 に、Linux 7.3.10、Wi-Fi、Linux の PC（Avahi と `libnss-mdns`）の条件で、次のことを確認しました。
+
+- PC が `llm630.local` を IPv4 と IPv6 のアドレスに解決し、この名前での `ping` と SSH が成功しました。ホスト鍵は、アドレスで接続したときと同じでした。
+- `LANG=ja_JP.UTF-8` の PC からの SSH のセッションで、ロケールは `C.UTF-8` になり、`locale` と `perl` の警告は 0 行でした。
+
+有線 LAN、同じホスト名のボードが同じネットワークに 2 台あるとき、Windows と macOS の PC からの名前解決は、未確認です。
 
 ## 電源を切る
 

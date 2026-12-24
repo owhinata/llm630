@@ -16,6 +16,8 @@ hostname -I                                 # ボードのアドレス
 
 `SSID` は、接続するアクセスポイントの SSID に置き換えてください。設定はボードに保存され、次の起動からは自動で接続します。[更新](getting_started.md#カーネルと-debian-を更新する)のときも引き継がれます。
 
+接続後は、同じネットワークの PC から、ボードを `llm630.local` という名前で参照できます（マルチキャスト DNS）。SSH の手順は[ボードへの接続](connections.md#ssh)を参照してください。
+
 ### 受信信号強度を確認する
 
 `nmcli device wifi list` の `SIGNAL` は dBm ではなく、0〜100 の値です。NetworkManager は −40 dBm 以上を 100、−100 dBm を 0 として換算します（75 は −55 dBm）。dBm 単位の受信信号強度は、次のコマンドで確認できます。

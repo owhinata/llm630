@@ -81,7 +81,7 @@ flowchart LR
 [rootfs/build.sh](https://github.com/owhinata/llm630/blob/d700a411a7aafb3cab60233731c6f47cc05adb9f/rootfs/build.sh) は、次の順に処理します。
 
 1. Debian のパッケージに含まれないファイルを集めます。`rootfs/files/` の設定ファイル、7.3 のモジュール、SDK のライブラリ（`/opt/axera/lib` に配置）、ビルドした GStreamer エレメント（[GStreamer エレメントの実装](gstreamer_elements.md)）、ビルドした [ONNX Runtime](#onnx-runtime)、SSH の公開鍵です。
-2. Docker コンテナの中で、`mmdebstrap` が arm64 の Debian を構築します。インストールするのは、[rootfs/packages](https://github.com/owhinata/llm630/blob/678bd66c8f6b4dd0ee16e3aba14bbb633bae9805/rootfs/packages) のパッケージと、その依存パッケージだけです。推奨パッケージはインストールしません。
+2. Docker コンテナの中で、`mmdebstrap` が arm64 の Debian を構築します。インストールするのは、[rootfs/packages](https://github.com/owhinata/llm630/blob/d56468ff96a8d10da010d755ca433b9620d23973/rootfs/packages) のパッケージと、その依存パッケージだけです。推奨パッケージはインストールしません。
 3. 集めたファイルを展開し、モジュールの依存関係（`depmod`）とライブラリのキャッシュ（`ldconfig`）を再生成します。root をロックし、グループ `axera` とユーザー `debian` を作成します。SSH のホスト鍵は削除します。
 4. ビルド成果物を `rootfs.tar` に、インストールされたパッケージの一覧を `packages.txt` に出力します。
 
@@ -96,11 +96,11 @@ flowchart LR
 | 分類 | パッケージ |
 |---|---|
 | システム | systemd、udev、dbus、kmod、e2fsprogs、sudo、login、Python 3 など |
-| ネットワークと接続 | NetworkManager、wpa_supplicant、OpenSSH サーバー、adbd |
+| ネットワークと接続 | NetworkManager、wpa_supplicant、OpenSSH サーバー、adbd、`avahi-daemon` と `libnss-mdns`（mDNS 用） |
 | 映像 | GStreamer（tools、base、good、bad）、`gstreamer1.0-nice` と libsoup（WebRTC 用） |
 | 描画 | OpenCV の `core` と `imgproc` だけ |
 
-2026-12-20 のビルドでは、パッケージは 457 個、`rootfs.tar` は約 1.0 GB でした。このサイズには、Axera のモジュールとライブラリも含まれます。`gstreamer1.0-nice` は、その後に追加しました。
+2026-12-20 のビルドでは、パッケージは 457 個、`rootfs.tar` は約 1.0 GB でした。このサイズには、Axera のモジュールとライブラリも含まれます。`gstreamer1.0-nice`、`avahi-daemon`、`libnss-mdns` は、その後に追加しました。2026-12-24 のビルドでは、`avahi-daemon` と `libnss-mdns` の追加で、パッケージが依存パッケージを含めて 4 個増えました。
 
 ### ONNX Runtime
 
@@ -127,11 +127,14 @@ Debian のパッケージのほかに、ONNX Runtime 1.32.0 と、そのベン�
 | `sudo` | パスワードを要求しない |
 | `debian` が属するグループ | `sudo`、`axera`、`adm`、`video`、`audio` |
 | SSH | 公開鍵認証だけ。公開鍵は `/etc/ssh/authorized_keys.d/debian` |
-| ホスト名 | `llm630`。`adb devices` にもこの名前で表示される |
+| ホスト名 | `llm630`。`adb devices` にもこの名前で表示される。ネットワークでは、`llm630.local`（mDNS）で参照できる |
+| ロケール | `C.UTF-8` だけ。SSH のセッションも、PC の `LANG` と `LC_*` に関係なく `C.UTF-8` になる |
 
 - グループ `axera` のユーザーは、カメラ、NPU、エンコーダーを root 権限なしで使えます。仕組みは [Axera のドライバーを Linux 6.18 で使う（OSAL）](axera_osal.md) にあります。Axera のライブラリは一部のスレッドにリアルタイム優先度を設定するので、このグループにはその設定も許可しています。
 - 公開鍵を `/home` の外に置くのは、`/home` が microSD にあり、カードが交換されることがあるためです。
 - パスワードがないので、USB かシリアルで接続できる人は、誰でも root 権限を取得できます（[ボードへの接続](../setup/connections.md)）。
+- ロケールの設定は `/etc/locale.conf`（`LANG=C.UTF-8`）にあります。SSH のセッションでは、sshd が `LANG` と `LC_ALL` を `C.UTF-8` に設定します（[llm630.conf](https://github.com/owhinata/llm630/blob/d06613543c75baf37a771219c05afde6fceab72b/rootfs/files/etc/ssh/sshd_config.d/llm630.conf#L6-L10) の `SetEnv LANG=C.UTF-8 LC_ALL=C.UTF-8`）。PC が送る `LANG` と `LC_*` は、ボードにないロケールを指定することがあるためです。PC から受け取った `LC_TIME` などは環境変数に残りますが、`LC_ALL` が優先されます。ロケールを追加して SSH でも使うときは、この行を削除します。
+- 2026-12-24 に、Linux 7.3.10 で、`LANG` が `ja_JP.UTF-8` の PC からの SSH のセッションを確認しました。`locale` と `perl` の警告は 0 行、ログイン時の `pam_env` のエラーは 0 行でした。
 
 ## 起動時に実行されるサービス
 
@@ -142,6 +145,7 @@ Debian のパッケージのほかに、ONNX Runtime 1.32.0 と、そのベン�
 | シリアルコンソールのログイン | `ttyS0`、115200 bps。`debian` で自動的にログインする |
 | SSH | 最初の起動でホスト鍵を生成する。パスワード認証と root でのログインは受け付けない |
 | NetworkManager | ネットワーク接続の管理。Wi-Fi は、初期状態では設定されていない |
+| `avahi-daemon` | mDNS で、`llm630.local` に応答する。サービスは公開しない |
 | `boot-good.service` | 起動処理の最後に、起動成功フラグを設定する |
 | ウォッチドッグ | systemd が、30 秒のタイムアウトで使う。systemd がハングすると、ボードがリセットされる |
 | 時刻同期 | `systemd-timesyncd`。ネットワークに接続するまで、時刻は正しくない |
@@ -149,6 +153,9 @@ Debian のパッケージのほかに、ONNX Runtime 1.32.0 と、そのベン�
 - `boot-good.service` は、モジュールの読み込み、SSH、adbd、NetworkManager の後に実行されます。起動成功フラグが設定される前にボードがリセットされると、次は出荷時のシステムが起動します（[起動スロットと復旧](../setup/boot_slots.md)）。
 - スロット A のカーネルは、起動から約 5 分たってもどのプロセスもウォッチドッグを開かない場合、ボードをリセットします。Debian では systemd がウォッチドッグを開くので、このリセットは発生しません。
 - Axera のライブラリのメッセージは、ジャーナルに記録されます（`journalctl _COMM=プログラム名`）。
+- `llm630.local` は、ホスト名に `.local` を付けた名前です。`avahi-daemon` の設定ファイルは追加していません。PC からこの名前で接続するには、PC も mDNS の名前を解決できる必要があります（Linux では Avahi と `libnss-mdns`）。接続の手順は [ボードへの接続](../setup/connections.md#ssh) にあります。
+- `libnss-mdns` により、ボードからも、ほかの `.local` の名前を解決できます。2026-12-24 の測定では、存在しない `.local` の名前の解決は、5.0 秒で失敗しました。
+- 2026-12-24 に、Linux 7.3.10、Wi-Fi、Linux の PC（Avahi と `libnss-mdns`）で確認しました。PC は `llm630.local` を解決し（IPv4 と IPv6）、この名前での `ping` と SSH は成功しました。ボードは、PC の `.local` の名前を解決しました。
 
 ## /home と microSD
 
@@ -191,9 +198,12 @@ Debian のパッケージのほかに、ONNX Runtime 1.32.0 と、そのベン�
 - `adbd` は、既定では TCP の 5555 番ポートでも待ち受けます。ネットワークからの接続を受け付けないように、このポートでの待ち受けを無効にしています。
 - 一般ユーザーの `ping` は、推奨パッケージの `linux-sysctl-defaults` がないと失敗します。そのため、このパッケージをパッケージの一覧に追加しています。
 - 新しい C ライブラリ（glibc 2.41）の `memcpy` が、Axera のドライバーのメモリーへのアクセスで SIGBUS になる問題がありました。カーネル側（[OSAL](axera_osal.md)）で修正しました。
+- Debian 13 は、起動のたびに、`/etc/default/locale` を `/etc/locale.conf` へのシンボリックリンクに置き換えます（`tmpfiles.d` の `debian.conf`）。`/etc/default/locale` に置いた設定ファイルはリンク切れになり、ログインのたびに `pam_env` のエラーがジャーナルに記録されました。そのため、設定を `/etc/locale.conf` に置いています。
 
 ## 未確認事項
 
 - 有線 LAN は、ケーブルを接続しての動作確認をしていません。
+- mDNS は、有線 LAN、同じホスト名のボードが 2 台ある場合、Windows と macOS の PC では未確認です。
+- シリアルコンソールでのログインは、ロケールの設定を `/etc/locale.conf` に移した後、確認していません。
 - microSD のラベルを変えた状態では、起動を確認しました。カードを抜いた状態での起動は未確認です。
 - Buildroot の GStreamer と Python のバージョンは、調査していません。

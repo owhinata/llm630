@@ -84,6 +84,7 @@ flowchart LR
 
 - Only browsers that can open the page can receive the video. By default, only a computer connected by USB can open the page.
 - With `--address 0.0.0.0`, **anyone** on the network can view the video without a password.
+- By default, the app listens only on `127.0.0.1`. With the default, another computer cannot open the page at <http://llm630.local:8080/>, with the name of the board ([Connecting to the board](../setup/connections.md#ssh)). The app listens on the address given with `--address`. In the test of 2026-12-24 (Linux 7.3.10, Wi-Fi), the app was started with `--address 0.0.0.0`, which listens on all IPv4 addresses, and `curl` on a Linux computer fetched the page from `http://llm630.local:8080/`. With the default, the connection was refused. A single address of the board with `--address`, and viewing the video in a browser that opened the page by the name, have not been verified.
 - At most 4 browsers can be connected at once.
 - The app uses no STUN or TURN servers. The video cannot be viewed over the internet.
 - For signaling (the exchange of connection parameters), the browser sends an SDP offer with `POST /whep` and receives the SDP answer in the response (the same format as WHEP).
@@ -114,7 +115,7 @@ On the board, run `./webrtc_detect` without arguments to print all options.
 | Option | Meaning |
 |---|---|
 | `--port N` | Port number of the HTTP server that serves the page (default 8080) |
-| `--address A` | Listen address. Lets other computers open the page, too, at this address of the board (`0.0.0.0` means all addresses). There is no password |
+| `--address A` | Listen address (default `127.0.0.1`). Lets other computers open the page, too, at this address of the board (`0.0.0.0` means all IPv4 addresses). There is no password |
 | `--size WxH` | Resolution of the video. `1280x720` (default) or `1920x1080` |
 | `--bitrate N` | Bitrate of the video in kbit/s (default 4000) |
 | `--threshold T` | Confidence threshold, 0 or greater and less than 1. If it is 0 or omitted, the default is used (normally 0.45, with cartoon faces 0.25) |
@@ -123,7 +124,7 @@ On the board, run `./webrtc_detect` without arguments to print all options.
 | `--frames N` | Exit after processing N frames |
 | `--print` | For each frame, print the name, the confidence score and `[left top right bottom]` (coordinates normalized by the width and height of the frame) of the detected objects |
 
-To change the command that `run` runs, add `-DRUN_COMMAND` to `cmake`.
+To change the command that `run` runs, add `-DRUN_COMMAND` to `cmake`. The following example changes the resolution of the video. To listen on all IPv4 addresses, specify `-DRUN_COMMAND='./webrtc_detect --address 0.0.0.0 @MODEL@'`.
 
 ```bash
 llm630 cmake -S apps/webrtc_detect -B build/webrtc_detect \

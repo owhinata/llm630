@@ -16,6 +16,8 @@ hostname -I                                 # the board's address
 
 Replace `SSID` with the SSID of the access point to connect to. The board saves the settings and connects automatically from the next boot on. An [update](getting_started.md#update-the-kernel-and-debian) keeps them too.
 
+Once connected, a computer on the same network can reach the board by the name `llm630.local` (multicast DNS). For the SSH procedure, see [Connecting to the board](connections.md#ssh).
+
 ### Check the signal strength
 
 `SIGNAL` in `nmcli device wifi list` is not in dBm; it is a value from 0 to 100. NetworkManager converts -40 dBm or more to 100 and -100 dBm to 0 (75 is -55 dBm). The following command shows the received signal strength in dBm.
